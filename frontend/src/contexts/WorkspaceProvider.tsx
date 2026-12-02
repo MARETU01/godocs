@@ -1,0 +1,137 @@
+import { useEffect, useEffectEvent, useRef, useState } from 'react'
+import type { ReactNode } from 'react'
+import { useTranslation } from 'react-i18next'
+import { active, base, errorCode, http, uploadFile } from '../services/api'
+import type { Capabilities, Page, Task } from '../services/api'
+import { WorkspaceContext } from './workspace'
+import type { UploadItem } from './workspace'
+
+export function WorkspaceProvider({ children }: { children: ReactNode }) {
+  const { t } = useTranslation()
+  const [caps, setCaps] = useState<Capabilities>()
+  const [capError, setCapError] = useState<string>()
+  const [taskError, setTaskError] = useState<string>()
+  const [tasks, setTasks] = useState<Task[]>([])
+  const [uploads, setUploads] = useState<UploadItem[]>([])
+  const [revision, setRevision] = useState(0)
+  const [toast, setToast] = useState<{key: string; time: number}>()
+  const [tick, setTick] = useState(0)
+  const seq = useRef(0)
+  const controls = useRef(new Map<number, AbortController>())
+  const streams = useRef(new Map<string, EventSource>())
+  const changed = () => setRevision(x => x + 1)
+  const notice = (key: string) => setToast({key, time: Date.now()})
+  const refreshTasks = () => setTick(x => x + 1)
+
+  useEffect(() => {
+    const controller = new AbortController()
+    async function load() {
+      try {
+        const { data } = await http.get<Capabilities>('/capabilities', { signal: controller.signal })
+        setCaps(data)
+        setCapError(undefined)
+      } catch (error) {
+        if (!controller.signal.aborted) setCapError(errorCode(error))
+      }
+    }
+    void load()
+    const interval = window.setInterval(() => { void load() }, 30000)
+    return () => { controller.abort(); window.clearInterval(interval) }
+  }, [])
+
+  useEffect(() => {
+    const controller = new AbortController()
+    let working = false
+    async function load() {
+      if (working) return
+      working = true
+      try {
+        const { data } = await http.get<Page<Task>>('/tasks', { signal: controller.signal, params: { limit: 100 } })
+        setTasks(old => data.items.map(task => {
+          const live = old.find(item => item.id === task.id)
+          return live && live.updated > task.updated ? live : task
+        }))
+        setTaskError(undefined)
+      } catch (error) {
+        if (!controller.signal.aborted) setTaskError(errorCode(error))
+      } finally { working = false }
+    }
+    void load()
+    const interval = window.setInterval(() => { void load() }, 4500)
+    return () => { controller.abort(); window.clearInterval(interval) }
+  }, [tick])
+
+  useEffect(() => {
+    const observed = tasks.filter(active).slice(0, 6)
+    for (const [id, stream] of streams.current) {
+      if (!observed.some(task => task.id === id)) { stream.close(); streams.current.delete(id) }
+    }
+    for (const task of observed) {
+      if (streams.current.has(task.id)) continue
+      const stream = new EventSource(base + '/tasks/' + task.id + '/events')
+      stream.addEventListener('task', (event: MessageEvent<string>) => {
+        const next = JSON.parse(event.data) as Task
+        setTasks(all => all.map(item => item.id === next.id && item.updated <= next.updated ? next : item))
+        if (!active(next)) stream.close()
+      })
+      streams.current.set(task.id, stream)
+    }
+  }, [tasks])
+
+  const processUpload = useEffectEvent((item: UploadItem) => {
+    const controller = new AbortController()
+    const update = (changes: Partial<UploadItem>) => setUploads(all => all.map(x => x.id === item.id ? {...x, ...changes} : x))
+    controls.current.set(item.id, controller)
+    update({ status: 'running', error: undefined })
+    void uploadFile(item.file, item.folder, controller.signal, loaded => update({loaded})).then(() => {
+      update({status: 'done', loaded: item.file.size})
+      changed()
+      notice('toast.uploaded')
+    }).catch((error: unknown) => {
+      update(controller.signal.aborted ? {status:'cancelled'} : {status:'failed', error:errorCode(error)})
+    }).finally(() => { controls.current.delete(item.id) })
+  })
+
+  useEffect(() => {
+    const next = uploads.find(item => item.status === 'queued')
+    if (!controls.current.size && next) processUpload(next)
+  }, [uploads])
+
+  useEffect(() => {
+    const current = controls.current
+    const observing = streams.current
+    return () => {
+      for (const controller of current.values()) controller.abort()
+      for (const stream of observing.values()) stream.close()
+      observing.clear()
+    }
+  }, [])
+
+  useEffect(() => {
+    if (!toast) return
+    const timer = window.setTimeout(() => setToast(undefined), 3500)
+    return () => window.clearTimeout(timer)
+  }, [toast])
+
+  function addFiles(files: File[], folder: string) {
+    const items = files.slice(0, 100).map(file => ({
+      id: ++seq.current, file, folder, status: 'queued' as const, loaded: 0,
+    }))
+    setUploads(all => [...all.filter(item => item.status !== 'done').slice(-100), ...items])
+  }
+
+  function cancelUpload(id: number) {
+    const controller = controls.current.get(id)
+    if (controller) controller.abort()
+    else setUploads(all => all.map(x => x.id === id ? {...x, status:'cancelled'} : x))
+  }
+
+  function retryUpload(id: number) {
+    setUploads(all => all.map(x => x.id === id ? {...x, status: 'queued', loaded: 0, error: undefined} : x))
+  }
+
+  return <WorkspaceContext.Provider value={{ caps, capError, tasks, taskError, uploads, revision, addFiles, cancelUpload, retryUpload, refreshTasks, notice, changed }}>
+    {children}
+    {toast && <div className="toast" role="status">{t(toast.key)}</div>}
+  </WorkspaceContext.Provider>
+}

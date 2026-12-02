@@ -1,0 +1,12 @@
+/data/
+/release/
+/frontend/node_modules/
+/frontend/dist/
+/frontend/playwright-report/
+/frontend/test-results/
+/internal/webassets/dist/
+*.local.yaml
+*.tsbuildinfo
+.env
+.env.*
+!.env.example
