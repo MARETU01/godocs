@@ -1,0 +1,6 @@
+# Apply after compose.yaml when deploying an already distributed image.
+services:
+  godocs:
+    build: !reset null
+    image: ${GODOCS_IMAGE:?Set GODOCS_IMAGE to a distributed GoDocs image and tag or digest}
+    pull_policy: always

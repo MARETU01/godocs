@@ -1,49 +1,90 @@
 import assert from 'node:assert/strict'
+import { randomUUID } from 'node:crypto'
+import { readFile, writeFile } from 'node:fs/promises'
+import { setTimeout } from 'node:timers/promises'
 
 const base = (process.env.GODOCS_SMOKE_URL || 'http://127.0.0.1:9816') + '/api/v1'
-const sleep = ms => new Promise(resolve => setTimeout(resolve, ms))
-async function fetchOK(endpoint, options) {
-  const response = await fetch(base + endpoint, options)
-  assert(response.ok, endpoint + ' returned HTTP ' + response.status)
+const phase = process.argv[2] || 'check'
+const statePath = process.argv[3]
+const original = '# GoDocs smoke test\n\n**Original revision**.\n'
+const edited = '# GoDocs smoke test\n\n**Verified content**.\n'
+
+async function request(path, options) {
+  const response = await fetch(base + path,{signal:AbortSignal.timeout(10000),...options})
+  assert(response.ok, path + ' returned HTTP ' + response.status)
   return response
 }
 
-const caps = await (await fetchOK('/capabilities')).json()
-const md = '# GoDocs smoke test\n\n**Verified content**.\n'
-const name = 'smoke-' + Date.now() + '.md'
-const created = await fetchOK('/uploads?name=' + encodeURIComponent(name), {
-  method:'POST', headers:{'Content-Type':'application/octet-stream'}, body:md,
-})
-const doc = await created.json()
-const content = await fetchOK('/documents/' + doc.id + '/content')
-assert.equal(await content.text(), md)
-
-async function convert(operation) {
-  assert(caps.operations.some(item => item.id === operation && item.available))
-  const task = await (await fetchOK('/conversions', {
-    method:'POST', headers:{'Content-Type':'application/json'}, body:JSON.stringify({operation,documents:[doc.id]}),
-  })).json()
-  for (let attempt = 0; attempt < 100; attempt++) {
-    const detail = await (await fetchOK('/tasks/' + task.id)).json()
-    if (detail.status === 'succeeded') return fetchOK('/tasks/' + task.id + '/result')
-    assert(['queued','running'].includes(detail.status), operation + ' failed with ' + detail.error)
-    await sleep(500)
+async function seed() {
+  const name = 'smoke-' + randomUUID() + '.md'
+  const upload = await request('/uploads?name=' + name,{
+    method:'POST',headers:{'Content-Type':'application/octet-stream'},body:original,
+  })
+  const document = await upload.json()
+  const path = '/documents/' + document.id
+  try {
+    const before = await request(path + '/content')
+    assert.equal(await before.text(),original)
+    const etag = before.headers.get('etag')
+    assert(etag)
+    const result = await request(path + '/content',{
+      method:'PUT',headers:{'Content-Type':'text/plain','If-Match':etag},body:edited,
+    })
+    const saved = await result.json()
+    assert.notEqual(saved.version.id,document.version.id)
+    return {id:document.id,name,initial:document.version.id,current:saved.version.id}
+  } catch(error) {
+    await request(path,{method:'DELETE'}).catch(() => {})
+    throw error
   }
-  throw new Error(operation + ' timed out')
 }
 
-const html = await convert('md-html')
-assert.match(await html.text(), /<h1>GoDocs smoke test<\/h1>/)
-if (process.env.GODOCS_SMOKE_FULL === '1') {
-  const pdf = await convert('md-pdf')
-  const output = Buffer.from(await pdf.arrayBuffer())
-  assert.equal(output.subarray(0,5).toString(), '%PDF-')
-  assert(output.includes(Buffer.from('%%EOF')))
-  const office = await convert('md-docx')
-  const zip = Buffer.from(await office.arrayBuffer())
-  assert.equal(zip.subarray(0,2).toString(), 'PK')
-  assert(zip.includes(Buffer.from('word/document.xml')))
+async function verify(state, convert) {
+  const path = '/documents/' + state.id
+  const entry = await (await request(path)).json()
+  assert.equal(entry.name,state.name)
+  assert.equal(entry.version.id,state.current)
+  assert.equal(await (await request(path + '/download')).text(),edited)
+  const history = await (await request(path + '/versions')).json()
+  assert.deepEqual(history.map(item => item.id),[state.current,state.initial])
+  assert.equal(await (await request(path + '/versions/' + state.initial + '/download')).text(),original)
+  if (!convert) return
+  const capabilities = await (await request('/capabilities')).json()
+  async function result(operation) {
+    assert(capabilities.operations.some(item => item.id === operation && item.available))
+    const task = await (await request('/conversions',{
+      method:'POST',headers:{'Content-Type':'application/json'},
+      body:JSON.stringify({operation,documents:[state.id]}),
+    })).json()
+    for (let attempt=0;attempt<120;attempt++) {
+      const detail = await (await request('/tasks/' + task.id)).json()
+      if (detail.status === 'succeeded') return request('/tasks/' + task.id + '/result')
+      assert(['queued','running'].includes(detail.status), operation + ' failed with ' + detail.error)
+      await setTimeout(500)
+    }
+    throw new Error(operation + ' timed out')
+  }
+  assert.match(await (await result('md-html')).text(),/<strong>Verified content<\/strong>/)
+  if (process.env.GODOCS_SMOKE_FULL === '1') {
+    const pdf = Buffer.from(await (await result('md-pdf')).arrayBuffer())
+    assert.equal(pdf.subarray(0,5).toString(),'%PDF-')
+    assert.match(pdf.subarray(-100).toString(),/%%EOF\s*$/)
+    const docx = Buffer.from(await (await result('md-docx')).arrayBuffer())
+    assert.equal(docx.subarray(0,4).toString('hex'),'504b0304')
+    assert(docx.includes(Buffer.from('word/document.xml')))
+  }
 }
 
-await fetchOK('/documents/' + doc.id, {method:'DELETE'})
-process.stdout.write('GoDocs smoke workflow passed\n')
+if (phase === 'seed' && statePath) {
+  const state = await seed()
+  await verify(state,true)
+  await writeFile(statePath,JSON.stringify(state),{flag:'wx'})
+} else if (phase === 'verify' && statePath) {
+  await verify(JSON.parse(await readFile(statePath,'utf8')),false)
+} else if (phase === 'check' && !statePath) {
+  const state = await seed()
+  try { await verify(state,true) } finally { await request('/documents/' + state.id,{method:'DELETE'}) }
+} else {
+  throw new Error('Usage: node scripts/smoke.mjs [seed|verify STATE_FILE]')
+}
+console.log('GoDocs smoke ' + phase + ' passed')

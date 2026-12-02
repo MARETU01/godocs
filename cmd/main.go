@@ -37,7 +37,15 @@ func main() {
 		return
 	}
 	path := flag.String("config", "config/config.yaml", "path to the GoDocs YAML configuration")
+	probe := flag.Bool("healthcheck", false, "check the configured local HTTP or HTTPS endpoint")
 	flag.Parse()
+	if *probe {
+		if err := healthcheck(context.Background(), *path); err != nil {
+			fmt.Fprintln(os.Stderr, "GoDocs health check failed")
+			os.Exit(1)
+		}
+		return
+	}
 	ctx, stop := signal.NotifyContext(context.Background(), os.Interrupt, syscall.SIGTERM)
 	defer stop()
 	if err := run(ctx, *path); err != nil {

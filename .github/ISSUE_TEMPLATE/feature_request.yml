@@ -1,0 +1,29 @@
+name: Feature request / 功能建议
+description: Describe a GoDocs workflow or capability you need / 描述所需的 GoDocs 工作流程或功能
+body:
+  - type: textarea
+    id: context
+    attributes:
+      label: Current workflow and issue / 当前流程和问题
+      description: Include current steps, actual result and the file formats involved. 请写明当前步骤、实际结果和涉及的文件格式。
+    validations:
+      required: true
+  - type: textarea
+    id: expected
+    attributes:
+      label: Desired behavior / 预期行为
+      description: Describe the output and an example of success. 描述预期输出及成功示例。
+    validations:
+      required: true
+  - type: textarea
+    id: environment
+    attributes:
+      label: Environment / 环境
+      description: GoDocs version, deployment, operating system, architecture, browser and relevant engine versions. GoDocs 版本、部署方式、操作系统、架构、浏览器及相关引擎版本。
+  - type: checkboxes
+    id: privacy
+    attributes:
+      label: Privacy / 隐私
+      options:
+        - label: I removed passwords, cookies, JWTs, signed URLs, private documents and personal data. 我已移除密码、Cookie、JWT、签名 URL、私人文档和个人信息。
+          required: true

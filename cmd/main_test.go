@@ -96,6 +96,9 @@ func TestTLSAndHTTP3(t *testing.T) {
 	if !ready {
 		t.Fatal("HTTPS was not ready")
 	}
+	if err := healthcheck(ctx, "config/config.yaml"); err != nil {
+		t.Fatalf("configured HTTPS health check: %v", err)
+	}
 	quic := &http3.Transport{TLSClientConfig: tlsCfg.Clone()}
 	defer quic.Close()
 	res, err := (&http.Client{Transport: quic, Timeout: 3 * time.Second}).Get(endpoint)

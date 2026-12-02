@@ -1,0 +1,61 @@
+name: GoDocs Docker smoke
+description: Exercise an isolated Compose deployment and verify its saved data across recreation
+inputs:
+  target:
+    description: Docker build target
+    required: true
+runs:
+  using: composite
+  steps:
+    - shell: bash
+      run: echo "COMPOSE_PROJECT_NAME=godocs-smoke-${GITHUB_RUN_ID}-${GITHUB_RUN_ATTEMPT}" >> "$GITHUB_ENV"
+    - name: Start and exercise Compose
+      shell: bash
+      env:
+        GODOCS_IMAGE_TARGET: ${{ inputs.target }}
+        GODOCS_PORT: '9826'
+        GODOCS_SMOKE_FULL: ${{ inputs.target == 'full' && '1' || '0' }}
+      run: |
+        set -euo pipefail
+        state=$(mktemp)
+        trap 'rm -f "$state"' EXIT
+        rm -f "$state"
+        docker compose config --quiet
+        docker compose up --no-build -d --wait --wait-timeout 120
+        node scripts/smoke.mjs seed "$state"
+        docker compose restart godocs
+        docker compose up --no-build -d --wait --wait-timeout 120
+        node scripts/smoke.mjs verify "$state"
+        docker compose up --no-build --force-recreate -d --wait --wait-timeout 120
+        node scripts/smoke.mjs verify "$state"
+    - name: Verify non-default HTTPS health check
+      if: inputs.target == 'lightweight'
+      shell: bash
+      run: |
+        set -euo pipefail
+        certs=$(mktemp -d)
+        name="$COMPOSE_PROJECT_NAME-tls"
+        trap 'docker rm -f "$name" >/dev/null 2>&1 || true; rm -f "$certs/cert.pem" "$certs/key.pem"; rmdir "$certs"' EXIT
+        openssl req -x509 -newkey rsa:2048 -noenc -days 1 -subj /CN=smoke.invalid \
+          -addext subjectAltName=DNS:smoke.invalid -keyout "$certs/key.pem" -out "$certs/cert.pem"
+        chmod 755 "$certs"
+        chmod 644 "$certs/cert.pem" "$certs/key.pem"
+        docker run --name "$name" --read-only --cap-drop ALL --security-opt no-new-privileges \
+          --tmpfs /app/data:uid=10001,gid=10001,mode=0700 --mount "type=bind,src=$certs,dst=/certs,readonly" \
+          -e GODOCS_PORT=9829 -e GODOCS_TLS_CERT=/certs/cert.pem -e GODOCS_TLS_KEY=/certs/key.pem \
+          -d godocs-local:lightweight
+        for i in {1..25}; do
+          if [[ $(docker inspect -f '{{.State.Health.Status}}' "$name") == healthy ]]; then exit 0; fi
+          sleep 2
+        done
+        docker logs "$name"
+        exit 1
+    - if: failure()
+      shell: bash
+      run: docker compose logs --tail 120 godocs
+    - if: always()
+      shell: bash
+      run: |
+        if [[ "${COMPOSE_PROJECT_NAME:-}" == "godocs-smoke-${GITHUB_RUN_ID}-${GITHUB_RUN_ATTEMPT}" ]]; then
+          docker compose down --volumes --remove-orphans
+        fi
