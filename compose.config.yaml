@@ -1,0 +1,9 @@
+services:
+  godocs:
+    volumes:
+      - type: bind
+        source: ${GODOCS_CONFIG_PATH:?Set GODOCS_CONFIG_PATH to a local configuration file}
+        target: /app/config/config.yaml
+        read_only: true
+        bind:
+          create_host_path: false

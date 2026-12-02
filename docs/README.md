@@ -1,18 +1,17 @@
 # Documentation
 
-[简体中文](README.zh-CN.md)
+[简体中文](README.zh-CN.md) · [Project README](../README.md)
 
-| Guide | Contents |
-| --- | --- |
-| [Architecture](ARCHITECTURE.md) | Application layers, storage and task lifecycle |
-| [Development](DEVELOPMENT.md) | Build, checks and test fixtures |
-| [Configuration](CONFIGURATION.md) | YAML, environment, limits and local engines |
-| [Docker](DOCKER.md) | Lightweight, full and Office profile deployment |
-| [API](API.md) | Routes, errors, validators and SSE |
-| [Formats](FORMATS.md) | Actual preview, editing and conversion support |
-| [Office integration](EDITORS.md) | ONLYOFFICE configuration and callback behavior |
-| [Security](SECURITY.md) | Trust and deployment boundaries |
-| [Troubleshooting](TROUBLESHOOTING.md) | Startup, engines, PDF and browser |
-| [Licenses](LICENSES.md) | Upstream licenses and redistribution |
-| [Roadmap](ROADMAP.md) | Completed work and remaining verification |
-| [ADR 0001](adr/0001-local-store-and-engines.md) | Storage, engines and ownership decisions |
+## Use and deploy
+
+- [Configuration](CONFIGURATION.md), [Docker](DOCKER.md), [Logging](LOGGING.md), [Troubleshooting](TROUBLESHOOTING.md)
+- [Formats and fidelity](FORMATS.md), [Editor integration](EDITORS.md), [Security and privacy](SECURITY.md)
+
+## Develop
+
+- [Architecture](ARCHITECTURE.md), [Development and testing](DEVELOPMENT.md), [API](API.md), [Frontend](../frontend/README.md)
+- [Local storage and engine boundaries](adr/0001-local-store-and-engines.md), [Engineering and release decisions](adr/0002-build-and-release.md)
+
+## Maintain and release
+
+- [Release workflow and artifact verification](RELEASE.md), [Licenses and redistribution](LICENSES.md), [Roadmap and previous validation](ROADMAP.md)

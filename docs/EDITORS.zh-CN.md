@@ -11,3 +11,5 @@ ONLYOFFICE Docs 单独部署。配置浏览器访问的 Docs 源 `GODOCS_ONLYOFF
 共享 HTTPS 部署时，浏览器访问的两个源均需提供可信证书。Compose 通过隔离的 Office 网络允许 Docs 请求 GoDocs 的私网地址。并发连接、PDF 编辑和其他编辑能力需按所用 Doc Server 版本和授权确认。[回调协议](https://api.onlyoffice.com/docs/docs-api/usage-api/callback-handler) · [JWT 头协议](https://api.onlyoffice.com/docs/docs-api/additional-api/signature/request/token-in-header)
 
 要重跑 Word 保存测试，可用无站点密码的临时工作区启动 Office profile，安装 Playwright Chromium 和 Python 3 后运行 `GODOCS_E2E_BASE_URL=http://127.0.0.1:9816 npm --prefix frontend run test:e2e -- --project=chromium office.spec.ts --trace=off`。测试会上传、编辑并下载一个合成 DOCX。
+
+Compose 使用独立的 `.env.office.example`，设置唯一且至少 32 字节的共享密钥。真实集成固定 Docs 10.0.0 并使用合成 Word 文档。独立核查版本授权与镜像架构支持。[Docker profile](DOCKER.zh-CN.md#office-profile) · [许可证](LICENSES.zh-CN.md)

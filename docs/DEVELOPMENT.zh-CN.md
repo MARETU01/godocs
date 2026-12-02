@@ -2,28 +2,26 @@
 
 [English](DEVELOPMENT.md)
 
-使用 Go 1.27.4 和 Node.js 26.14.0。Windows 可在 Git Bash 中使用 GNU Make，也可直接在 PowerShell 执行 README 的构建命令。
+安装 Go 1.27.4、Node.js 26.14.0 和 npm 11.21.3，以仓库版本文件和前端清单为准。Linux、macOS 和 Windows Git Bash 使用 GNU Make。只有 PowerShell 时可运行 `node scripts/build.mjs build`，开发模式可先运行 `node scripts/build.mjs deps` 再运行 `node scripts/dev.mjs`。
 
 ```sh
 make install
 make dev
+make -j2 build check
 ```
 
-也可以分别运行 `go run ./cmd` 和 `npm --prefix frontend run dev`。Vite 默认把 API 转发到 9816，可用 `GODOCS_DEV_API_TARGET` 覆盖。生产构建使用 `make build`。生成文件由 Git 忽略，`make clean` 只清理可重建的产物。
+`make backend` 和 `make frontend` 分别启动开发版 Go 和 Vite。Vite 默认将 API 请求代理到 `http://127.0.0.1:9816`，使用 `GODOCS_DEV_API_TARGET` 覆盖。`make` 构建并准备前端资源，在 `release/` 写入嵌入式可执行文件和配置模板。已有配置会保留。可覆盖 `GO`、`NODE`、`NPM`、`OUT_DIR`、`OUTPUT`。`OUTPUT` 同时用于 E2E，默认可执行文件后缀由目标 `GOOS` 决定。npm 安装标记位于 `frontend/node_modules`，清单、锁文件、npm 设置或工具链变化会使其失效。单独运行 `make clean`，只清理已知生成路径，保留数据、配置、依赖及自定义输出。
 
-```sh
-make test
-make test-race
-npm --prefix frontend exec -- playwright install chromium webkit
-make test-e2e
-go run golang.org/x/vuln/cmd/govulncheck@v1.10.0 ./...
-npm --prefix frontend audit
-```
+| 命令 | 覆盖范围 |
+| --- | --- |
+| `make test` | Oxlint、TypeScript、Vitest，以及 Go 普通和 embedweb 模式的 test 和 vet |
+| `make check` | 单测、文档相对链接与锚点、工具链版本检查及构建工具回归 |
+| `make test-race` | 两种模式下的 Go 竞态检测，需要启用 CGO 和兼容的 C 编译器 |
+| `make lint`、`make fmt` | 静态检查、类型检查或格式化 Go 文件 |
+| `make test-e2e` | 用 Chromium 和 WebKit 验证临时嵌入式工作区 |
 
-Race Detector 需要 CGO 和本机 C 编译器。配置外部引擎后，可用 `GODOCS_TEST_EXTERNAL=1 go test ./internal/router -run TestExternalConversions -v -count=1` 运行集成组。样例包括带中文、图片和表格的 DOCX、多表和公式 XLSX、多页 PPTX、扫描 PDF 和 Markdown。`uv run testdata/generate.py` 可重新生成二进制样例。
+用 `npm --prefix frontend exec -- playwright install chromium webkit` 安装浏览器。Linux 可在同一 npm 入口传入 `playwright install --with-deps chromium webkit`。设置 `GODOCS_CAPTURE_DOCS=1` 后运行 Chromium 的 `screenshots.spec.ts`，将使用合成文档生成截图。
 
-转换回归先检查页数和文本，再检查 `word/document.xml` 的可编辑文字、Excelize 的工作表和公式。用相同 Poppler 和系统字体渲染后再比较版面，并记录引擎版本。
+按[配置指南](CONFIGURATION.zh-CN.md)设置引擎路径，然后运行 `GODOCS_TEST_EXTERNAL=1 go test ./internal/router -run TestExternalConversions -v -count=1`。样例包括带表格、图片和中文的 DOCX、含公式的 XLSX、多页 PPTX 和扫描 PDF。用 `uv run testdata/generate.py` 可重新生成。排查保真度时，使用相同字体与引擎版本，并比较页数、提取文本、OOXML 部件、公式和渲染页。
 
-`go test ./internal/service -run '^$' -bench TextSaveParallel -cpu 1,2,4 -benchmem` 重现约 54 KiB 文本的并发保存，统计包含冲突与准入限制的保存尝试。记录文件系统、CPU、系统、Go 版本和并发数后再比较结果。
-
-发布工作流默认仅构建产物。正式版本标签、草稿 Release 和镜像推送由仓库所有者授权。
+依赖扫描运行 `go run golang.org/x/vuln/cmd/govulncheck@v1.10.0 ./...` 与 `npm --prefix frontend audit`。PowerShell 用 `$env:NAME = 'value'` 设置环境变量。[前端指南](../frontend/README.zh-CN.md) · [发布指南](RELEASE.zh-CN.md)

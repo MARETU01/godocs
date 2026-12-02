@@ -31,3 +31,5 @@
 保存和恢复的 `If-Match` 为带引号的版本 ID。基于旧版本提交不同内容返回 409。文件改名或移动时 ID 保持稳定。文件夹需为空才能删除。
 
 转换参数由注册表提供。相应工具会接受 `filename`、`pages`、`rotation`、`dpi`、`language`、`text` 或 `password`。图片渲染支持一个页码或一个连续范围，其余页面工具接受逗号分隔的页码和范围。SSE 会传送当前快照，断线后连接会获取最新状态，也可轮询任务资源。任务状态包括 `queued`、`running`、`succeeded`、`failed`、`cancelled`、`interrupted`。
+
+可通过响应的 `X-Request-ID` 对照调试日志中的路由模板。`/api/v1/health` 成功响应表示应用就绪；上传、保存、下载和转换需分别做冒烟测试。[日志](LOGGING.zh-CN.md)

@@ -2,35 +2,52 @@
 
 [English](README.md) · [文档索引](docs/README.zh-CN.md)
 
-GoDocs 是自托管的文档管理、编辑与转换工作台。嵌入式构建将 React 前端打包进 Go 可执行文件，文档保存在配置的数据目录中。
+[![CI](https://github.com/MARETU01/godocs/actions/workflows/ci.yml/badge.svg)](https://github.com/MARETU01/godocs/actions/workflows/ci.yml) [![Go 1.27.4](https://img.shields.io/badge/Go-1.27.4-00ADD8)](.go-version) [![MIT](https://img.shields.io/badge/license-MIT-blue)](LICENSE)
 
-| 能力 | 内置 | 可选引擎 |
-| --- | --- | --- |
-| 文档工作台 | 文件与文件夹管理、版本历史、批量转换 ZIP | |
-| 编辑 | Markdown、UTF-8 文本、本地草稿及版本冲突检测 | ONLYOFFICE Docs 编辑 DOCX、XLSX、PPTX、PDF |
-| 预览 | PDF、Markdown、纯文本、CSV、HTML 源码和常用图片 | |
-| 格式转换 | Markdown 转安全 HTML、CSV/TSV 转 XLSX、XLSX 首表转 CSV | LibreOffice、Pandoc、Poppler |
-| PDF 工具 | 合并、拆分、优化、页操作、水印、页码、密码保护和已知密码解密 | Poppler 用于渲染和文本提取 |
-| OCR | | Tesseract，扫描 PDF 需要 Poppler |
+GoDocs 是自托管的文档整理、编辑和转换工作台。单个可执行文件内置 React 界面与 Go API，文档和历史版本保存在本地。
 
-## 本地启动
+![使用合成文档的 GoDocs 工作台](docs/images/workspace.zh-CN.png)
 
-安装 Go **1.27.4**、Node.js **26.14.0** 和 npm，在仓库根目录运行。
+| 部署方式 | 功能 |
+| --- | --- |
+| Lightweight | 文件夹、上传、下载、版本历史、Markdown 和文本编辑、PDF 阅读和页面工具、Markdown 转 HTML，以及受格式限制的 CSV/TSV ↔ XLSX |
+| Full | 轻量版功能，加上 LibreOffice、Pandoc、Poppler 和 Tesseract，支持 Office 转 PDF、文档转换、PDF 渲染及英文和简体中文 OCR |
+| Office profile | 为任一镜像接入独立的 ONLYOFFICE Docs 和代理，在浏览器编辑受支持的 DOCX、XLSX、PPTX 和 PDF |
 
-```powershell
-npm --prefix frontend ci
-npm --prefix frontend run build
-node scripts/assets.mjs
-go build -trimpath -tags embedweb -o release/godocs.exe ./cmd
-.\release\godocs.exe
+格式范围和保真度见[格式矩阵](docs/FORMATS.zh-CN.md)，Office 接入边界见[编辑器指南](docs/EDITORS.zh-CN.md)。
+
+## 快速启动
+
+版本下载入口见 [GitHub Releases](https://github.com/MARETU01/godocs/releases)，目前没有已发布的 Release。从源码构建需要 Go 1.27.4、Node.js 26.14.0、npm 11.21.3，并使用仓库内的锁文件。
+
+在 Linux 或 macOS 上，从仓库根目录运行 GNU Make：
+
+```sh
+make
+cd release
+./godocs
 ```
 
-macOS 和 Linux 将输出改为 `release/godocs` 并运行 `./release/godocs`。浏览器访问 [本地工作台](http://127.0.0.1:9816)。
+Windows PowerShell：
 
-## Docker 部署
+```powershell
+node scripts/build.mjs build
+Set-Location release
+.\godocs.exe
+```
+
+打开 [127.0.0.1:9816](http://127.0.0.1:9816)。每次启动时保持工作目录和数据位置一致。Windows Git Bash 配合 GNU Make 也可以使用 `make`。
+
+## Docker
 
 ```sh
 docker compose up -d --build --wait
 ```
 
-默认部署使用轻量镜像和持久化卷。完整镜像和 Office profile 的配置见 [Docker 部署](docs/DOCKER.zh-CN.md)。[格式矩阵](docs/FORMATS.zh-CN.md)记录当前支持范围，[路线图](docs/ROADMAP.md)记录验证状态。
+默认从工作树构建 Lightweight 镜像，并通过命名卷持久化数据。Full、Office、预构建镜像、升级与备份见 [Docker 部署](docs/DOCKER.zh-CN.md)。发布工作流定义了 GHCR 上的 Lightweight 版本镜像。请选用已确认发布的标签，或从本仓库本地构建。
+
+需要跨主机共享时，配置强站点密码、TLS 与实际浏览器 Origin。站点密码授予整个工作区的访问权限。升级前备份数据目录或数据卷。[安全与隐私](docs/SECURITY.zh-CN.md) · [配置](docs/CONFIGURATION.zh-CN.md)
+
+[文档索引](docs/README.zh-CN.md) · [开发](docs/DEVELOPMENT.zh-CN.md) · [发布与验证](docs/RELEASE.zh-CN.md) · [故障排查](docs/TROUBLESHOOTING.zh-CN.md)
+
+GoDocs 采用 [MIT 许可证](LICENSE)。依赖和外部引擎适用各自的条款。[第三方许可证](docs/LICENSES.zh-CN.md)

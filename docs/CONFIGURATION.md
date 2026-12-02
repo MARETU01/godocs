@@ -26,3 +26,7 @@ GoDocs loads `config/config.yaml` in the current working directory. Built-in def
 The file system must support hard links and exclusive locking. Temporary files live under `data/temp` so result publication stays on the same volume. Additional limits include 4 MiB text editing, 16 sources per job and 256 MiB per job output or combined input. Install fonts in the engine environment for CJK PDF export. Set `TESSDATA_PREFIX` to an absolute, trusted model directory if Tesseract needs it.
 
 On Linux, CLI processing requires amd64 or arm64 with Landlock ABI 3 or newer and seccomp. Windows uses configured executable paths, including `soffice.com` for a console conversion runner, and applies Job Object process and memory limits. Native Windows and macOS execution relies on the deployment for filesystem and network isolation.
+
+## Deployment precedence
+
+Start native archives from the unpacked directory. An explicit `-config` must exist. Compose interpolation selects images and port mappings, and only passed-through settings affect the app. Use the read-only YAML override for other settings. When TLS terminates at a reverse proxy, set `public_origin` to the browser-visible HTTPS origin and keep the upstream private. Direct HTTP/3 requires TLS and the same UDP and TCP port. [Docker](DOCKER.md) · [Logging](LOGGING.md)

@@ -4,27 +4,40 @@ on:
   pull_request:
     paths:
       - '.github/workflows/office.yml'
-      - 'compose.yaml'
+      - '.env.office.example'
+      - '.env.example'
+      - '.gitattributes'
+      - 'Makefile'
+      - 'compose*.yaml'
       - 'Dockerfile'
+      - '.dockerignore'
+      - '.nvmrc'
+      - '.go-version'
+      - 'go.mod'
+      - 'go.sum'
+      - 'config/**'
       - 'deploy/**'
+      - 'scripts/**'
       - 'cmd/**'
       - 'internal/**'
       - 'frontend/**'
       - 'testdata/**'
+  workflow_dispatch:
+  workflow_call:
 
 permissions:
   contents: read
 
 concurrency:
-  group: office-${{ github.ref }}
+  group: live-office-${{ github.workflow }}-${{ github.ref }}
   cancel-in-progress: false
 
 jobs:
   word-save:
     runs-on: ubuntu-latest
-    timeout-minutes: 16
+    timeout-minutes: 18
     env:
-      COMPOSE_PROJECT_NAME: godocs-office-ci
+      COMPOSE_PROJECT_NAME: godocs-office-${{ github.run_id }}-${{ github.run_attempt }}
       GODOCS_ONLYOFFICE_URL: http://127.0.0.1:9817
       GODOCS_ONLYOFFICE_INTERNAL_URL: http://onlyoffice
       GODOCS_ONLYOFFICE_CALLBACK_BASE: http://godocs:9816
@@ -32,24 +45,35 @@ jobs:
       GODOCS_LOG_LEVEL: debug
     steps:
       - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
       - uses: actions/setup-node@v7
         with:
           node-version-file: .nvmrc
           cache: npm
           cache-dependency-path: frontend/package-lock.json
-      - run: npm --prefix frontend ci
+      - run: node scripts/build.mjs deps
       - run: npm --prefix frontend exec -- playwright install --with-deps --only-shell chromium
+      - uses: docker/setup-buildx-action@v4
+      - uses: docker/build-push-action@v7
+        with:
+          context: .
+          target: lightweight
+          tags: godocs-local:lightweight
+          cache-from: type=gha,scope=godocs-lightweight-amd64
+          load: true
       - name: Start GoDocs and Docs
         run: |
+          set -euo pipefail
           secret=$(openssl rand -hex 32)
           echo "::add-mask::$secret"
           printf 'GODOCS_ONLYOFFICE_SECRET=%s\n' "$secret" >> "$GITHUB_ENV"
-          GODOCS_ONLYOFFICE_SECRET="$secret" docker compose --profile office up -d --build --wait --wait-timeout 420
+          GODOCS_ONLYOFFICE_SECRET="$secret" docker compose --profile office up -d --no-build --wait --wait-timeout 420
           docker compose --profile office exec -T onlyoffice curl -fsS --max-time 8 http://godocs:9816/api/v1/health
       - run: npm --prefix frontend run test:e2e -- --project=chromium office.spec.ts --trace=off
       - if: failure()
         run: |
           docker compose --profile office ps
-          docker compose logs --tail 60 godocs
+          docker compose logs --tail 80 godocs
       - if: always()
-        run: docker compose --profile office down --volumes
+        run: docker compose --profile office down --volumes --remove-orphans

@@ -28,3 +28,5 @@ The UI reads the live registry for engine availability. Use its output options, 
 **Spreadsheets** import delimited fields as literal strings. XLSX-to-CSV exports cached values from the first sheet. Formula-like strings are quoted to prevent spreadsheet formula injection.
 
 **PDF tools** include merge, split, optimization, page extraction/deletion/rotation/reorder, stamps, page numbers, AES-256 password protection, known-password decryption, custom property listing and title-setting. Optimization can leave a file the same size or make it larger. Rewrites can invalidate digital signatures. Editing PDF content and annotations depends on the configured ONLYOFFICE edition and version.
+
+Lightweight includes built-in operations, Full adds CLI engines and the Office profile adds editing independently. OCR quality depends on scan and model, and font availability affects layout-sensitive exports. [Docker](DOCKER.md) · [Editors](EDITORS.md)

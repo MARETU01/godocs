@@ -2,33 +2,47 @@
 
 [English](DOCKER.md)
 
-## 轻量部署
+## 本地构建
+
+在仓库根目录使用 Docker、Buildx 和 Compose v2.24.4 或以上版本，以支持覆盖文件合并。默认构建 `godocs-local:lightweight`，访问 [127.0.0.1:9816](http://127.0.0.1:9816)。
 
 ```sh
 docker compose up -d --build --wait
-docker compose logs godocs
+docker compose logs --tail 100 godocs
 ```
 
-打开 [127.0.0.1:9816](http://127.0.0.1:9816)。GoDocs 以 UID 10001 运行。工作区数据存放在 `godocs-data` 命名卷。升级时保留卷，备份前停止 GoDocs。普通 `docker compose down` 保留数据卷。
+需要外部 CLI 转换时，运行 `GODOCS_IMAGE_TARGET=full docker compose up -d --build --wait`。PowerShell 先设置 `$env:GODOCS_IMAGE_TARGET = 'full'`。Full 包含 LibreOffice、Pandoc、Poppler、Tesseract、CJK 字体和英文及简体中文识别模型。Linux 主机内核需要 seccomp 和 Landlock ABI 3+ 才能使用 CLI 转换。GoDocs 两个镜像目标均支持构建 linux/amd64 和 linux/arm64。
 
-## 完整转换引擎
+## 配置和预构建镜像
 
-在支持 seccomp 和 Landlock ABI 3 或更新版本的 Linux 上，使用 `full` 镜像。它包含 Debian 打包的 LibreOffice、Poppler、Tesseract、中英文 OCR 模型、CJK 字体，以及含内置模板的官方 Pandoc 3.14。
+将[应用环境示例](../.env.example)复制为 `.env` 后按需修改。`GODOCS_HOST_PORT` 是宿主机发布端口，`GODOCS_PORT` 同时修改容器映射端口和 GoDocs 监听端口。即使 YAML 中有自定义端口，也要在 Compose 中设置此变量。挂载自定义 YAML 时，复制[配置模板](../config/config.yaml)，设置 `GODOCS_CONFIG_PATH` 指向该文件并运行：
 
 ```sh
-GODOCS_IMAGE_TARGET=full docker compose up -d --build --wait
+docker compose -f compose.yaml -f compose.config.yaml up -d --build --wait
 ```
 
-PowerShell 先执行 `$env:GODOCS_IMAGE_TARGET = 'full'`。容器限制进程、内存、CPU 和临时空间。Linux 转换进程只能在任务工作目录写入，并禁止使用 Internet 套接字。部署方可为持久卷单独设置磁盘配额。
+Compose 将文件只读挂载到 `/app/config/config.yaml`，源文件不存在时会失败。部署时保留 `host: 0.0.0.0` 和 `data_dir: /app/data`。若 GoDocs 自身终止 TLS，单独挂载可读的证书和私钥，配置容器内的路径。内置探针按实际监听地址发起请求，使用配置证书及其 SAN 验证 TLS。基础 Compose 仅发布 TCP。需要应用直接提供 HTTP/3 时，另行映射同端口的 UDP，也可在代理终止 HTTP/3。[配置](CONFIGURATION.zh-CN.md)
 
-## 可选 Office 编辑器
-
-复制 `.env.example` 为 `.env`，设置至少 32 字节的独立 `GODOCS_ONLYOFFICE_SECRET`。示例使用完整镜像、本地回环地址和三个服务源。启动：
+已有镜像存放于注册表时，将 `GODOCS_IMAGE` 设置为经确认的标签或摘要，然后运行：
 
 ```sh
-docker compose --profile office up -d --build --wait
+docker compose -f compose.yaml -f compose.image.yaml up -d --wait
 ```
 
-GoDocs 通过 `office` 内部网络访问 Docs。Nginx 仅将浏览器需要的服务发布到回环端口 9817。Doc Server 的内部端口由 Compose 网络管理。共享 HTTPS 部署请配置受信任的反向代理和浏览器使用的源。GoDocs 自身的架构支持和 ONLYOFFICE 镜像的平台支持分别查证。
+镜像覆盖文件移除源码构建并拉取指定镜像。同时使用两种覆盖文件时，将它们都放在 `compose.yaml` 之后。工作流仅允许发布 Lightweight 镜像。[发布指南](RELEASE.zh-CN.md)
 
-参见 [Office 集成](EDITORS.zh-CN.md) 和 [配置](CONFIGURATION.zh-CN.md)。
+## Office profile
+
+将 [.env.office.example](../.env.office.example) 复制为 `.env.office`，填写唯一、足够强且至少 32 字节的密钥。如果通用设置单独保存，可传入两个环境文件。
+
+```sh
+docker compose --env-file .env.office --profile office up -d --build --wait
+```
+
+该配置在内部网络运行 ONLYOFFICE Docs 10.0.0。Nginx 在 Docs 健康后启动，并在回环端口 9817 提供浏览器入口。GoDocs 通过 `http://onlyoffice` 访问 Docs，Docs 通过 `http://godocs:9816` 回调。修改端口或公网入口时同步更新相关 Origin，并检查编辑器镜像是否支持部署架构。远程访问请配置可信 HTTPS 代理。[编辑器集成](EDITORS.zh-CN.md)
+
+## 升级、备份和恢复
+
+保持 Compose 项目名不变以复用命名卷。GoDocs 默认以 UID 10001 运行，启用根文件系统只读、临时目录容量及 CPU、内存和 PID 限制。Compose 为 GoDocs 留出 40 秒停止时间并轮转日志。单独监控持久数据卷或设置文件系统配额。[日志](LOGGING.zh-CN.md)
+
+停止工作台和 Office 服务后，按文件系统一致性要求备份各数据卷。保留 `godocs-data`、部署所需的 `office-data`、部署配置与单独保存的密钥。升级前记录当前构建或标签和已验证的配置。恢复时先保持服务停止，将数据按原有权限写入对应空卷，再恢复配置并启动。确认文档下载与历史版本后再开放访问。`docker compose down` 保留卷，`down -v` 会删除卷。CI 仅对一次性项目执行 `down -v`。[故障排查](TROUBLESHOOTING.zh-CN.md)

@@ -34,3 +34,5 @@ Document identity remains stable after a move. `If-Match` must contain the quote
 Operations enumerate supported fields in `GET /capabilities`. Available options include `filename`, `pages`, `rotation`, `dpi`, `language`, `text`, and `password` where relevant. For image conversion specify one page or a contiguous range. For other page operations specify a comma-separated list of page numbers and ranges. Upload and result bodies are streamed.
 
 Task states include `queued`, `running`, `succeeded`, `failed`, `cancelled`, and `interrupted`. An SSE connection ends on a terminal state or an idle connection deadline. On reconnect the server sends the latest snapshot. The HTTP task resource is the polling fallback. The queue exposes stages when percentages cannot be obtained.
+
+Use the response’s `X-Request-ID` to correlate failures with the route template in debug logs. A successful `/api/v1/health` response verifies readiness. Run upload, save, download and conversion smoke checks separately. [Logging](LOGGING.md)

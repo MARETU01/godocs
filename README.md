@@ -2,35 +2,52 @@
 
 [简体中文](README.zh-CN.md) · [Documentation](docs/README.md)
 
-GoDocs is a self-hosted workspace for managing, editing, and converting documents. The embedded build ships the React interface inside a Go executable and keeps documents under the configured local data directory.
+[![CI](https://github.com/MARETU01/godocs/actions/workflows/ci.yml/badge.svg)](https://github.com/MARETU01/godocs/actions/workflows/ci.yml) [![Go 1.27.4](https://img.shields.io/badge/Go-1.27.4-00ADD8)](.go-version) [![MIT](https://img.shields.io/badge/license-MIT-blue)](LICENSE)
 
-| Capability | Included in the embedded build | Optional engine |
-| --- | --- | --- |
-| Workspace | Document and folder management, ZIP conversion batches, downloads and version history | |
-| Editing | Markdown and UTF-8 text, local drafts and conditional saves | ONLYOFFICE Docs for DOCX, XLSX, PPTX and PDF |
-| Preview | PDF, Markdown, text, CSV, HTML source and browser-supported images | |
-| Conversion | Markdown to sanitized HTML, CSV/TSV to XLSX and first-sheet XLSX to CSV | LibreOffice, Pandoc and Poppler |
-| PDF | Merge, split, optimize, extract, delete, rotate, reorder, stamp, encrypt and decrypt pages and documents | Poppler for rendering and text extraction |
-| OCR | | Tesseract, plus Poppler for scanned PDFs |
+GoDocs is a self-hosted workbench for organizing, editing and converting documents. The embedded distribution runs the React interface and Go API from one executable and stores documents and their history locally.
 
-## Run locally
+![GoDocs document workspace with synthetic files](docs/images/workspace.en.png)
 
-Install Go **1.27.4**, Node.js **26.14.0** and npm. Run these commands in the repository root.
+| Deployment | Capabilities |
+| --- | --- |
+| Lightweight | Folders, uploads, downloads, version history, Markdown and text editing, PDF viewing and page tools, Markdown to HTML, and CSV/TSV ↔ XLSX with format limits |
+| Full | Lightweight plus LibreOffice, Pandoc, Poppler and Tesseract. Adds Office-to-PDF, document conversion, PDF rendering and English/Simplified Chinese OCR |
+| Office profile | A separate ONLYOFFICE Docs service and proxy attached to either image. Enables browser editing of supported DOCX, XLSX, PPTX and PDF files |
+
+See the [format matrix](docs/FORMATS.md) for fidelity and availability and the [editor guide](docs/EDITORS.md) for the Office boundary.
+
+## Quick start
+
+Check [GitHub Releases](https://github.com/MARETU01/godocs/releases) for versioned downloads. There are currently no published releases. To build from source, use Go 1.27.4, Node.js 26.14.0, npm 11.21.3 and the checked-in lockfiles.
+
+Linux and macOS with GNU Make, from the repository root:
 
 ```sh
-npm --prefix frontend ci
-npm --prefix frontend run build
-node scripts/assets.mjs
-go build -trimpath -tags embedweb -o release/godocs ./cmd
-./release/godocs
+make
+cd release
+./godocs
 ```
 
-On Windows, use `release/godocs.exe` as the output and run `.\release\godocs.exe`. Open [the local workbench](http://127.0.0.1:9816).
+Windows in PowerShell:
 
-## Run with Docker
+```powershell
+node scripts/build.mjs build
+Set-Location release
+.\godocs.exe
+```
+
+Open [127.0.0.1:9816](http://127.0.0.1:9816). Keep the working directory and data location consistent across restarts. Windows Git Bash with GNU Make also supports `make`.
+
+## Docker
 
 ```sh
 docker compose up -d --build --wait
 ```
 
-The default Compose deployment uses the lightweight image and a persistent named volume. The [Docker guide](docs/DOCKER.md) covers the full image and the optional Office profile. See the [format matrix](docs/FORMATS.md) for scope and fidelity, and the [roadmap](docs/ROADMAP.md) for verification status.
+The default command builds the working tree’s Lightweight image and uses a named data volume. See [Docker deployment](docs/DOCKER.md) for Full, Office, prebuilt image deployment, updates and backups. The release workflow defines versioned Lightweight images on GHCR. Use a tag whose publication you have confirmed, or build locally from this repository.
+
+Before sharing the workspace beyond loopback, configure a strong site password, TLS and the public browser origin. The password grants access to the whole workspace. Back up the data directory or volume before upgrading. [Security and privacy](docs/SECURITY.md) · [Configuration](docs/CONFIGURATION.md)
+
+[Documentation index](docs/README.md) · [Development](docs/DEVELOPMENT.md) · [Releases and verification](docs/RELEASE.md) · [Troubleshooting](docs/TROUBLESHOOTING.md)
+
+GoDocs is distributed under the [MIT license](LICENSE). Dependencies and external engines retain their own terms. [Third-party licenses](docs/LICENSES.md)

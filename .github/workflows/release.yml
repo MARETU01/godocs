@@ -4,95 +4,264 @@ on:
   workflow_dispatch:
     inputs:
       publish:
-        description: Create a draft on the selected version tag and push the lightweight image
+        description: Update a draft for an existing version tag and publish its Lightweight GHCR image
         type: boolean
         default: false
 
 permissions:
   contents: read
 
+concurrency:
+  group: release-${{ github.ref }}
+  cancel-in-progress: false
+
 jobs:
-  build:
+  prepare:
     runs-on: ubuntu-latest
-    strategy:
-      matrix:
-        include:
-          - { goos: linux, goarch: amd64 }
-          - { goos: linux, goarch: arm64 }
-          - { goos: darwin, goarch: amd64 }
-          - { goos: darwin, goarch: arm64 }
-          - { goos: windows, goarch: amd64 }
-          - { goos: windows, goarch: arm64 }
+    timeout-minutes: 16
+    outputs:
+      version: ${{ steps.source.outputs.version }}
+      revision: ${{ steps.source.outputs.revision }}
     steps:
       - uses: actions/checkout@v7
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - name: Validate release source
+        id: source
+        env:
+          PUBLISH: ${{ inputs.publish }}
+        run: |
+          set -euo pipefail
+          revision=$(git rev-parse HEAD)
+          if [[ "$GITHUB_REF_TYPE" == tag ]]; then
+            version="$GITHUB_REF_NAME"
+            python3 scripts/release.py validate "$version"
+            test "$(git rev-parse "refs/tags/$version^{commit}")" = "$revision"
+            git merge-base --is-ancestor "$revision" origin/main
+          elif [[ "$PUBLISH" == true ]]; then
+            echo 'Publication requires selecting an existing version tag on main.' >&2
+            exit 1
+          else
+            version="v0.0.0-dev.sha-${revision:0:12}"
+          fi
+          printf 'version=%s\nrevision=%s\n' "$version" "$revision" >> "$GITHUB_OUTPUT"
+      - uses: actions/setup-node@v7
+        with:
+          node-version-file: .nvmrc
+          cache: npm
+          cache-dependency-path: frontend/package-lock.json
+      - uses: actions/setup-go@v7
+        with:
+          go-version-file: .go-version
+      - run: node scripts/build.mjs deps && node scripts/build.mjs assets
+      - run: npm --prefix frontend sbom --sbom-format cyclonedx --omit dev > frontend.cdx.json
+      - name: Collect dependency license texts and notices
+        run: |
+          go mod download all
+          sh scripts/notices.sh go > THIRD-PARTY-NOTICES.txt
+          sh scripts/notices.sh npm >> THIRD-PARTY-NOTICES.txt
+          test -s THIRD-PARTY-NOTICES.txt
+      - run: tar -czf web-assets.tar.gz -C internal/webassets/dist .
+      - uses: actions/upload-artifact@v7
+        with:
+          name: release-web
+          path: |
+            web-assets.tar.gz
+            frontend.cdx.json
+            THIRD-PARTY-NOTICES.txt
+          if-no-files-found: error
+          compression-level: 0
+          retention-days: 5
+
+  build:
+    needs: prepare
+    timeout-minutes: 20
+    runs-on: ${{ matrix.runner }}
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - { system: windows, arch: amd64, runner: windows-latest, smoke: true }
+          - { system: windows, arch: arm64, runner: windows-latest, smoke: false }
+          - { system: linux, arch: amd64, runner: ubuntu-latest, smoke: true }
+          - { system: linux, arch: arm64, runner: ubuntu-24.04-arm, smoke: true }
+          - { system: darwin, arch: amd64, runner: macos-15-intel, smoke: true }
+          - { system: darwin, arch: arm64, runner: macos-latest, smoke: true }
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
       - uses: actions/setup-go@v7
         with:
           go-version-file: .go-version
       - uses: actions/setup-node@v7
         with:
           node-version-file: .nvmrc
-          cache: npm
-          cache-dependency-path: frontend/package-lock.json
-      - run: npm --prefix frontend ci
-      - run: make assets
-      - name: Package executable and dependency inventories
+      - uses: actions/download-artifact@v7
+        with:
+          name: release-web
+      - name: Restore the shared assets and package the binary
+        shell: bash
         env:
-          GOOS: ${{ matrix.goos }}
-          GOARCH: ${{ matrix.goarch }}
-          CGO_ENABLED: 0
+          GOOS: ${{ matrix.system }}
+          GOARCH: ${{ matrix.arch }}
+          CGO_ENABLED: '0'
+          VERSION: ${{ needs.prepare.outputs.version }}
         run: |
-          set -eu
-          mkdir -p bundle
-          binary=bundle/godocs
-          if [ "$GOOS" = windows ]; then binary=bundle/godocs.exe; fi
-          go build -trimpath -tags embedweb -o "$binary" ./cmd
-          go version -m "$binary" > bundle/go-dependencies.txt
-          npm --prefix frontend sbom --sbom-format cyclonedx --omit dev > bundle/frontend.cdx.json
-          cp LICENSE README.md README.zh-CN.md docs/LICENSES.md bundle/
-          tar -czf "godocs-$GOOS-$GOARCH.tar.gz" -C bundle .
-          sha256sum "godocs-$GOOS-$GOARCH.tar.gz" > "godocs-$GOOS-$GOARCH.tar.gz.sha256"
+          set -euo pipefail
+          mkdir -p internal/webassets/dist
+          tar -xzf web-assets.tar.gz -C internal/webassets/dist
+          test -s internal/webassets/dist/index.html
+          binary=release/godocs
+          if [[ "$GOOS" == windows ]]; then binary+=.exe; fi
+          GODOCS_BUILD_OUTPUT="$binary" node scripts/build.mjs binary
+          python3 scripts/release.py package "$VERSION" "$GOOS" "$GOARCH" "$binary" frontend.cdx.json THIRD-PARTY-NOTICES.txt artifacts
+      - name: Run the unpacked executable on the native runner
+        if: matrix.smoke
+        shell: bash
+        env:
+          VERSION: ${{ needs.prepare.outputs.version }}
+          SYSTEM: ${{ matrix.system }}
+          ARCH: ${{ matrix.arch }}
+        run: python3 scripts/release.py smoke "$VERSION" "$SYSTEM" "$ARCH" artifacts
       - uses: actions/upload-artifact@v7
         with:
-          name: godocs-${{ matrix.goos }}-${{ matrix.goarch }}
-          path: godocs-*.tar.gz*
+          name: bundle-${{ matrix.system }}-${{ matrix.arch }}
+          path: artifacts/
+          if-no-files-found: error
+          compression-level: 0
+          retention-days: 7
+
+  verify:
+    needs: [prepare, build]
+    runs-on: ubuntu-latest
+    timeout-minutes: 12
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+      - uses: actions/download-artifact@v7
+        with:
+          pattern: bundle-*
+          merge-multiple: true
+          path: artifacts
+      - name: Verify every archive and the unified manifest
+        env:
+          VERSION: ${{ needs.prepare.outputs.version }}
+        run: |
+          python3 scripts/release.py checksums "$VERSION" artifacts
+          python3 scripts/release.py verify "$VERSION" artifacts
+      - uses: actions/upload-artifact@v7
+        with:
+          name: verified-release-${{ needs.prepare.outputs.version }}
+          path: artifacts
+          if-no-files-found: error
+          compression-level: 0
+          retention-days: 7
+
+  ci-gate:
+    if: inputs.publish
+    needs: prepare
+    uses: ./.github/workflows/ci.yml
+
+  office-gate:
+    if: inputs.publish
+    needs: prepare
+    uses: ./.github/workflows/office.yml
 
   publish:
-    if: inputs.publish && startsWith(github.ref, 'refs/tags/v')
-    needs: build
+    if: inputs.publish && github.ref_type == 'tag'
+    needs: [prepare, verify, ci-gate, office-gate]
     runs-on: ubuntu-latest
+    timeout-minutes: 30
     permissions:
       contents: write
       packages: write
+    env:
+      VERSION: ${{ needs.prepare.outputs.version }}
+      REVISION: ${{ needs.prepare.outputs.revision }}
+      GH_REPO: ${{ github.repository }}
     steps:
       - uses: actions/checkout@v7
         with:
           fetch-depth: 0
-      - name: Check release source
+          persist-credentials: false
+      - id: image
+        name: Recheck the version tag and prepare the immutable image name
+        env:
+          REPOSITORY: ${{ github.repository }}
         run: |
-          set -eu
-          git merge-base --is-ancestor HEAD origin/main
-          [[ "$GITHUB_REF_NAME" =~ ^v[0-9]+\.[0-9]+\.[0-9]+$ ]]
-          printf 'image=ghcr.io/%s:%s\n' "${GITHUB_REPOSITORY,,}" "$GITHUB_REF_NAME" >> "$GITHUB_ENV"
+          set -euo pipefail
+          test "$(git rev-parse HEAD)" = "$REVISION"
+          test "$(git rev-parse "refs/tags/$VERSION^{commit}")" = "$REVISION"
+          git merge-base --is-ancestor "$REVISION" origin/main
+          bash .github/scripts/image-tags.sh
       - uses: actions/download-artifact@v7
         with:
+          name: verified-release-${{ needs.prepare.outputs.version }}
           path: artifacts
-          merge-multiple: true
-      - uses: docker/setup-qemu-action@v4
+      - run: python3 scripts/release.py verify "$VERSION" artifacts
+      - name: Create or refresh the GitHub Release draft
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          current=$(gh api --paginate "repos/$GH_REPO/releases?per_page=100" \
+            | jq -r --arg version "$VERSION" '.[] | select(.tag_name == $version) | .draft')
+          if [[ "$current" == false ]]; then
+            echo "Release $VERSION is published. Its assets cannot be replaced." >&2
+            exit 1
+          fi
+          if [[ "$current" != true ]]; then
+            args=(--draft --verify-tag --generate-notes --title "$VERSION")
+            if [[ "$VERSION" == *-* ]]; then args+=(--prerelease); fi
+            gh release create "$VERSION" "${args[@]}"
+          fi
+          test "$(gh release view "$VERSION" --json isDraft --jq .isDraft)" = true
+          gh release upload "$VERSION" artifacts/* --clobber
       - uses: docker/setup-buildx-action@v4
+      - uses: docker/setup-qemu-action@v4
       - uses: docker/login-action@v4
         with:
           registry: ghcr.io
           username: ${{ github.actor }}
-          password: ${{ secrets.GITHUB_TOKEN }}
+          password: ${{ github.token }}
+      - name: Detect an existing image from an earlier attempt
+        id: existing
+        env:
+          IMAGE: ${{ steps.image.outputs.image }}
+        run: |
+          set -euo pipefail
+          if docker buildx imagetools inspect "$IMAGE" --raw > index.json 2> inspect.log; then
+            for arch in amd64 arm64; do
+              digest=$(jq -er --arg arch "$arch" '.manifests[] | select(.platform.os == "linux" and .platform.architecture == $arch) | .digest' index.json)
+              docker buildx imagetools inspect "${IMAGE%:*}@$digest" --format '{{json .Image}}' \
+                | jq -e --arg revision "$REVISION" --arg version "$VERSION" \
+                  '.config.Labels["org.opencontainers.image.revision"] == $revision and .config.Labels["org.opencontainers.image.version"] == $version'
+            done
+            echo 'publish=false' >> "$GITHUB_OUTPUT"
+          elif grep -Eiq 'manifest unknown|not found' inspect.log; then
+            echo 'publish=true' >> "$GITHUB_OUTPUT"
+          else
+            cat inspect.log >&2
+            exit 1
+          fi
       - uses: docker/build-push-action@v7
+        if: steps.existing.outputs.publish == 'true'
         with:
           context: .
           target: lightweight
           platforms: linux/amd64,linux/arm64
-          tags: ${{ env.image }}
+          tags: ${{ steps.image.outputs.image }}
+          build-args: |
+            VERSION=${{ env.VERSION }}
+            REVISION=${{ env.REVISION }}
           push: true
           sbom: true
           provenance: true
-      - run: gh release create "$GITHUB_REF_NAME" --verify-tag --draft --generate-notes artifacts/*
-        env:
-          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          cache-from: |
+            type=gha,scope=godocs-lightweight-amd64
+            type=gha,scope=godocs-lightweight-arm64
+      - name: Record the expected publication state
+        run: echo 'The verified archives are in a GitHub Release draft. The versioned Lightweight image is available in GHCR.' >> "$GITHUB_STEP_SUMMARY"

@@ -1,0 +1,14 @@
+# ADR 0002 — Shared builds and explicit publication
+
+[简体中文](0002-build-and-release.zh-CN.md)
+
+The engineering review compared GoDocs `fa620fdf7b6e2689eec4d0b05cd733623d880136506c5c2c70dc05944ee99721` with the GoThrough default branch at `d6344dcfb4646dafd86c237ac5adb2f525f6bd4c`. It covered root and frontend READMEs, documentation, agent rules, Makefile, Docker/Compose, configuration examples, ignore/attribute rules, runtime pins and lockfiles, scripts, deployment files and GitHub workflows.
+
+| Classification | Finding and decision |
+| --- | --- |
+| Already present | Both use Go/Gin, React/Vite and YAML plus environment. GoDocs already had embedded builds, locked dependencies, Compose profiles, genuine document fixtures, engine confinement and a live Office job. |
+| Needs improvement | Adopt the default Make build, shared resources, BuildKit cache and log rotation from GoThrough. Extend dependency stamp invalidation and stage assets before replacing the embed directory. Split Office and base defaults. Exercise persistence, TLS and custom ports. |
+| Missing | Add package verification for six targets, build-only native checks, reusable smoke tests, typed issue templates, bilingual release/logging docs and an audited draft retry path. |
+| Intentionally different | GoThrough's Docker Hub/latest and tag-triggered flow do not fit GoDocs' owner-controlled distribution. Keep explicit authorization, GHCR version tags and drafts. Office, external engine licensing, sandbox capability checks and architecture-specific smoke have separate acceptance rules. |
+
+The runtime design remains governed by [ADR 0001](0001-local-store-and-engines.md). [GoDocs reviewed tree](https://github.com/MARETU01/godocs/tree/fa620fdf7b6e2689eec4d0b05cd733623d880136506c5c2c70dc05944ee99721) · [GoThrough reviewed tree](https://github.com/MARETU01/gothrough/tree/d6344dcfb4646dafd86c237ac5adb2f525f6bd4c)
