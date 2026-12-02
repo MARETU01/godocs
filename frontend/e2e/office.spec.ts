@@ -17,7 +17,7 @@ test('edits a genuine Word document and reads the committed revision', async ({p
     await expect(workspace).toHaveAttribute('data-ready','true',{timeout:55000})
   })
   const marker='GoDocs live save verification'
-  await test.step('Type into the Word document and close the editor',async()=>{
+  await test.step('Type into Word and sync the changes to Docs',async()=>{
     const canvas=page.frameLocator('.office-frame iframe').locator('#id_viewer')
     const bounds=await canvas.boundingBox({timeout:12000})
     expect(bounds).toBeTruthy()
@@ -26,6 +26,7 @@ test('edits a genuine Word document and reads the committed revision', async ({p
     await page.keyboard.press('Enter')
     await page.keyboard.type(marker,{delay:25})
     await expect(workspace).toHaveAttribute('data-modified','true',{timeout:10000})
+    await expect(workspace).toHaveAttribute('data-modified','false',{timeout:20000})
     await page.getByRole('link',{name:'Documents',exact:true}).click({timeout:12000})
   })
   await test.step('Wait for the real Docs save callback',async()=>{

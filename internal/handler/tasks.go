@@ -144,5 +144,6 @@ func (h Handler) OfficeCallback(c *gin.Context) {
 		c.JSON(200, gin.H{"error": 1})
 		return
 	}
+	h.Log.Debug("editor callback acknowledged", "request_id", c.GetString("requestId"), "status", req.Status)
 	c.JSON(200, gin.H{"error": 0})
 }
