@@ -20,6 +20,8 @@ import (
 
 type commands struct{ office, pandoc, text, raster, ocr string }
 
+var errOfficeRestart = errors.New("LibreOffice requires a profile restart")
+
 func runCommand(ctx context.Context, work, program string, args ...string) error {
 	if program == "" {
 		return ErrUnavailable
@@ -51,6 +53,11 @@ func runCommand(ctx context.Context, work, program string, args ...string) error
 	if err := runProcess(cmd); err != nil {
 		if cause := ctx.Err(); cause != nil {
 			return cause
+		}
+		var exit *exec.ExitError
+		// LibreOffice's launcher retries the native binary on this status.
+		if runtime.GOOS == "linux" && filepath.Base(program) == "soffice.bin" && errors.As(err, &exit) && exit.ExitCode() == 81 {
+			return errOfficeRestart
 		}
 		return ErrProcessing
 	}
@@ -104,7 +111,15 @@ func (t commands) officeConvert(target string) func(context.Context, Run) error 
 		if target == "txt" {
 			filter = "txt:Text (encoded):UTF8"
 		}
-		if err = runCommand(ctx, r.Work, t.office, "-env:UserInstallation="+profileURL.String(), "--headless", "--nologo", "--nodefault", "--nolockcheck", "--norestore", "--convert-to", filter, "--outdir", dir, source); err != nil {
+		profileAddress := profileURL.String()
+		for range 2 {
+			err = runCommand(ctx, r.Work, t.office, "-env:UserInstallation="+profileAddress, "--headless", "--nologo", "--nodefault", "--nolockcheck", "--norestore", "--convert-to", filter, "--outdir", dir, source)
+			cleanupOfficeIPC(profileAddress)
+			if !errors.Is(err, errOfficeRestart) {
+				break
+			}
+		}
+		if err != nil {
 			return err
 		}
 		produced := filepath.Join(dir, strings.TrimSuffix(filepath.Base(source), filepath.Ext(source))+"."+target)

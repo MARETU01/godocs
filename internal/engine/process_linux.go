@@ -1,13 +1,17 @@
 package engine
 
 import (
+	"crypto/md5"
+	"encoding/binary"
 	"errors"
 	"fmt"
 	"os"
 	"os/exec"
 	"path/filepath"
 	"runtime"
+	"strconv"
 	"syscall"
+	"unicode/utf16"
 	"unsafe"
 
 	"golang.org/x/sys/unix"
@@ -27,6 +31,30 @@ func configureProcess(cmd *exec.Cmd) {
 func sandboxAvailable() bool {
 	abi, _, errno := unix.Syscall(unix.SYS_LANDLOCK_CREATE_RULESET, 0, 0, unix.LANDLOCK_CREATE_RULESET_VERSION)
 	return errno == 0 && abi >= 3 && (runtime.GOARCH == "amd64" || runtime.GOARCH == "arm64")
+}
+
+func cleanupOfficeIPC(profile string) {
+	path := filepath.Join("/tmp", officeSocketName(profile, os.Geteuid()))
+	var info unix.Stat_t
+	if err := unix.Lstat(path, &info); err == nil && info.Mode&unix.S_IFMT == unix.S_IFSOCK && info.Uid == uint32(os.Geteuid()) {
+		_ = os.Remove(path)
+	}
+}
+
+// LibreOffice derives the local IPC filename from a UTF-16 profile URL.
+// The digest matches its naming convention and is independent of authentication.
+func officeSocketName(profile string, uid int) string {
+	units := utf16.Encode([]rune(profile))
+	data := make([]byte, len(units)*2)
+	for i, unit := range units {
+		binary.LittleEndian.PutUint16(data[i*2:], unit)
+	}
+	digest := md5.Sum(data)
+	name := []byte(fmt.Sprintf("OSL_PIPE_%d_SingleOfficeIPC_", uid))
+	for _, value := range digest {
+		name = strconv.AppendUint(name, uint64(value), 16)
+	}
+	return string(name)
 }
 
 // SandboxExec applies limits to a short-lived converter process before replacing it.
