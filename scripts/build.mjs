@@ -6,7 +6,7 @@ import { dirname, join, resolve } from 'node:path'
 import { publishAssets } from './assets.mjs'
 import { confined, inspect, root } from './paths.mjs'
 
-export const go = process.env.GODOCS_GO || 'go'
+const go = process.env.GODOCS_GO || 'go'
 const npm = process.env.GODOCS_NPM || 'npm'
 const frontend = join(root, 'frontend')
 
@@ -34,7 +34,7 @@ function npmCommand(args, options) {
 const capture = {encoding:'utf8', stdio:['ignore','pipe','inherit']}
 const stdio = {stdio:'inherit'}
 
-export async function dependencies() {
+async function dependencies() {
   const modules = join(frontend,'node_modules')
   const stamp = join(modules,'.godocs-deps')
   await confined(root, stamp)

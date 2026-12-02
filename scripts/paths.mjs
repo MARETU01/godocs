@@ -1,5 +1,5 @@
 import { lstat, readdir, realpath } from 'node:fs/promises'
-import { isAbsolute, join, relative, resolve, sep } from 'node:path'
+import { isAbsolute, join, relative, sep } from 'node:path'
 import { fileURLToPath } from 'node:url'
 
 export const root = await realpath(fileURLToPath(new URL('../', import.meta.url)))
@@ -35,5 +35,3 @@ export async function regularTree(path) {
     throw new Error('Expected a regular file or directory: ' + path)
   }
 }
-
-export function workspacePath(path) { return resolve(root, path) }

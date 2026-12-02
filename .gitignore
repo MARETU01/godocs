@@ -5,6 +5,7 @@
 /frontend/playwright-report/
 /frontend/test-results/
 /internal/webassets/dist/
+/internal/webassets/.stage-*/
 *.local.yaml
 *.tsbuildinfo
 .env
@@ -26,3 +27,4 @@ go.work.sum
 *.crt
 *.pfx
 .DS_Store
+__pycache__/
