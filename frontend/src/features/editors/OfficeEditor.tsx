@@ -31,7 +31,7 @@ function loadOffice(url: string): Promise<OfficeAPI> {
 
 export default function OfficeEditor({id}: {id: string}) {
   const {t,i18n} = useTranslation()
-  const target = useId()
+  const target = 'office-' + useId().replace(/[^a-zA-Z0-9_-]/g,'')
   const [error,setError] = useState<string>()
   const [ready,setReady] = useState(false)
   const [attempt,setAttempt] = useState(0)
@@ -44,7 +44,7 @@ export default function OfficeEditor({id}: {id: string}) {
         const {data} = await http.post<{script: string; config: Record<string,unknown>}>('/editors/sessions', {document:id,language:i18n.language}, {signal:controller.signal})
         const api = await loadOffice(data.script)
         if (controller.signal.aborted) return
-        office = new api.DocEditor(target,{...data.config,events:{onAppReady:()=>setReady(true),onError:()=>setError('processing')}})
+        office = new api.DocEditor(target,{...data.config,events:{onDocumentReady:()=>setReady(true),onError:()=>setError('processing')}})
       } catch (cause) {if (!controller.signal.aborted) setError(errorCode(cause))}
     })()
     return () => {controller.abort();office?.destroyEditor()}
@@ -54,6 +54,6 @@ export default function OfficeEditor({id}: {id: string}) {
     <p className="muted">{t('editor.officeSave')}</p>
     <Alert code={error} />
     {error ? <button onClick={() => {setError(undefined);setReady(false);setAttempt(x=>x+1)}}>{t('retry')}</button> : !ready && <Loading />}
-    <div className="office-frame"><div id={target} /></div>
+    <div className="office-frame" data-ready={ready}><div id={target} /></div>
   </div>
 }
