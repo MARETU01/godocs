@@ -37,7 +37,7 @@ FROM runtime AS full
 USER root
 RUN apt-get update && apt-get install -y --no-install-recommends libreoffice-writer libreoffice-calc libreoffice-impress pandoc poppler-utils tesseract-ocr tesseract-ocr-chi-sim fonts-noto-cjk fonts-liberation \
     && rm -rf /var/lib/apt/lists/*
-ENV GODOCS_LIBREOFFICE=soffice GODOCS_PANDOC=pandoc GODOCS_PDFTOTEXT=pdftotext GODOCS_PDFTOPPM=pdftoppm GODOCS_TESSERACT=tesseract GODOCS_OCR_LANGUAGES=eng+chi_sim
+ENV GODOCS_LIBREOFFICE=/usr/lib/libreoffice/program/soffice.bin GODOCS_PANDOC=pandoc GODOCS_PDFTOTEXT=pdftotext GODOCS_PDFTOPPM=pdftoppm GODOCS_TESSERACT=tesseract GODOCS_OCR_LANGUAGES=eng+chi_sim
 USER 10001:10001
 
 FROM runtime AS lightweight

@@ -3,9 +3,11 @@ package engine
 import (
 	"context"
 	"errors"
+	"os"
 	"os/exec"
 	"path/filepath"
 	"regexp"
+	"runtime"
 	"slices"
 	"strings"
 
@@ -69,7 +71,18 @@ func executable(configured string) string {
 
 func New(s config.Settings) *Registry {
 	r := &Registry{converters: map[string]Converter{}}
-	tools := commands{office: executable(s.LibreOffice), pandoc: executable(s.Pandoc), text: executable(s.PDFToText), raster: executable(s.PDFToPPM), ocr: executable(s.Tesseract)}
+	office := executable(s.LibreOffice)
+	if runtime.GOOS == "linux" && filepath.Base(office) == "soffice" {
+		// The launcher's desktop splash process creates its own IPC and
+		// process tree. The native executable supports the headless flags.
+		if launcher, err := filepath.EvalSymlinks(office); err == nil {
+			binary := filepath.Join(filepath.Dir(launcher), "soffice.bin")
+			if info, err := os.Stat(binary); err == nil && info.Mode().IsRegular() && info.Mode().Perm()&0111 != 0 {
+				office = binary
+			}
+		}
+	}
+	tools := commands{office: office, pandoc: executable(s.Pandoc), text: executable(s.PDFToText), raster: executable(s.PDFToPPM), ocr: executable(s.Tesseract)}
 	if !sandboxAvailable() {
 		tools = commands{}
 	}
