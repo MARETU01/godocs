@@ -13,7 +13,7 @@ docker compose logs godocs
 
 ## 完整转换引擎
 
-在支持 seccomp 和 Landlock ABI 3 或更新版本的 Linux 上，使用 `full` 镜像。它包含 Debian 打包的 LibreOffice、Pandoc、Poppler、Tesseract、中英文 OCR 模型和 CJK 字体。
+在支持 seccomp 和 Landlock ABI 3 或更新版本的 Linux 上，使用 `full` 镜像。它包含 Debian 打包的 LibreOffice、Poppler、Tesseract、中英文 OCR 模型、CJK 字体，以及含内置模板的官方 Pandoc 3.14。
 
 ```sh
 GODOCS_IMAGE_TARGET=full docker compose up -d --build --wait

@@ -13,7 +13,7 @@ The workspace is available at [127.0.0.1:9816](http://127.0.0.1:9816). The appli
 
 ## Native format engines
 
-On a Linux host with seccomp and Landlock ABI 3 or newer, build the full target. It adds Debian-packaged LibreOffice, Pandoc, Poppler, Tesseract, English and Simplified Chinese OCR models, and CJK fonts.
+On a Linux host with seccomp and Landlock ABI 3 or newer, build the full target. It adds Debian-packaged LibreOffice, Poppler, Tesseract, English and Simplified Chinese OCR models, CJK fonts and the upstream Pandoc 3.14 binary with embedded templates.
 
 ```sh
 GODOCS_IMAGE_TARGET=full docker compose up -d --build --wait

@@ -34,9 +34,17 @@ HEALTHCHECK --interval=15s --timeout=4s --start-period=10s CMD curl --fail --sil
 ENTRYPOINT ["godocs"]
 
 FROM runtime AS full
+ARG TARGETARCH
 USER root
-RUN apt-get update && apt-get install -y --no-install-recommends libreoffice-writer libreoffice-calc libreoffice-impress pandoc poppler-utils tesseract-ocr tesseract-ocr-chi-sim fonts-noto-cjk fonts-liberation \
+RUN apt-get update && apt-get install -y --no-install-recommends libreoffice-writer libreoffice-calc libreoffice-impress poppler-utils tesseract-ocr tesseract-ocr-chi-sim fonts-noto-cjk fonts-liberation \
     && rm -rf /var/lib/apt/lists/*
+COPY deploy/pandoc.sha256 /usr/share/doc/godocs/pandoc.sha256
+# The upstream binary embeds the templates required by Pandoc's sandbox.
+RUN set -eu; cd /tmp; asset="pandoc-3.14-linux-${TARGETARCH}.tar.gz"; \
+    curl --fail --silent --show-error --location --retry 3 -o "$asset" "https://github.com/jgm/pandoc/releases/download/3.14/$asset"; \
+    grep "  $asset$" /usr/share/doc/godocs/pandoc.sha256 | sha256sum --check --strict; \
+    tar -xzf "$asset" -C /usr/local/bin --strip-components=2 pandoc-3.14/bin/pandoc; \
+    rm -f "$asset"
 ENV GODOCS_LIBREOFFICE=/usr/lib/libreoffice/program/soffice.bin GODOCS_PANDOC=pandoc GODOCS_PDFTOTEXT=pdftotext GODOCS_PDFTOPPM=pdftoppm GODOCS_TESSERACT=tesseract GODOCS_OCR_LANGUAGES=eng+chi_sim
 USER 10001:10001
 
