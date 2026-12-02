@@ -55,6 +55,7 @@ export default function TextEditor({ document: doc, readOnly, markdown, update, 
       const version = String(headers.etag ?? '').replaceAll('"','')
       setSaved({version,text:data})
       setText(data)
+      setDraft(previous => previous?.text === data ? undefined : previous)
     }).catch((cause:unknown) => { if (!controller.signal.aborted) setError(errorCode(cause)) })
     return () => controller.abort()
   }, [doc.id,loadKey])
