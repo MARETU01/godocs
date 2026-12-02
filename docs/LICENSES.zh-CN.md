@@ -18,4 +18,6 @@ GoDocs 源码保留现有 [MIT 许可证](../LICENSE)。第三方依赖和独立
 
 Full 汇集 Debian 包，其声明位于 `/usr/share/doc`。Office 单独部署。公开分发 Full 或变更品牌前，由所有者审查组件声明、源代码提供、商标及编辑器商业条款。制品提供 Go 依赖信息和前端 SBOM 以支持审查。[发布](RELEASE.zh-CN.md) · [架构决策](adr/0001-local-store-and-engines.zh-CN.md)
 
+归档包含 Go 工具链、锁定的 Go 模块和已安装的生产 npm 依赖随附的许可证和声明。容器将收集的原文放在 `/usr/share/doc/godocs` 中，Full 还包含固定版本的 Pandoc 许可证。
+
 [ONLYOFFICE 许可证](https://github.com/ONLYOFFICE/DocumentServer/blob/master/LICENSE) · [LibreOffice 许可证](https://www.libreoffice.org/about-us/licenses/) · [Pandoc 分发](https://pandoc.org/installing.html) · [Tesseract 项目](https://github.com/tesseract-ocr/tesseract)

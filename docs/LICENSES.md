@@ -19,4 +19,6 @@ The repository and release archives include the MIT terms for GoDocs in `LICENSE
 
 The full image aggregates Debian packages, with license notices under `/usr/share/doc`. The Office service is independently installed. The repository owner should review bundled notices, source availability, trademark use and commercial editor terms before public distribution or branding changes. [Local storage and engine boundaries](https://github.com/MARETU01/godocs/blob/main/docs/adr/0001-local-store-and-engines.md)
 
+Archives include available license and notice files shipped with the Go toolchain, locked Go modules and installed production npm dependencies. Container images place the collected texts under `/usr/share/doc/godocs` and Full adds the pinned Pandoc release’s license there.
+
 [ONLYOFFICE upstream license](https://github.com/ONLYOFFICE/DocumentServer/blob/master/LICENSE) · [LibreOffice licenses](https://www.libreoffice.org/about-us/licenses/) · [Pandoc distribution](https://pandoc.org/installing.html) · [Tesseract project](https://github.com/tesseract-ocr/tesseract)

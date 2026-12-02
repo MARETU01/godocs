@@ -5,6 +5,8 @@ FROM --platform=$BUILDPLATFORM node:${NODE_VERSION}-bookworm-slim AS frontend
 WORKDIR /src/frontend
 COPY frontend/package*.json frontend/.npmrc ./
 RUN --mount=type=cache,target=/root/.npm npm ci
+COPY scripts/notices.sh /src/notices.sh
+RUN sh /src/notices.sh npm . > /src/npm-notices.txt && test -s /src/npm-notices.txt
 COPY .nvmrc ./
 RUN test "$(node -p process.versions.node)" = "$(cat .nvmrc)" \
     && test "npm@$(npm --version)" = "$(node -p "require('./package.json').packageManager")"
@@ -17,7 +19,9 @@ ARG TARGETARCH
 WORKDIR /src
 COPY go.mod go.sum .go-version ./
 RUN test "$(go env GOVERSION)" = "go$(cat .go-version)"
-RUN go mod download
+RUN go mod download all
+COPY scripts/notices.sh ./
+RUN sh notices.sh go > /src/go-notices.txt && test -s /src/go-notices.txt
 COPY cmd/ ./cmd/
 COPY internal/ ./internal/
 COPY --from=frontend /src/frontend/dist/ ./internal/webassets/dist/
@@ -41,6 +45,8 @@ COPY --from=build /out/godocs /usr/local/bin/godocs
 COPY config/config.yaml ./config/config.yaml
 COPY LICENSE /usr/share/doc/godocs/LICENSE
 COPY docs/LICENSES.md /usr/share/doc/godocs/THIRD-PARTY.md
+COPY --from=frontend /src/npm-notices.txt /usr/share/doc/godocs/npm-notices.txt
+COPY --from=build /src/go-notices.txt /usr/share/doc/godocs/go-notices.txt
 ENV GODOCS_HOST=0.0.0.0 GODOCS_DATA_DIR=/app/data TMPDIR=/app/data/temp
 EXPOSE 9816
 USER 10001:10001
@@ -59,7 +65,10 @@ RUN set -eu; cd /tmp; asset="pandoc-3.14-linux-${TARGETARCH}.tar.gz"; \
     curl --fail --silent --show-error --location --retry 3 -o "$asset" "https://github.com/jgm/pandoc/releases/download/3.14/$asset"; \
     grep "  $asset$" /usr/share/doc/godocs/pandoc.sha256 | sha256sum --check --strict; \
     tar -xzf "$asset" -C /usr/local/bin --strip-components=2 pandoc-3.14/bin/pandoc; \
-    rm -f "$asset"
+    curl --fail --silent --show-error --location --retry 3 -o pandoc.COPYING.md "https://raw.githubusercontent.com/jgm/pandoc/3.14/COPYING.md"; \
+    grep '  pandoc.COPYING.md$' /usr/share/doc/godocs/pandoc.sha256 | sha256sum --check --strict; \
+    install -m 0644 pandoc.COPYING.md /usr/share/doc/godocs/pandoc.COPYING.md; \
+    rm -f "$asset" pandoc.COPYING.md
 ENV GODOCS_LIBREOFFICE=/usr/lib/libreoffice/program/soffice.bin GODOCS_PANDOC=pandoc GODOCS_PDFTOTEXT=pdftotext GODOCS_PDFTOPPM=pdftoppm GODOCS_TESSERACT=tesseract GODOCS_OCR_LANGUAGES=eng+chi_sim
 USER 10001:10001
 

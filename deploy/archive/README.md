@@ -6,4 +6,4 @@ Extract the archive into its own directory, open a terminal there and run `./god
 
 This package includes the web interface and built-in document tools. Install and configure external CLI engines or an independently deployed ONLYOFFICE Docs service for optional features. [Project documentation](https://github.com/MARETU01/godocs/tree/main/docs)
 
-See `LICENSE`, `LICENSES.md`, `go-dependencies.txt` and `frontend.cdx.json` for licensing and dependency information. Compare the archive's SHA-256 against the release's `SHA256SUMS` file before installing.
+See `LICENSE`, `LICENSES.md` and `THIRD-PARTY-NOTICES.txt` for license information, and `go-dependencies.txt` and `frontend.cdx.json` for dependency inventories. Compare the archive's SHA-256 against the release's `SHA256SUMS` file before installing.

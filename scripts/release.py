@@ -23,6 +23,7 @@ FILES = (
     "README.zh-CN.md",
     "LICENSE",
     "LICENSES.md",
+    "THIRD-PARTY-NOTICES.txt",
     "go-dependencies.txt",
     "frontend.cdx.json",
 )
@@ -99,11 +100,14 @@ def package(args):
         "README.zh-CN.md": ROOT / "deploy/archive/README.zh-CN.md",
         "LICENSE": ROOT / "LICENSE",
         "LICENSES.md": ROOT / "docs/LICENSES.md",
+        "THIRD-PARTY-NOTICES.txt": args.notices,
         "frontend.cdx.json": args.sbom,
     }
     with args.sbom.open(encoding="utf-8") as stream:
         if json.load(stream).get("bomFormat") != "CycloneDX":
             raise ValueError("Expected CycloneDX frontend SBOM")
+    if not args.notices.stat().st_size:
+        raise ValueError("Expected third-party license texts and notices")
     args.output.mkdir(parents=True, exist_ok=True)
     with tempfile.TemporaryDirectory(dir=args.output) as temporary:
         stage = Path(temporary)
@@ -203,6 +207,7 @@ def main():
         if command == "package":
             sub.add_argument("binary",type=Path)
             sub.add_argument("sbom",type=Path)
+            sub.add_argument("notices",type=Path)
             sub.add_argument("output",type=Path)
         if command in {"checksums","verify","smoke"}:
             sub.add_argument("directory",type=Path)

@@ -51,8 +51,17 @@ jobs:
           node-version-file: .nvmrc
           cache: npm
           cache-dependency-path: frontend/package-lock.json
+      - uses: actions/setup-go@v7
+        with:
+          go-version-file: .go-version
       - run: node scripts/build.mjs deps && node scripts/build.mjs assets
       - run: npm --prefix frontend sbom --sbom-format cyclonedx --omit dev > frontend.cdx.json
+      - name: Collect dependency license texts and notices
+        run: |
+          go mod download all
+          sh scripts/notices.sh go > THIRD-PARTY-NOTICES.txt
+          sh scripts/notices.sh npm >> THIRD-PARTY-NOTICES.txt
+          test -s THIRD-PARTY-NOTICES.txt
       - run: tar -czf web-assets.tar.gz -C internal/webassets/dist .
       - uses: actions/upload-artifact@v7
         with:
@@ -60,6 +69,7 @@ jobs:
           path: |
             web-assets.tar.gz
             frontend.cdx.json
+            THIRD-PARTY-NOTICES.txt
           if-no-files-found: error
           compression-level: 0
           retention-days: 5
@@ -106,7 +116,7 @@ jobs:
           binary=release/godocs
           if [[ "$GOOS" == windows ]]; then binary+=.exe; fi
           GODOCS_BUILD_OUTPUT="$binary" node scripts/build.mjs binary
-          python3 scripts/release.py package "$VERSION" "$GOOS" "$GOARCH" "$binary" frontend.cdx.json artifacts
+          python3 scripts/release.py package "$VERSION" "$GOOS" "$GOARCH" "$binary" frontend.cdx.json THIRD-PARTY-NOTICES.txt artifacts
       - name: Run the unpacked executable on the native runner
         if: matrix.smoke
         shell: bash
