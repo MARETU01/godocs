@@ -149,6 +149,10 @@ func restrictFiles(program string) error {
 			return err
 		}
 	}
+	// Debian places LibreOffice bootstrap settings outside /usr.
+	if err := add("/etc/libreoffice", read); err != nil && !errors.Is(err, os.ErrNotExist) {
+		return err
+	}
 	if err := add("/dev/null", read|unix.LANDLOCK_ACCESS_FS_WRITE_FILE); err != nil {
 		return err
 	}
