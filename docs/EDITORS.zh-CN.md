@@ -9,3 +9,5 @@ ONLYOFFICE Docs 单独部署。配置浏览器访问的 Docs 源 `GODOCS_ONLYOFF
 文档键对应会话和初始版本。文件读取和回调令牌用途分离，八小时到期。Docs 使用共享密钥签名回调，支持 Authorization Bearer 或请求体令牌。GoDocs 校验签名中的文档键、状态和地址，只从内部 Docs 源的缓存目录拉取结果，并拒绝重定向。保存回调检查版本与会话内的重复收据。过期、迟到和冲突的写入会被拒绝。离开编辑器前请使用 Office 的保存按钮。
 
 共享 HTTPS 部署时，浏览器访问的两个源均需提供可信证书。Compose 通过隔离的 Office 网络允许 Docs 请求 GoDocs 的私网地址。并发连接、PDF 编辑和其他编辑能力需按所用 Doc Server 版本和授权确认。[回调协议](https://api.onlyoffice.com/docs/docs-api/usage-api/callback-handler) · [JWT 头协议](https://api.onlyoffice.com/docs/docs-api/additional-api/signature/request/token-in-header)
+
+要重跑 Word 保存测试，可用无站点密码的临时工作区启动 Office profile，安装 Playwright Chromium 和 Python 3 后运行 `GODOCS_E2E_BASE_URL=http://127.0.0.1:9816 npm --prefix frontend run test:e2e -- --project=chromium office.spec.ts --trace=off`。测试会上传、编辑并下载一个合成 DOCX。
