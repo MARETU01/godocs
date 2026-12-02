@@ -43,7 +43,7 @@ func runCommand(ctx context.Context, work, program string, args ...string) error
 		cmd.Env = append(cmd.Env, "APPDATA="+work, "LOCALAPPDATA="+work, "PROGRAMDATA="+os.Getenv("PROGRAMDATA"), "WINDIR="+os.Getenv("WINDIR"))
 	}
 	if runtime.GOOS == "linux" {
-		cmd.Env = append(cmd.Env, "GOMAXPROCS=1")
+		cmd.Env = append(cmd.Env, "GOMAXPROCS=1", "OSL_SOCKET_PATH=.")
 	}
 	if prefix := os.Getenv("TESSDATA_PREFIX"); prefix != "" {
 		cmd.Env = append(cmd.Env, "TESSDATA_PREFIX="+prefix)

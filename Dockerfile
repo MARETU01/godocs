@@ -27,7 +27,7 @@ WORKDIR /app
 COPY --from=build /out/godocs /usr/local/bin/godocs
 COPY config/config.yaml ./config/config.yaml
 COPY LICENSE /usr/share/doc/godocs/LICENSE
-ENV GODOCS_HOST=0.0.0.0 GODOCS_DATA_DIR=/app/data
+ENV GODOCS_HOST=0.0.0.0 GODOCS_DATA_DIR=/app/data TMPDIR=/app/data/temp
 EXPOSE 9816
 USER 10001:10001
 HEALTHCHECK --interval=15s --timeout=4s --start-period=10s CMD curl --fail --silent --max-time 3 "http://127.0.0.1:${GODOCS_PORT:-9816}/api/v1/health"

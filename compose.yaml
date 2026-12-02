@@ -16,7 +16,7 @@ services:
     volumes:
       - godocs-data:/app/data
     tmpfs:
-      - /tmp:mode=1777,size=134217728
+      - /tmp:mode=0555,size=134217728
     read_only: true
     mem_limit: 3g
     cpus: 2

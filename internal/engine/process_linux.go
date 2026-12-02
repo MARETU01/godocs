@@ -153,6 +153,11 @@ func restrictFiles(program string) error {
 	if err := add("/etc/libreoffice", read); err != nil && !errors.Is(err, os.ErrNotExist) {
 		return err
 	}
+	for _, name := range []string{"/etc/nsswitch.conf", "/var/cache/fontconfig", "/proc/filesystems", "/proc/stat", "/sys/devices/system/cpu/online"} {
+		if err := add(name, read); err != nil && !errors.Is(err, os.ErrNotExist) {
+			return err
+		}
+	}
 	if err := add("/dev/null", read|unix.LANDLOCK_ACCESS_FS_WRITE_FILE); err != nil {
 		return err
 	}

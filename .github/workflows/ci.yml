@@ -87,15 +87,15 @@ jobs:
           USER 10001:10001
           EOF
           docker run --rm --read-only --network none --cap-drop ALL --security-opt no-new-privileges \
-            --tmpfs /tmp:mode=1777 --tmpfs /work:uid=10001,gid=10001,mode=0700 \
+            --tmpfs /tmp:mode=0555 --tmpfs /work:uid=10001,gid=10001,mode=0700 \
             --entrypoint /bin/sh godocs-sandbox-debug -eu -c '
             cd /work
-            export HOME=/work TMPDIR=/work
+            export HOME=/work TMPDIR=/work OSL_SOCKET_PATH=.
             godocs sandbox-exec /usr/bin/true
             printf "<html><body><p>GoDocs test</p></body></html>" > smoke.html
             strace -f -e trace=%file,%network -o /work/trace.log godocs sandbox-exec /usr/bin/soffice \
               -env:UserInstallation=file:///work/profile --headless --norestore --convert-to pdf --outdir /work /work/smoke.html ||
-              { grep -E "EACCES|EPERM|SIGABRT" /work/trace.log | tail -80; exit 1; }
+              { grep -E "= -1 (EACCES|EPERM)|SIGABRT" /work/trace.log | tail -85; tail -55 /work/trace.log; exit 1; }
             test -s smoke.pdf
           '
       - if: failure()
