@@ -1,5 +1,7 @@
 # Roadmap and verification / 路线图与验收
 
+[简体中文](ROADMAP.zh-CN.md) · [Engineering upgrade](adr/0002-build-and-release.md) · [Release verification](RELEASE.md)
+
 | Stage | Repository state |
 | --- | --- |
 | 0 · Reference and verification | Reviewed GoThrough at `d6344dcfb4646dafd86c237ac5adb2f525f6bd4c`, matched toolchains, checked package sources and recorded [ADR 0001](adr/0001-local-store-and-engines.md). |

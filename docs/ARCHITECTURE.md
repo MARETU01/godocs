@@ -20,3 +20,7 @@ Startup validates configuration and certificates before preparing storage. The p
 A conversion holds hard links to its exact input revisions under `jobs/<id>/`, so later edits or deletion leave queued work readable. Its JSON record stores options and status. PDF passwords stay in memory. A fixed pool runs tasks under per-task contexts. Output is validated before a result is published in `results/`. Interrupted work is exposed for retry. Queued work with persisted parameters can resume and expired jobs and pins are removed. Job events carry status and stages through SSE with current-state replay. The frontend also polls when streams disconnect.
 
 The browser keeps the upload queue above its routes. Text editing uses ETags and local draft recovery. The iframe-based Office engine receives a signed editor configuration and publishes versions through a signed callback. PDF rendering and Markdown/Office editors load on demand.
+
+## Recovery and engine selection
+
+Persisted queued jobs can resume with their original input pins and options. Interrupted jobs or jobs requiring lost in-memory credentials need retry or resubmission. The capability registry combines built-in operations with configured or discovered CLI adapters. Each external job uses a private working directory, bounded context and minimal environment. Linux adds Landlock and seccomp. GoDocs inspects the output before publication. [Formats](FORMATS.md)

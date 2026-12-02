@@ -24,3 +24,7 @@
 数据盘需要支持硬链接和独占锁。临时任务目录固定在数据盘内，文本编辑上限 4 MiB，每任务最多 16 个源文件，输入总量与输出上限各为 256 MiB。中文导出依赖引擎环境的字体。自定义 OCR 词库可通过 `TESSDATA_PREFIX` 指向可信的绝对路径。
 
 Linux CLI 使用 amd64 或 arm64、Landlock ABI 3 以上和 seccomp。Windows 可配置 `soffice.com` 等明确的执行路径。Windows 和 macOS 的原生 CLI 进程隔离由部署环境提供。
+
+## 部署优先级
+
+从解包目录启动原生归档。显式指定的 `-config` 必须存在。Compose 插值选择镜像与端口映射，只有传入容器的设置影响应用。其他设置使用只读 YAML。由反向代理终止 TLS 时，将 `public_origin` 设为浏览器可见的 HTTPS Origin，并限制上游访问。应用直接启用 HTTP/3 需要 TLS，UDP 和 TCP 使用同一端口。[Docker](DOCKER.zh-CN.md) · [日志](LOGGING.zh-CN.md)

@@ -1,5 +1,7 @@
 # Licenses and redistribution / 许可证与分发
 
+[简体中文](LICENSES.zh-CN.md) · [Release SBOM and dependency information](RELEASE.md)
+
 The repository retains its existing [MIT license](../LICENSE) for GoDocs source. GoDocs 自有代码保留仓库已有 MIT 许可证。Third-party dependencies and separate engine deployments retain their own terms.
 
 | Component | License or distribution boundary |

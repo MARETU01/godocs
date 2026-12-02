@@ -1,0 +1,22 @@
+# 发布
+
+[English](RELEASE.md)
+
+## 构建和验证
+
+在 GitHub Actions 手动运行 **Build release artifacts**，保持 `publish` 关闭。分支构建生成包含提交标识的开发 SemVer。已有的 `vMAJOR.MINOR.PATCH` 及预发布 Tag 必须指向所选提交，且该提交必须是 `origin/main` 的祖先。共享校验器接受 Docker 标签兼容的 SemVer 子集，省略构建元数据。
+
+工作流仅构建一次嵌入式前端与 CycloneDX SBOM，再交叉编译 Windows、Linux 和 macOS 的 amd64 与 arm64 目标。Windows 使用 ZIP，Linux 和 macOS 使用 tar.gz。归档顶层目录为 `godocs-<version>-<os>-<arch>`，包含可执行文件、配置模板、中英文启动说明、MIT 许可证、第三方声明、Go 构建与依赖清单、前端 SBOM。CI 检查条目路径、权限、平台头和校验和，并在可用的原生运行器解包启动。Windows arm64 执行结构验证。下载 `verified-release-<version>` 制品后运行：
+
+```sh
+python3 scripts/release.py verify "$VERSION" artifacts
+sha256sum -c SHA256SUMS
+```
+
+Python 命令在源码目录运行，最后一个参数是下载的制品目录。SHA 命令在制品目录运行。macOS 可使用 `shasum -a 256 -c SHA256SUMS`。Windows 使用 `Get-FileHash -Algorithm SHA256` 与清单比对。从可信来源下载清单。
+
+## 授权发布
+
+获得仓库所有者授权后，选择已有版本 Tag 手动运行并启用 `publish`。工作流在该提交运行标准 CI 和真实 Office 集成，重新校验制品，创建或更新 GitHub Release 草稿，再构建带有供应链证明的多架构 Lightweight 镜像。GHCR 只写入对应版本标签，附带 OCI SBOM 与 provenance。所有者审核后才将 GitHub Release 设为公开。Full 镜像用于本地和 CI 验证，公开分发需单独取得所有者授权并审核许可证。[许可证](LICENSES.zh-CN.md)
+
+检测到同版本已公开时，工作流会在更新草稿前失败。镜像推送失败时，Release 保持草稿且工作流失败。解决原因后可对同一 Tag 重试。草稿制品可更新，已有镜像则逐架构核对提交与版本元数据，完全匹配时复用。镜像冲突或状态无法确认时，工作流失败，由所有者检查。公开草稿前确认制品校验清单、镜像架构和证明。[发布工作流](../.github/workflows/release.yml)

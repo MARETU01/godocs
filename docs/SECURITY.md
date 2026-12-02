@@ -1,5 +1,7 @@
 # Security and privacy / 安全与隐私
 
+[简体中文](SECURITY.zh-CN.md) · [Logging and redaction](LOGGING.md)
+
 GoDocs targets one trusted workspace. A configured site password shares access to all documents and results within that workspace. Public multi-tenant hosting requires an identity and isolation design beyond the current workspace model. Use TLS and a strong password when exposing the service beyond loopback. Configure the real public origin when using an HTTPS reverse proxy.
 
 GoDocs 面向一个可信工作区。站点密码授予整个工作区权限。公网多租户部署需要额外的身份与隔离设计。跨主机访问应配置 TLS、强密码及实际浏览器源。
