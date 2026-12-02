@@ -1,0 +1,11 @@
+.git
+.github
+**/node_modules
+**/dist
+**/test-results
+**/playwright-report
+release
+data
+.env
+.env.*
+*.local.yaml

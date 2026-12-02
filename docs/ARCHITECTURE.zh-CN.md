@@ -1,0 +1,21 @@
+# 系统架构
+
+[English](ARCHITECTURE.md)
+
+参考 GoThrough 默认分支的 [d6344dc](https://github.com/MARETU01/gothrough/tree/d6344dcfb4646dafd86c237ac5adb2f525f6bd4c)。GoDocs 延续 Go/Gin、React/Vite、YAML 与环境变量、应用级上传队列、条件保存、跨平台目录锁和前端嵌入构建。
+
+| 目录 | 职责 |
+| --- | --- |
+| `cmd/`、`internal/config/` | 启动、TLS、可选 QUIC、配置与关闭 |
+| `internal/router/`、`internal/handler/` | 路由、认证、同源检查、流式响应 |
+| `internal/model/`、`internal/format/` | API 类型、格式校验和空白文档 |
+| `internal/storage/`、`internal/service/` | 根目录约束、文档索引、版本与任务 |
+| `internal/engine/` | 转换注册表、引擎适配、ONLYOFFICE |
+| `internal/webassets/`、`frontend/src/` | 前端嵌入、页面、编辑器、任务状态与国际化 |
+| `testdata/`、`scripts/`、`.github/` | 测试样例、脚本和自动化工作流 |
+
+服务验证配置和证书后锁定数据目录。文档内容以不可变文件保存在 `versions/`，保存时计算 SHA-256 并检查当前版本。替换 `documents/catalog.json` 一次性发布文档元数据、活动版本及历史。恢复会提交一个新版本。启动时检查版本引用和文件大小，再回收未被目录索引引用的版本和写入临时文件。
+
+转换任务使用硬链接固定输入版本。任务 JSON、输入与结果保存在本地。固定工作池控制并发，支持取消、超时、重启恢复和到期清理。PDF 密码只在内存中传递。SSE 推送实际阶段，浏览器用轮询补充断线恢复。
+
+应用级上传队列支持在页面间切换。文本编辑使用 ETag 和本地草稿。ONLYOFFICE 由签名配置初始化并通过签名回调发布文件版本。PDF、Markdown 和 Office 组件均按需加载。

@@ -1,0 +1,16 @@
+# Troubleshooting
+
+[简体中文](TROUBLESHOOTING.zh-CN.md)
+
+| Symptom | Check |
+| --- | --- |
+| API health responds and the UI returns 404 | Build with `embedweb` after preparing assets, or use the Vite dev server. |
+| An engine is unavailable | Verify the executable with `--version`, configure its path and restart. On Linux verify Landlock ABI and seccomp. |
+| Workspace lock is held | Stop the other instance or configure a separate data directory. Keep the lock file in place. |
+| Login fails through HTTPS proxy | Match the externally visible scheme and host in `GODOCS_PUBLIC_ORIGIN`. |
+| Office appears unavailable | Resolve the internal engine origin from GoDocs and test `/healthcheck`. |
+| Editor opens but save fails | Check the three origins, the proxy WebSocket handling, Docs’ access to the callback and the shared outbox JWT secret. Inspect callbacks by request ID without printing tokens. |
+| PDF-to-Word finds no text | Configure Tesseract and Poppler rendering for a scan or run the dedicated OCR tool. |
+| CJK glyphs are missing | Install CJK fonts on the conversion host. Use the full image’s bundled fonts and ensure the selected OCR language model is installed. |
+| PDF has a password | Use the known-password unlock tool before previewing the resulting file. |
+| Upload folder appears partly populated | Uploads are independent requests. Check the upload queue for failed items and retry them. |

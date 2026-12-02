@@ -1,0 +1,36 @@
+# HTTP API
+
+[简体中文](API.zh-CN.md)
+
+Business routes use `/api/v1`. JSON errors carry `code`, `message`, and `requestId`. Regular responses include `X-Request-ID`. With the site password enabled, sign in first and retain the HTTP-only session cookie. Browser mutations enforce same-origin checks. Collection routes accept `offset` and `limit` (1–100).
+
+| Method and path | Input or result |
+| --- | --- |
+| `GET /health`, `GET /auth` | Liveness, password requirement and session state |
+| `POST /auth/login`, `POST /auth/logout` | `{"password":"…"}` for sign-in |
+| `GET /capabilities`, `GET /settings` | Available formats, operations, parameters, OCR languages and limits |
+| `GET /documents` | `folder`, `q`, `format`, `sort`, `recent`, `recursive`, `offset`, `limit`. Returns `{items,total}`. |
+| `POST /documents` | `{name,folder,kind}` where kind is `file` or `folder`. Returns 201. |
+| `POST /uploads?name=…&folder=…&parents=true` | Raw file body. Parent creation is optional. Returns 201. |
+| `GET /documents/:id` | Metadata and current version |
+| `PATCH /documents/:id`, `POST /documents/:id/copy` | `{name,folder}`. Copy is for files. |
+| `DELETE /documents/:id` | Delete the file and its version references or an empty folder |
+| `POST /documents/:id/opened` | Track recent documents |
+| `GET /documents/:id/content`, `PUT /documents/:id/content` | UTF-8 text and ETag. PUT accepts `text/plain`, supports Markdown/TXT, and requires `If-Match`. |
+| `GET /documents/:id/preview`, `GET /documents/:id/download` | Inline safe preview or attachment. Supports Range and ETags. |
+| `GET /documents/:id/versions` | Version history, newest first |
+| `GET /documents/:id/versions/:version/download` | Historical attachment |
+| `POST /documents/:id/versions/:version/restore` | Publish historical bytes using current `If-Match` |
+| `POST /editors/sessions` | `{document,language}`. Returns signed configuration and browser script URL. |
+| `GET /editors/onlyoffice/files/:session`, `POST /editors/onlyoffice/callback/:session` | Service-to-service capability token and signed callback |
+| `POST /conversions`, `POST /pdf`, `POST /ocr` | `{operation,documents,...options}`, where documents is an ordered ID array. Returns 202. |
+| `GET /tasks`, `GET /tasks/:id` | Paged task history or one task snapshot |
+| `GET /tasks/:id/events` | SSE `task` events holding current snapshots. Reconnect to receive current state. |
+| `GET /tasks/:id/result` | Download validated result (Range supported) |
+| `POST /tasks/:id/cancel`, `POST /tasks/:id/retry` | Cancel or retry pinned input. Retry accepts `{}` or `{password}` for password tasks. |
+
+Document identity remains stable after a move. `If-Match` must contain the quoted version ID returned by the API. A stale distinct write returns 409. Repeating the same published content without intervening changes returns the current version. Folders must be empty before deletion.
+
+Operations enumerate supported fields in `GET /capabilities`. Available options include `filename`, `pages`, `rotation`, `dpi`, `language`, `text`, and `password` where relevant. For image conversion specify one page or a contiguous range. For other page operations specify a comma-separated list of page numbers and ranges. Upload and result bodies are streamed.
+
+Task states include `queued`, `running`, `succeeded`, `failed`, `cancelled`, and `interrupted`. An SSE connection ends on a terminal state or an idle connection deadline. On reconnect the server sends the latest snapshot. The HTTP task resource is the polling fallback. The queue exposes stages when percentages cannot be obtained.

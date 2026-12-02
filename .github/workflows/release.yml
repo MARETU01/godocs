@@ -1,0 +1,98 @@
+name: Build release artifacts
+
+on:
+  workflow_dispatch:
+    inputs:
+      publish:
+        description: Create a draft on the selected version tag and push the lightweight image
+        type: boolean
+        default: false
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    strategy:
+      matrix:
+        include:
+          - { goos: linux, goarch: amd64 }
+          - { goos: linux, goarch: arm64 }
+          - { goos: darwin, goarch: amd64 }
+          - { goos: darwin, goarch: arm64 }
+          - { goos: windows, goarch: amd64 }
+          - { goos: windows, goarch: arm64 }
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-go@v7
+        with:
+          go-version-file: .go-version
+      - uses: actions/setup-node@v7
+        with:
+          node-version-file: .nvmrc
+          cache: npm
+          cache-dependency-path: frontend/package-lock.json
+      - run: npm --prefix frontend ci
+      - run: make assets
+      - name: Package executable and dependency inventories
+        env:
+          GOOS: ${{ matrix.goos }}
+          GOARCH: ${{ matrix.goarch }}
+          CGO_ENABLED: 0
+        run: |
+          set -eu
+          mkdir -p bundle
+          binary=bundle/godocs
+          if [ "$GOOS" = windows ]; then binary=bundle/godocs.exe; fi
+          go build -trimpath -tags embedweb -o "$binary" ./cmd
+          go version -m "$binary" > bundle/go-dependencies.txt
+          npm --prefix frontend sbom --sbom-format cyclonedx --omit dev > bundle/frontend.cdx.json
+          cp LICENSE README.md README.zh-CN.md docs/LICENSES.md bundle/
+          tar -czf "godocs-$GOOS-$GOARCH.tar.gz" -C bundle .
+          sha256sum "godocs-$GOOS-$GOARCH.tar.gz" > "godocs-$GOOS-$GOARCH.tar.gz.sha256"
+      - uses: actions/upload-artifact@v7
+        with:
+          name: godocs-${{ matrix.goos }}-${{ matrix.goarch }}
+          path: godocs-*.tar.gz*
+
+  publish:
+    if: inputs.publish && startsWith(github.ref, 'refs/tags/v')
+    needs: build
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+      packages: write
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          fetch-depth: 0
+      - name: Check release source
+        run: |
+          set -eu
+          git merge-base --is-ancestor HEAD origin/main
+          [[ "$GITHUB_REF_NAME" =~ ^v[0-9]+\.[0-9]+\.[0-9]+$ ]]
+          printf 'image=ghcr.io/%s:%s\n' "${GITHUB_REPOSITORY,,}" "$GITHUB_REF_NAME" >> "$GITHUB_ENV"
+      - uses: actions/download-artifact@v7
+        with:
+          path: artifacts
+          merge-multiple: true
+      - uses: docker/setup-qemu-action@v4
+      - uses: docker/setup-buildx-action@v4
+      - uses: docker/login-action@v4
+        with:
+          registry: ghcr.io
+          username: ${{ github.actor }}
+          password: ${{ secrets.GITHUB_TOKEN }}
+      - uses: docker/build-push-action@v7
+        with:
+          context: .
+          target: lightweight
+          platforms: linux/amd64,linux/arm64
+          tags: ${{ env.image }}
+          push: true
+          sbom: true
+          provenance: true
+      - run: gh release create "$GITHUB_REF_NAME" --verify-tag --draft --generate-notes artifacts/*
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}

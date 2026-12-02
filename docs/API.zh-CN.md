@@ -1,0 +1,33 @@
+# HTTP API
+
+[English](API.md)
+
+接口前缀为 `/api/v1`。JSON 错误包含 `code`、`message`、`requestId`，响应也提供 `X-Request-ID`。启用工作区密码时需要保留登录返回的 HTTP-only Cookie。浏览器写操作执行同源检查。列表使用 `offset` 与 `limit`（1–100）。
+
+| 方法与路径 | 输入与输出 |
+| --- | --- |
+| `GET /health`、`GET /auth` | 存活状态、是否需要密码及认证状态 |
+| `POST /auth/login`、`POST /auth/logout` | 登录请求为 `{"password":"…"}` |
+| `GET /capabilities`、`GET /settings` | 格式、操作、参数、OCR 语言及限制 |
+| `GET /documents` | `folder`、`q`、`format`、`sort`、`recent`、`recursive`、`offset`、`limit`，返回 `{items,total}` |
+| `POST /documents` | `{name,folder,kind}`，`kind` 为 `file` 或 `folder` |
+| `POST /uploads?name=…&folder=…&parents=true` | 文件原始请求体，可自动创建父目录 |
+| `GET /documents/:id` | 文档元数据与当前版本 |
+| `PATCH /documents/:id`、`POST /documents/:id/copy` | `{name,folder}`，复制用于文件 |
+| `DELETE /documents/:id` | 删除文档及其版本引用，或删除空文件夹 |
+| `POST /documents/:id/opened` | 记录最近打开状态 |
+| `GET /documents/:id/content`、`PUT /documents/:id/content` | UTF-8 文本和 ETag，PUT 限 MD/TXT，要求 `text/plain` 和 `If-Match` |
+| `GET /documents/:id/preview`、`GET /documents/:id/download` | 安全预览或下载，支持 Range 与 ETag |
+| `GET /documents/:id/versions` | 版本历史，最新在前 |
+| `GET /documents/:id/versions/:version/download` | 下载历史版本 |
+| `POST /documents/:id/versions/:version/restore` | 使用当前 `If-Match` 恢复 |
+| `POST /editors/sessions` | `{document,language}`，返回签名编辑器配置和脚本地址 |
+| `GET /editors/onlyoffice/files/:session`、`POST /editors/onlyoffice/callback/:session` | 引擎短期文件令牌与签名回调 |
+| `POST /conversions`、`POST /pdf`、`POST /ocr` | `{operation,documents,...参数}`，`documents` 是有序 ID 数组，返回 HTTP 202 |
+| `GET /tasks`、`GET /tasks/:id` | 任务分页列表或单项状态 |
+| `GET /tasks/:id/events`、`GET /tasks/:id/result` | SSE 任务事件和结果下载 |
+| `POST /tasks/:id/cancel`、`POST /tasks/:id/retry` | 取消或重试，重试提供 `{}` 或 `{password}` |
+
+保存和恢复的 `If-Match` 为带引号的版本 ID。基于旧版本提交不同内容返回 409。文件改名或移动时 ID 保持稳定。文件夹需为空才能删除。
+
+转换参数由注册表提供。相应工具会接受 `filename`、`pages`、`rotation`、`dpi`、`language`、`text` 或 `password`。图片渲染支持一个页码或一个连续范围，其余页面工具接受逗号分隔的页码和范围。SSE 会传送当前快照，断线后连接会获取最新状态，也可轮询任务资源。任务状态包括 `queued`、`running`、`succeeded`、`failed`、`cancelled`、`interrupted`。

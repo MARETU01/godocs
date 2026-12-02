@@ -1,0 +1,43 @@
+# syntax=docker/dockerfile:1
+ARG NODE_VERSION=26.14.0
+ARG GO_VERSION=1.27.4
+FROM --platform=$BUILDPLATFORM node:${NODE_VERSION}-bookworm-slim AS frontend
+WORKDIR /src/frontend
+COPY frontend/package*.json frontend/.npmrc ./
+RUN npm ci
+COPY frontend/ ./
+RUN npm run build
+
+FROM --platform=$BUILDPLATFORM golang:${GO_VERSION}-bookworm AS build
+ARG TARGETOS
+ARG TARGETARCH
+WORKDIR /src
+COPY go.mod go.sum ./
+RUN go mod download
+COPY cmd/ ./cmd/
+COPY internal/ ./internal/
+COPY --from=frontend /src/frontend/dist/ ./internal/webassets/dist/
+RUN CGO_ENABLED=0 GOOS=$TARGETOS GOARCH=$TARGETARCH go build -trimpath -tags embedweb -o /out/godocs ./cmd
+
+FROM debian:trixie-slim AS runtime
+RUN apt-get update && apt-get install -y --no-install-recommends ca-certificates curl && rm -rf /var/lib/apt/lists/* \
+    && groupadd -g 10001 godocs && useradd -u 10001 -g godocs -d /app --no-create-home godocs \
+    && install -d -m 0700 -o godocs -g godocs /app/data
+WORKDIR /app
+COPY --from=build /out/godocs /usr/local/bin/godocs
+COPY config/config.yaml ./config/config.yaml
+COPY LICENSE /usr/share/doc/godocs/LICENSE
+ENV GODOCS_HOST=0.0.0.0 GODOCS_DATA_DIR=/app/data
+EXPOSE 9816
+USER 10001:10001
+HEALTHCHECK --interval=15s --timeout=4s --start-period=10s CMD curl --fail --silent --max-time 3 "http://127.0.0.1:${GODOCS_PORT:-9816}/api/v1/health"
+ENTRYPOINT ["godocs"]
+
+FROM runtime AS full
+USER root
+RUN apt-get update && apt-get install -y --no-install-recommends libreoffice-writer libreoffice-calc libreoffice-impress pandoc poppler-utils tesseract-ocr tesseract-ocr-chi-sim fonts-noto-cjk fonts-liberation \
+    && rm -rf /var/lib/apt/lists/*
+ENV GODOCS_LIBREOFFICE=soffice GODOCS_PANDOC=pandoc GODOCS_PDFTOTEXT=pdftotext GODOCS_PDFTOPPM=pdftoppm GODOCS_TESSERACT=tesseract GODOCS_OCR_LANGUAGES=eng+chi_sim
+USER 10001:10001
+
+FROM runtime AS lightweight

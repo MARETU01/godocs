@@ -1,0 +1,83 @@
+name: CI
+
+on:
+  push:
+  pull_request:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ci-${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  backend:
+    strategy:
+      matrix:
+        os: [ubuntu-latest, windows-latest, macos-latest]
+    runs-on: ${{ matrix.os }}
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-go@v7
+        with:
+          go-version-file: .go-version
+      - name: Check Go formatting
+        shell: bash
+        run: test -z "$(gofmt -l cmd internal)"
+      - run: go test ./...
+      - run: go vet ./...
+      - run: go build ./...
+      - if: runner.os == 'Linux'
+        run: go test -race ./...
+      - if: runner.os == 'Linux'
+        run: go run golang.org/x/vuln/cmd/govulncheck@v1.10.0 ./...
+
+  embedded:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-go@v7
+        with:
+          go-version-file: .go-version
+      - uses: actions/setup-node@v7
+        with:
+          node-version-file: .nvmrc
+          cache: npm
+          cache-dependency-path: frontend/package-lock.json
+      - run: npm --prefix frontend ci
+      - run: npm --prefix frontend audit --audit-level=moderate
+      - run: npm --prefix frontend run lint
+      - run: npm --prefix frontend test
+      - run: make build
+      - run: go test -tags embedweb ./...
+      - run: npm --prefix frontend exec -- playwright install --with-deps --only-shell chromium webkit
+      - run: npm --prefix frontend run test:e2e
+      - uses: actions/upload-artifact@v7
+        if: failure()
+        with:
+          name: browser-report
+          path: frontend/playwright-report/
+
+  compose:
+    runs-on: ubuntu-latest
+    strategy:
+      matrix:
+        target: [lightweight, full]
+    env:
+      COMPOSE_PROJECT_NAME: godocs-ci
+      GODOCS_IMAGE_TARGET: ${{ matrix.target }}
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with:
+          node-version-file: .nvmrc
+      - run: docker compose config --quiet
+      - run: docker compose up -d --build --wait
+      - run: node scripts/smoke.mjs
+        env:
+          GODOCS_SMOKE_FULL: ${{ matrix.target == 'full' && '1' || '0' }}
+      - if: failure()
+        run: docker compose logs
+      - if: always()
+        run: docker compose down --volumes

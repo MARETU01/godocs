@@ -1,0 +1,16 @@
+# 故障排查
+
+[English](TROUBLESHOOTING.md)
+
+| 现象 | 排查方法 |
+| --- | --- |
+| 健康检查正常但页面 404 | 生成前端后使用 `embedweb` 构建，或启动 Vite 开发服务。 |
+| 引擎不可用 | 检查路径、执行 `--version` 并重启 GoDocs。Linux 额外检查 Landlock 与 seccomp。 |
+| 数据目录被锁定 | 停止另一个实例或使用不同的数据目录，保留锁文件。 |
+| HTTPS 反向代理后无法登录 | `GODOCS_PUBLIC_ORIGIN` 要与浏览器访问的协议和主机一致。 |
+| Office 不可用 | 从 GoDocs 网络访问内部 Docs 的 `/healthcheck`。 |
+| Office 能打开但不能保存 | 检查三组源、WebSocket 代理、Docs 到 GoDocs 回调的网络和签名密钥。 |
+| PDF 转 Word 找不到文本 | 扫描件需要 Tesseract 与 Poppler 栅格化，也可以使用专用 OCR。 |
+| 中文导出乱码 | 在转换环境安装 CJK 字体，完整镜像自带字体。OCR 还需安装选定的语言模型。 |
+| PDF 有密码 | 使用已知密码解锁后打开结果。 |
+| 文件夹只上传了一部分 | 各文件独立上传，请在任务中心查看失败项并重试。 |

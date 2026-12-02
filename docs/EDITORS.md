@@ -1,0 +1,18 @@
+# Editor integration
+
+[简体中文](EDITORS.zh-CN.md)
+
+The local text editor checks the current ETag on save, reuses a matching result after a lost response, and retains interrupted drafts in browser storage. A stale draft can be downloaded and compared with the current document. Use the toolbar or Ctrl/Cmd+S to save.
+
+ONLYOFFICE Docs runs as a separately deployed service. Set these three origins and a shared JWT secret.
+
+| Setting | Purpose |
+| --- | --- |
+| `GODOCS_ONLYOFFICE_URL` | Browser-facing Docs origin used for the API script and editor |
+| `GODOCS_ONLYOFFICE_INTERNAL_URL` | Fixed server-to-server Docs origin used for health and result fetch |
+| `GODOCS_ONLYOFFICE_CALLBACK_BASE` | GoDocs origin reachable directly from Docs |
+| `GODOCS_ONLYOFFICE_SECRET` | Shared secret for HS256 editor configuration and outbox JWT validation |
+
+The document key maps to one edit session and its starting blob. File and callback capabilities have separate scopes and an eight-hour expiration. Configure Docs to sign outgoing callbacks using the agreed secret and `Authorization: Bearer` or the token body form. The callback compares the signed key, status, and URL to the request. Saved content is fetched from Docs’ allowed cache path over the fixed internal origin without redirects. Final and force-save callbacks can commit revisions, and duplicate receipts are checked per session. Conflicting and late callbacks are rejected. Always use the editor’s save command before leaving.
+
+On a remote deployment, the same TLS scheme must be compatible with browser loading and frame origin policies. Docs must allow the specific address that hosts its GoDocs callback. The Compose profile enables private IP access on an isolated office network. Edition terms and the number of supported editor connections are upstream constraints. [ONLYOFFICE callback API](https://api.onlyoffice.com/docs/docs-api/usage-api/callback-handler) · [JWT header format](https://api.onlyoffice.com/docs/docs-api/additional-api/signature/request/token-in-header)
