@@ -77,6 +77,19 @@ jobs:
       - run: node scripts/smoke.mjs
         env:
           GODOCS_SMOKE_FULL: ${{ matrix.target == 'full' && '1' || '0' }}
+      - if: failure() && matrix.target == 'full'
+        name: Diagnose sandbox with a synthetic HTML file
+        run: |
+          docker compose exec -T godocs sh -eu -c '
+            work=$(mktemp -d /app/data/temp/ci-XXXXXX)
+            trap "rm -rf \"$work\"" EXIT
+            cd "$work"
+            export HOME="$work" TMPDIR="$work"
+            godocs sandbox-exec /usr/bin/true
+            printf "<html><body><p>GoDocs test</p></body></html>" > smoke.html
+            godocs sandbox-exec /usr/bin/soffice "-env:UserInstallation=file://$work/profile" --headless --norestore --convert-to pdf --outdir "$work" "$work/smoke.html"
+            test -s smoke.pdf
+          '
       - if: failure()
         run: docker compose logs
       - if: always()

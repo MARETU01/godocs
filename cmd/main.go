@@ -31,6 +31,7 @@ import (
 func main() {
 	if len(os.Args) > 1 && os.Args[1] == "sandbox-exec" {
 		if err := engine.SandboxExec(os.Args[2:]); err != nil {
+			fmt.Fprintln(os.Stderr, "converter sandbox:", err)
 			os.Exit(1)
 		}
 		return

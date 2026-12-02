@@ -2,6 +2,7 @@ package engine
 
 import (
 	"errors"
+	"fmt"
 	"os"
 	"os/exec"
 	"path/filepath"
@@ -44,7 +45,7 @@ func SandboxExec(args []string) error {
 		{unix.RLIMIT_CPU, 1800},
 	} {
 		if err := unix.Setrlimit(lim.kind, &unix.Rlimit{Cur: lim.size, Max: lim.size}); err != nil {
-			return err
+			return fmt.Errorf("set resource limit %d: %w", lim.kind, err)
 		}
 	}
 	runtime.LockOSThread()
@@ -52,7 +53,7 @@ func SandboxExec(args []string) error {
 		return err
 	}
 	if err := restrictFiles(args[0]); err != nil {
-		return err
+		return fmt.Errorf("apply filesystem policy: %w", err)
 	}
 	// Local sockets are needed by LibreOffice. Internet sockets and io_uring
 	// are forbidden, and the filter is inherited by subprocesses.
@@ -89,7 +90,7 @@ func SandboxExec(args []string) error {
 	_, _, errno := unix.Syscall(unix.SYS_SECCOMP, unix.SECCOMP_SET_MODE_FILTER, 0, uintptr(unsafe.Pointer(&p)))
 	runtime.KeepAlive(filter)
 	if errno != 0 {
-		return errno
+		return fmt.Errorf("apply socket policy: %w", errno)
 	}
 	return unix.Exec(args[0], args, os.Environ())
 }
@@ -149,6 +150,11 @@ func restrictFiles(program string) error {
 		}
 	}
 	if err := add("/dev/null", read|unix.LANDLOCK_ACCESS_FS_WRITE_FILE); err != nil {
+		return err
+	}
+	// LibreOffice starts a local IPC pipe under /tmp. Permit socket entries
+	// there without granting access to regular files or directories.
+	if err := add("/tmp", unix.LANDLOCK_ACCESS_FS_MAKE_SOCK); err != nil && !errors.Is(err, os.ErrNotExist) {
 		return err
 	}
 	if err := add(program, read|unix.LANDLOCK_ACCESS_FS_EXECUTE); err != nil {
