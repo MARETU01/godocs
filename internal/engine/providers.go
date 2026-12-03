@@ -46,7 +46,11 @@ func browserProviders(id string) []model.Provider {
 		p.Limitation = "browserPandoc"
 	case "pdf-png", "pdf-jpg":
 		p.ID, p.Engine, p.Limitation = "pdfjs", "PDF.js", "browserRaster"
-	case "pdf-txt", "pdf-md", "pdf-docx", "pdf-ocr":
+	case "pdf-docx":
+		p.ID, p.Engine, p.Target = "pdfjs-ocr", "PDF.js + Tesseract.js", "browser-wasm"
+		p.Parameters = []string{"pages", "language", "pdfWordMode"}
+		p.Limitation = "pdfWordLayout"
+	case "pdf-txt", "pdf-md", "pdf-ocr":
 		p.ID, p.Engine, p.Target = "pdfjs-ocr", "PDF.js + Tesseract.js", "browser-wasm"
 		p.Parameters = []string{"pages", "language"}
 		p.Limitation = "browserPDFText"

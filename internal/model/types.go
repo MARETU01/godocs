@@ -60,16 +60,17 @@ type Provider struct {
 }
 
 type TaskRequest struct {
-	Operation string   `json:"operation"`
-	Provider  string   `json:"providerId,omitempty"`
-	Documents []string `json:"documents"`
-	Pages     string   `json:"pages,omitempty"`
-	Rotation  int      `json:"rotation,omitempty"`
-	DPI       int      `json:"dpi,omitempty"`
-	Language  string   `json:"language,omitempty"`
-	Text      string   `json:"text,omitempty"`
-	Filename  string   `json:"filename,omitempty"`
-	Password  string   `json:"password,omitempty"`
+	Operation   string   `json:"operation"`
+	Provider    string   `json:"providerId,omitempty"`
+	Documents   []string `json:"documents"`
+	Pages       string   `json:"pages,omitempty"`
+	Rotation    int      `json:"rotation,omitempty"`
+	DPI         int      `json:"dpi,omitempty"`
+	Language    string   `json:"language,omitempty"`
+	PDFWordMode string   `json:"pdfWordMode,omitempty"`
+	Text        string   `json:"text,omitempty"`
+	Filename    string   `json:"filename,omitempty"`
+	Password    string   `json:"password,omitempty"`
 }
 
 type Input struct {

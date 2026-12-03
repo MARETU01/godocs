@@ -29,3 +29,5 @@
 每项操作在原有服务器能力旁提供 Provider 描述。前端检测浏览器 API 和本地资源，再按用户偏好选择可用引擎。浏览器引擎不进入 Go 任务执行器。应用级浏览器队列一次运行一个任务，按版本 ID 流式读取不可变数据，以会话内会到期的对象 URL 提供结果。[架构决策](adr/0003-browser-processing.zh-CN.md)
 
 默认构建嵌入 Pandoc 的 WASI 模块和 LibreOffice 的协作线程 WebAssembly 运行时。Pandoc 在 Worker 中运行。LibreOffice 使用独立安全响应头的短期同源无界面 iframe。
+
+PDF 转 Word 从 PDF.js 的视口坐标、文字项、字体对象、标签树和绘制操作中取得带位置的文字与图形区域。扫描区域由 Tesseract TSV 提供词框。可取消的布局 Worker 按基线聚合文字，恢复词间距，分析分栏和表格单元格，并生成可编辑段落与 OOXML 关系。原版式保留模式使用相同的页面几何，每页嵌入一幅图像。[格式](FORMATS.zh-CN.md)

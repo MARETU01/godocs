@@ -59,7 +59,7 @@ export function archive(parts: Record<string, Uint8Array>) {
   return checkOutput(zipSync(parts, {level:0}), 'result.zip')
 }
 
-function xml(text: string) {
+export function xml(text: string) {
   return text.replace(/[\u0000-\u0008\u000b-\u001f\ud800-\udfff\ufffe\uffff]/gu, '').replaceAll('&', '&amp;').replaceAll('<', '&lt;').replaceAll('>', '&gt;')
 }
 

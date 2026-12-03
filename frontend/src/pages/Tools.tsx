@@ -6,7 +6,7 @@ import { Link, useNavigate, useSearchParams } from 'react-router'
 import { Alert, FileIcon, Loading, useOperationLabel } from '../components/common'
 import { useWorkspace } from '../contexts/workspace'
 import { documents, errorCode, http } from '../services/api'
-import type { Document, Task, TaskRequest } from '../services/api'
+import type { Document, PDFWordMode, Task, TaskRequest } from '../services/api'
 import { browserTarget, defaultProvider } from '../features/processing/providers'
 import { browserLanguages, MAX_FILES } from '../features/processing/limits'
 
@@ -57,6 +57,7 @@ export default function Tools({mode}: {mode: Mode}) {
   const ordered=selection.filter(id=>eligible.some(doc=>doc.id===id))
   const allowsMany=Boolean(selected?.batch || selected?.multiple)
   const parameters=provider?.parameters ?? selected?.parameters ?? []
+  const wordMode = form.pdfWordMode ?? 'layout'
 
   function choose(operation: string) {
     setError(undefined)
@@ -128,7 +129,8 @@ export default function Tools({mode}: {mode: Mode}) {
             {selected.providers.map(item=><option key={item.id} value={item.id}>{item.engine} · {t('engine.'+item.executionTarget)}{!item.available && ' · '+t('engine.'+item.unavailableReason)}</option>)}
           </select>
         </label>}
-        {(provider?.limitation ?? selected.limitation) && <p className="notice"><CircleAlert size={16} />{t('limit.'+(provider?.limitation ?? selected.limitation))}</p>}
+        {(provider?.limitation ?? selected.limitation) && <p className="notice"><CircleAlert size={16} />{t('limit.'+
+          (parameters.includes('pdfWordMode') && wordMode!=='layout' ? 'pdfWordMode.'+wordMode : provider?.limitation ?? selected.limitation))}</p>}
         {local && <p className="muted">{t('engine.deviceNotice')}</p>}
         {!provider?.available ? <div className="empty"><span className="tool-icon neutral"><Wrench size={21} /></span><div><strong>{t('engine.'+(provider?.unavailableReason ?? 'engineRequired'))}</strong><Link className="text-link" to="/settings">{t('nav.settings')} <ArrowRight size={14} /></Link></div></div> :
           <form className="field-stack" onSubmit={submit}>
@@ -148,7 +150,10 @@ export default function Tools({mode}: {mode: Mode}) {
               {parameters.includes('pages') && <label>{t('tools.pages')}<input required={['pdf-extract','pdf-delete','pdf-reorder'].includes(selected.id)} placeholder={parameters.includes('dpi')?'1-3':'1,3-5'} value={form.pages??''} onChange={event=>setForm({...form,pages:event.target.value})}/></label>}
               {parameters.includes('dpi') && <label>{t('tools.dpi')}<input type="number" min={72} max={250} placeholder="144" value={form.dpi??''} onChange={event=>setForm({...form,dpi:Number(event.target.value)||undefined})}/></label>}
               {parameters.includes('rotation') && <label>{t('tools.rotation')}<select value={form.rotation??90} onChange={event=>setForm({...form,rotation:Number(event.target.value)})}>{[90,180,270].map(n=><option key={n} value={n}>{n}°</option>)}</select></label>}
-              {parameters.includes('language') && <label>{t('tools.language')}<select value={form.language??languages[0]} onChange={event=>setForm({...form,language:event.target.value})}>{languages.map(lang=><option key={lang} value={lang}>{t('ocrLanguage.'+lang,{defaultValue:lang})}</option>)}</select></label>}
+              {parameters.includes('pdfWordMode') && <label>{t('tools.pdfWordMode')}<select value={wordMode} onChange={event=>setForm({...form,pdfWordMode:event.target.value as PDFWordMode})}>
+                {(['layout','image','text'] as const).map(mode=><option key={mode} value={mode}>{t('pdfWordMode.'+mode)}</option>)}
+              </select></label>}
+              {parameters.includes('language') && !(parameters.includes('pdfWordMode') && wordMode==='image') && <label>{t('tools.language')}<select value={form.language??languages[0]} onChange={event=>setForm({...form,language:event.target.value})}>{languages.map(lang=><option key={lang} value={lang}>{t('ocrLanguage.'+lang,{defaultValue:lang})}</option>)}</select></label>}
               {parameters.includes('text') && <label>{t(selected.id==='pdf-set-metadata'?'tools.metadataTitle':'tools.watermark')}<input required maxLength={160} value={form.text??''} onChange={event=>setForm({...form,text:event.target.value})}/></label>}
               {parameters.includes('password') && <label>{t('password')}<input required type="password" maxLength={127} autoComplete="off" value={form.password??''} onChange={event=>setForm({...form,password:event.target.value})}/></label>}
               <label>{t('tools.filename')}<input maxLength={160} value={form.filename??''} onChange={event=>setForm({...form,filename:event.target.value})}/></label>

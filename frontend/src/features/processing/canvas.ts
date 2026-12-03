@@ -9,8 +9,8 @@ export function canvasFor(width: number, height: number) {
   return canvas
 }
 
-export async function encodeCanvas(canvas: HTMLCanvasElement, type: 'image/png' | 'image/jpeg') {
-  const blob = await new Promise<Blob | null>(resolve => canvas.toBlob(resolve, type, 0.9))
+export async function encodeCanvas(canvas: HTMLCanvasElement, type: 'image/png' | 'image/jpeg', quality = 0.9) {
+  const blob = await new Promise<Blob | null>(resolve => canvas.toBlob(resolve, type, quality))
   if (!blob || blob.type !== type) throw new Error('processing')
   if (blob.size > MAX_OUTPUT) throw new Error('limit')
   return new Uint8Array(await blob.arrayBuffer())
