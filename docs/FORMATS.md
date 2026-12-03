@@ -23,7 +23,11 @@ The UI reads the live registry for engine availability. Use its output options, 
 
 **PDF to DOCX** yields editable Word paragraphs. The browser uses the PDF.js text layer, OCR for scanned pages and explicit Word page breaks. The server option uses Poppler and can recognize scans with its configured OCR engine. Complex tables, graphics, styles and multicolumn reading order can be lost.
 
-Local OCR offers English, Simplified Chinese or both. PDF raster export accepts page ranges and 72–250 DPI. Device jobs accept up to 8 files, 32 MiB each, 64 MiB combined input and output, 50 selected PDF pages and 16 million pixels per canvas. The optional Pandoc WASM adapter handles Markdown, DOCX, EPUB and HTML pairs. Converted links and images may require separate handling, and sanitized HTML removes active elements, attributes and image references. [Development](DEVELOPMENT.md)
+Local OCR offers English, Simplified Chinese or both. PDF raster export accepts page ranges and 72–250 DPI. Device jobs accept up to 8 files, 32 MiB each, 64 MiB combined input and output, 50 selected PDF pages and 16 million pixels per canvas.
+
+**Built-in Pandoc** converts Markdown ↔ DOCX, Markdown ↔ EPUB and DOCX ↔ HTML. Structure and media can change. HTML conversion strips active markup, attributes and image references.
+
+**Built-in LibreOffice** exports DOCX, XLSX and PPTX to PDF using bundled fonts. It requires browser support for WebAssembly JavaScript Promise Integration (JSPI) and shared WebAssembly memory. GoDocs shows compatibility in Settings and can use a configured server LibreOffice engine if the browser cannot run the built-in conversion. [Development](DEVELOPMENT.md)
 
 **Office, HTML and Markdown export** depends on installed fonts and the destination’s expressiveness. The HTML sanitizer removes executable elements, attributes and external resources. Markdown preview handles GFM, math, syntax highlighting and Mermaid. The native export renders GFM with Goldmark. Math and Mermaid in the browser have a wider rendering scope than the native HTML/PDF export. Browser preview accepts workspace image references of the form `/api/v1/documents/<id>/preview`.
 

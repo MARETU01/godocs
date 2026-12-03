@@ -5,7 +5,7 @@ test('creates, saves, reopens and converts a Markdown document', async ({page, r
   const name = 'Notes-' + browserName
   await page.goto('/')
   await expect(page.getByRole('heading',{name:'Document workspace'})).toBeVisible()
-  await expect(page.getByRole('link',{name:/Word to PDF/}).first()).toContainText('Engine required')
+  await expect(page.getByRole('link',{name:/Word to PDF/}).first()).toHaveAttribute('href','/convert?op=docx-pdf')
   await page.getByRole('link',{name:'New document'}).click()
   const dialog = page.getByRole('dialog')
   await dialog.getByLabel('Name').fill(name)

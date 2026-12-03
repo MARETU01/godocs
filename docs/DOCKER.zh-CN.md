@@ -49,4 +49,4 @@ docker compose --env-file .env.office --profile office up -d --build --wait
 
 ## 离线处理
 
-Lightweight 和 Full 都包含相同的浏览器 OCR 与 PDF 资源。断开互联网的客户端仍需访问自己的 GoDocs Origin。需要服务器在后台处理任务或使用 CLI 转换时选用 Full。Office profile 连接独立的编辑服务。[格式和引擎](FORMATS.zh-CN.md)
+Lightweight 和 Full 都包含浏览器版 Pandoc、LibreOffice、OCR 模型与 PDF 资源。客户端能连到自己的 GoDocs 服务即可在断开互联网时转换。需要服务器后台任务或更多 CLI 转换格式时选用 Full。Office profile 连接独立的编辑服务。[格式和引擎](FORMATS.zh-CN.md)

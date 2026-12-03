@@ -1,6 +1,7 @@
 .git
 .github
 **/node_modules
+frontend/.engines
 **/dist
 internal/webassets/.stage-*
 **/test-results

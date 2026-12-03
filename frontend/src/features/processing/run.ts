@@ -69,7 +69,6 @@ export async function runBrowser(run: BrowserRun, signal: AbortSignal, report: R
       }
       switch (request.providerId) {
         case 'pandoc-wasm':
-          if (!__GODOCS_ENGINES__.pandocPath) throw new Error('unavailable')
           if (!pandoc) {
             report('localInitializing')
             pandoc = new EngineWorker(new Worker(new URL('./pandoc.worker.ts',import.meta.url),{type:'module'}),signal)
@@ -77,6 +76,10 @@ export async function runBrowser(run: BrowserRun, signal: AbortSignal, report: R
           }
           report('localConverting',index/inputs.length)
           result = await pandoc.call<Uint8Array<ArrayBuffer>>('convert', {operation:request.operation,data}, undefined, [data.buffer])
+          break
+        case 'libreoffice-wasm':
+          report('localInitializing')
+          result = await (await import('./libreoffice')).convertLibreOffice(input.format, data, signal, () => report('localConverting', index/inputs.length))
           break
         case 'tesseract-wasm': {
           const text = await ocr.recognize(await imagePNG(data,signal))

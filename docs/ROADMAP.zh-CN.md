@@ -28,4 +28,4 @@ Windows amd64（Go 1.27.4、Node 26.14.0）曾以 LibreOffice 26.8.3.1 验证 DO
 
 ## 浏览器文档引擎
 
-默认嵌入构建提供设备内 PDF 提取与导出、图片和 PDF OCR、文本转 DOCX。可选本地 Pandoc 适配器、LibreOffice 和后端 WASI 实验分别设有验收和分发边界。[引擎决策与实测](adr/0003-browser-processing.zh-CN.md)
+默认嵌入构建提供设备内 PDF 提取与导出、图片和 PDF OCR、文本转 DOCX、Pandoc 六项转换和 LibreOffice 的 DOCX、XLSX、PPTX 转 PDF。Chromium 和 WebKit 在阻断第三方请求后验证了默认的 Pandoc 与 LibreOffice 引擎。[引擎决策与实测](adr/0003-browser-processing.zh-CN.md)

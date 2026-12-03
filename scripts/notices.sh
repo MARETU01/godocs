@@ -50,6 +50,13 @@ case "${1:-}" in
         done
         printf '\n--- Tesseract trained models / Apache License ---\n'
         cat "${3:-$(dirname "$0")/../deploy/tessdata.LICENSE}"
+        for notice in "$frontend"/dist/assets/pandoc-wasm-*/COPYING.md \
+            "$frontend"/dist/assets/pandoc-wasm-*/COPYRIGHT \
+            "$frontend"/dist/assets/libreoffice-wasm-*/*-license.txt \
+            "$frontend"/dist/assets/libreoffice-wasm-*/runtime-notice.txt; do
+            printf '\n--- %s ---\n' "${notice#"$frontend"/dist/assets/}"
+            cat "$notice"
+        done
         ;;
     *) printf '%s\n' 'Usage: sh scripts/notices.sh go|npm [frontend]' >&2; exit 2 ;;
 esac

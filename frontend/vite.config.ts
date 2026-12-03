@@ -1,10 +1,10 @@
 import { defineConfig, loadEnv } from 'vite'
 import react from '@vitejs/plugin-react'
 import tailwindcss from '@tailwindcss/vite'
-import { engineAssets, quietPandoc } from './engine-assets'
+import { engineAssets, quietPandoc } from './engine-assets.ts'
 
 export default defineConfig(({ mode }) => ({
-  plugins: [react(), tailwindcss(), engineAssets(process.env.GODOCS_EXPERIMENTAL_PANDOC === '1'), quietPandoc()],
+  plugins: [react(), tailwindcss(), engineAssets(), quietPandoc()],
   worker: { format: 'es', plugins: () => [quietPandoc()] },
   server: {
     proxy: {

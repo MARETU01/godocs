@@ -1,6 +1,7 @@
 /data/
 /release/
 /frontend/node_modules/
+/frontend/.engines/
 /frontend/dist/
 /frontend/playwright-report/
 /frontend/test-results/

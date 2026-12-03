@@ -30,4 +30,4 @@ make -j2 build check
 
 默认构建后执行 `npm --prefix frontend run test:e2e -- processing.spec.ts`，使用真实的合成 PDF、PNG 和 DOCX。测试可拒绝非 GoDocs Origin 的浏览器请求。重新生成混合识别图片时，将 `GODOCS_TEST_CJK_FONT` 设为已安装 CJK 字体后运行样例生成器。
 
-用 `GODOCS_EXPERIMENTAL_PANDOC=1 make build OUT_DIR=release/pandoc` 创建本地实验构建。设置 `GODOCS_E2E_PANDOC=1` 并用 `GODOCS_E2E_BINARY` 指向实验可执行文件，再运行 `npm --prefix frontend run test:e2e -- processing.spec.ts --grep 'round trips Pandoc'`。实验归档不用于发布流程。[许可证](LICENSES.zh-CN.md)
+首次构建前端或启动 Vite 时，构建脚本将锁定版本的浏览器引擎资源准备到 `frontend/.engines`，并校验新下载文件和缓存文件的 SHA-256。端到端测试使用默认嵌入式可执行文件，验证 Pandoc 和 LibreOffice 时阻断第三方来源请求。[许可证](LICENSES.zh-CN.md)

@@ -2,6 +2,7 @@ import { expect, test } from '@playwright/test'
 import type { APIRequestContext, Page } from '@playwright/test'
 import { readFile } from 'node:fs/promises'
 import { strFromU8, unzipSync } from 'fflate'
+import { root as libreOfficeRoot } from '../libreoffice-assets.mjs'
 
 async function upload(request: APIRequestContext, name: string, data: Buffer | string) {
   const result = await request.post('/api/v1/uploads?name='+encodeURIComponent(name), {
@@ -83,6 +84,90 @@ function searchable() {
   pdf+='xref\n0 7\n0000000000 65535 f \n'+offsets.map(x=>String(x).padStart(10,'0')+' 00000 n \n').join('')
   return Buffer.from(pdf+'trailer\n<< /Size 7 /Root 1 0 R >>\nstartxref\n'+xref+'\n%%EOF\n')
 }
+
+test('ships LibreOffice by default and exports real Office PDFs without external requests',async({page,request,context,browserName,baseURL})=>{
+  test.setTimeout(180000)
+  const response = await request.head(libreOfficeRoot+'/bin/soffice.wasm')
+  expect(response.ok()).toBeTruthy()
+  expect(response.headers()['content-type']).toBe('application/wasm')
+  expect(response.headers()['content-encoding']).toBe('gzip')
+  const frame = await request.head(libreOfficeRoot+'/engine.html')
+  expect(frame.headers()['x-frame-options']).toBe('SAMEORIGIN')
+  expect(frame.headers()['content-security-policy']).toContain("'wasm-unsafe-eval'")
+  expect(frame.headers()['content-security-policy']).not.toContain("'unsafe-eval'")
+  const root = await request.head('/')
+  expect(root.headers()['x-frame-options']).toBe('DENY')
+  expect(root.headers()['cross-origin-embedder-policy']).toBeUndefined()
+  expect(root.headers()['cross-origin-opener-policy']).toBeUndefined()
+
+  const external: string[] = []
+  const origin = new URL(baseURL!).origin
+  await context.route('**/*', route => {
+    const url = new URL(route.request().url())
+    if (url.origin === origin) return route.continue()
+    external.push(url.origin)
+    return route.abort()
+  })
+  await page.goto('/convert?op=docx-pdf')
+  const compatible = await page.evaluate(() => typeof Reflect.get(WebAssembly,'Suspending') === 'function' &&
+    typeof Reflect.get(WebAssembly,'promising') === 'function' && typeof Atomics.waitAsync === 'function')
+  if (!compatible) {
+    await expect(page.getByText('Browser incompatible',{exact:false}).first()).toBeAttached()
+    return
+  }
+
+  const fixtures = [
+    { file:'report.docx', operation:'docx-pdf', pages:1, text:'GoDocs report' },
+    { file:'workbook.xlsx', operation:'xlsx-pdf', pages:2, text:'Metric' },
+    { file:'slides.pptx', operation:'pptx-pdf', pages:2, text:'Second page' },
+  ]
+  for (const {file, operation, pages, text} of fixtures) {
+    const input = await upload(request, browserName+'-'+file, await fixture(file))
+    await localTask(page,operation,input.id)
+    const pdf = await download(page)
+    const contents = pdf.toString('latin1')
+    expect(contents.startsWith('%PDF-')).toBeTruthy()
+    expect(contents.match(/\/Type\s*\/Page\b/g)).toHaveLength(pages)
+    const exported = await upload(request, browserName+'-'+operation+'.pdf', pdf)
+    await localTask(page,'pdf-txt',exported.id)
+    expect((await download(page)).toString()).toContain(text)
+    expect(page.frames().filter(frame => frame.url().includes(libreOfficeRoot))).toHaveLength(0)
+  }
+  expect(external).toEqual([])
+})
+
+test('reports unsupported LibreOffice browsers and cancels a pending initialization',async({page,request,browserName})=>{
+  const input = await upload(request, 'Cancelled-'+browserName+'.docx', await fixture('plain.docx'))
+  await page.goto('/convert?op=docx-pdf&document='+input.id)
+  const compatible = await page.evaluate(() => typeof Reflect.get(WebAssembly,'Suspending') === 'function' &&
+    typeof Reflect.get(WebAssembly,'promising') === 'function' && typeof Atomics.waitAsync === 'function')
+  if (compatible) {
+    let announce!: () => void
+    let release!: () => void
+    const started = new Promise<void>(resolve => { announce = resolve })
+    const blocked = new Promise<void>(resolve => { release = resolve })
+    const wasm = '**'+libreOfficeRoot+'/bin/soffice.wasm'
+    await page.route(wasm, async route => {
+      if (route.request().method() === 'HEAD') return route.continue()
+      announce()
+      await blocked
+      await route.abort().catch(() => {})
+    })
+    try {
+      const row = await localTask(page,'docx-pdf',input.id)
+      await started
+      await row.getByRole('button',{name:'Cancel',exact:true}).click()
+      await expect(row.getByText('Cancelled',{exact:true})).toBeVisible()
+      expect(page.frames().filter(frame => frame.url().includes(libreOfficeRoot))).toHaveLength(0)
+    } finally {
+      release()
+      await page.unroute(wasm)
+    }
+  }
+  await page.addInitScript(() => Reflect.deleteProperty(WebAssembly, 'Suspending'))
+  await page.goto('/convert?op=docx-pdf&document='+input.id)
+  await expect(page.getByRole('option',{name:/LibreOffice.*Browser incompatible/})).toBeAttached()
+})
 
 test('rasterizes selected real PDF pages at the requested DPI and exports editable text',async({page,request,browserName})=>{
   test.setTimeout(90000)
@@ -253,8 +338,7 @@ test('marks local jobs interrupted on reload and does not accept result uploads'
   expect(fabricated.status()).toBe(404)
 })
 
-test('round trips Pandoc documents with the optional local module',async({page,request,context,baseURL,browserName})=>{
-  test.skip(process.env.GODOCS_E2E_PANDOC !== '1','Optional local Pandoc build')
+test('round trips Pandoc documents using the default offline engine',async({page,request,context,baseURL,browserName})=>{
   test.setTimeout(180000)
   const outside:string[]=[]
   const origin=new URL(baseURL!).origin
@@ -301,5 +385,5 @@ test('round trips Pandoc documents with the optional local module',async({page,r
   expect(safe).toContain('可编辑内容')
   expect(safe).not.toContain('UNSAFE_SCRIPT')
   expect(outside).toEqual([])
-  console.log(`${browserName} optional Pandoc cold Markdown-to-DOCX end-to-end ms: ${docxMs}; phases ${JSON.stringify(timing)}`)
+  console.log(`${browserName} Pandoc cold Markdown-to-DOCX end-to-end ms: ${docxMs}; phases ${JSON.stringify(timing)}`)
 })

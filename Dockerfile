@@ -7,12 +7,13 @@ COPY frontend/package*.json frontend/.npmrc ./
 RUN --mount=type=cache,target=/root/.npm npm ci
 COPY scripts/notices.sh /src/notices.sh
 COPY deploy/tessdata.LICENSE /src/tessdata.LICENSE
-RUN sh /src/notices.sh npm . /src/tessdata.LICENSE > /src/npm-notices.txt && test -s /src/npm-notices.txt
 COPY .nvmrc ./
 RUN test "$(node -p process.versions.node)" = "$(cat .nvmrc)" \
     && test "npm@$(npm --version)" = "$(node -p "require('./package.json').packageManager")"
 COPY frontend/ ./
-RUN npm run build
+RUN --mount=type=cache,target=/src/frontend/.engines npm run build \
+    && sh /src/notices.sh npm . /src/tessdata.LICENSE > /src/npm-notices.txt \
+    && test -s /src/npm-notices.txt
 
 FROM --platform=$BUILDPLATFORM golang:${GO_VERSION}-bookworm AS build
 ARG TARGETOS

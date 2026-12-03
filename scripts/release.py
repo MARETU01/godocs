@@ -162,6 +162,10 @@ def smoke(args):
     with tempfile.TemporaryDirectory() as temporary:
         verify_archive(args.directory,args.version,args.system,args.arch,temporary)
         cwd = Path(temporary) / prefix
+        sbom = json.loads((cwd / "frontend.cdx.json").read_text(encoding="utf-8"))
+        versions = {component["name"]: component.get("version") for component in sbom["components"]}
+        pandoc = versions["pandoc-wasm"]
+        office = versions["LibreOffice WASM"]
         with socket.socket() as listener:
             listener.bind(("127.0.0.1",0))
             port = listener.getsockname()[1]
@@ -181,6 +185,16 @@ def smoke(args):
                         with opener.open(endpoint,timeout=1) as response:
                             if b"<title>GoDocs</title>" not in response.read():
                                 raise ValueError("Missing embedded GoDocs frontend")
+                        for asset, compressed in (
+                            (f"/assets/pandoc-wasm-{pandoc}.wasm", False),
+                            (f"/assets/libreoffice-wasm-{office}/bin/soffice.wasm", True),
+                        ):
+                            request = urllib.request.Request(endpoint + asset, method="HEAD")
+                            with opener.open(request, timeout=1) as response:
+                                if (response.headers.get("Content-Type") != "application/wasm"
+                                        or int(response.headers.get("Content-Length", "0")) <= 0
+                                        or compressed and response.headers.get("Content-Encoding") != "gzip"):
+                                    raise ValueError(f"Missing embedded browser engine {asset}")
                         print(f"Ran unpacked {args.system}/{args.arch} release")
                         return
                     except OSError:

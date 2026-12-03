@@ -10,8 +10,8 @@ GoDocs is a self-hosted workbench for organizing, editing and converting documen
 
 | Deployment | Capabilities |
 | --- | --- |
-| Lightweight | Folders, uploads, downloads, version history, Markdown and text editing, PDF viewing and page tools, Markdown to HTML, and CSV/TSV ↔ XLSX with format limits |
-| Full | Lightweight plus LibreOffice, Pandoc, Poppler and Tesseract. Adds Office-to-PDF, document conversion, PDF rendering and English/Simplified Chinese OCR |
+| Lightweight | Folders, uploads, downloads, version history, Markdown and text editing, PDF tools, and built-in browser conversion and OCR. Pandoc converts Markdown, DOCX, EPUB and HTML. LibreOffice exports DOCX, XLSX and PPTX to PDF on compatible browsers. |
+| Full | Lightweight plus server-side LibreOffice, Pandoc, Poppler and Tesseract for background jobs and additional formats. |
 | Office profile | A separate ONLYOFFICE Docs service and proxy attached to either image. Enables browser editing of supported DOCX, XLSX, PPTX and PDF files |
 
 See the [format matrix](docs/FORMATS.md) for fidelity and availability and the [editor guide](docs/EDITORS.md) for the Office boundary.

@@ -10,8 +10,8 @@ GoDocs 是自托管的文档整理、编辑和转换工作台。单个可执行�
 
 | 部署方式 | 功能 |
 | --- | --- |
-| Lightweight | 文件夹、上传、下载、版本历史、Markdown 和文本编辑、PDF 阅读和页面工具、Markdown 转 HTML，以及受格式限制的 CSV/TSV ↔ XLSX |
-| Full | 轻量版功能，加上 LibreOffice、Pandoc、Poppler 和 Tesseract，支持 Office 转 PDF、文档转换、PDF 渲染及英文和简体中文 OCR |
+| Lightweight | 文件夹、上传、下载、版本历史、Markdown 和文本编辑、PDF 工具，以及内置浏览器转换和 OCR。Pandoc 转换 Markdown、DOCX、EPUB 和 HTML。LibreOffice 在兼容浏览器中将 DOCX、XLSX 和 PPTX 转为 PDF。 |
+| Full | 轻量版功能，另含服务器端 LibreOffice、Pandoc、Poppler 和 Tesseract，可运行后台任务并支持更多格式。 |
 | Office profile | 为任一镜像接入独立的 ONLYOFFICE Docs 和代理，在浏览器编辑受支持的 DOCX、XLSX、PPTX 和 PDF |
 
 格式范围和保真度见[格式矩阵](docs/FORMATS.zh-CN.md)，Office 接入边界见[编辑器指南](docs/EDITORS.zh-CN.md)。

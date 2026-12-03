@@ -30,4 +30,4 @@ Run `go run golang.org/x/vuln/cmd/govulncheck@v1.10.0 ./...` and `npm --prefix f
 
 After the default build, run `npm --prefix frontend run test:e2e -- processing.spec.ts`. It uses real synthetic PDF, PNG and DOCX content. Tests can deny off-origin browser requests while allowing the GoDocs origin. To regenerate the mixed image, set `GODOCS_TEST_CJK_FONT` to an installed CJK font and run the fixture generator.
 
-Use `GODOCS_EXPERIMENTAL_PANDOC=1 make build OUT_DIR=release/pandoc` for a local experimental build. Set `GODOCS_E2E_PANDOC=1` and `GODOCS_E2E_BINARY` to the experimental executable, then run `npm --prefix frontend run test:e2e -- processing.spec.ts --grep 'round trips Pandoc'`. Keep experimental archives out of the publication workflow. [Licenses](LICENSES.md)
+The first frontend build or Vite startup stages the pinned browser engine assets in `frontend/.engines`. The preparation script checks SHA-256 on both refreshed and cached files. End-to-end tests use the normal embedded executable and block requests to third-party origins when verifying Pandoc and LibreOffice. [Licenses](LICENSES.md)
