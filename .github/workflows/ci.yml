@@ -54,7 +54,12 @@ jobs:
       - run: make -j2 build check
       - run: make test-race
       - run: bash .github/scripts/test-image-tags.sh
-      - run: go run github.com/rhysd/actionlint/cmd/actionlint@v1.7.12 -shellcheck=
+      # actionlint v1.7.12 does not recognize GitHub Actions concurrency.queue yet.
+      # Keep all other lint checks; remove this exception once the linter supports queue.
+      - run: >-
+          go run github.com/rhysd/actionlint/cmd/actionlint@v1.7.12
+          -shellcheck=
+          -ignore 'unexpected key "queue" for "concurrency" section\. expected one of "cancel-in-progress", "group"'
       - run: tar -czf browser-binary.tar.gz -C release godocs
       - uses: actions/upload-artifact@v7
         with:
