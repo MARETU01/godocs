@@ -26,11 +26,14 @@ function makeLine(spans: TextSpan[]): TextLine {
   const main = spans.reduce((a,b) => b.font.size > a.font.size ? b : a)
   const box = bounds(spans)
   const runs: Run[] = []
+  let stretchedSpaces = 0
   for (const [i, span] of spans.entries()) {
     const delta = main.baseline - span.baseline
     const rise = !span.ocrLine && span.font.size < main.font.size * 0.83 && Math.abs(delta) > main.font.size * 0.14
       ? delta > 0 ? 'superscript' : 'subscript' : undefined
     const gap = i && !rise && !runs.at(-1)?.rise ? wordGap(spans[i-1]!, span, rtl) : ''
+    if (!span.ocrLine && (!span.text.trim() && span.width > span.font.size*.34 ||
+        gap && (rtl ? spans[i-1]!.x-right(span) : span.x-right(spans[i-1]!)) > span.font.size*.34)) stretchedSpaces++
     // Keep a recovered word space outside a superscript run.
     if (gap) runs.at(-1)!.text += gap
     runs.push({ text: span.text, font: span.font, rise })
@@ -40,7 +43,7 @@ function makeLine(spans: TextSpan[]): TextLine {
     runs.at(-1)!.text = runs.at(-1)!.text.trimEnd()
   }
   return { ...box, runs, baseline:main.baseline, size:main.font.size, direction:rtl ? 'rtl' : 'ltr',
-    structure: spans.find(span => span.structure)?.structure, ocrLine: main.ocrLine }
+    structure: spans.find(span => span.structure)?.structure, ocrLine: main.ocrLine, stretchedSpaces }
 }
 
 export function textLines(input: TextSpan[]) {
@@ -86,7 +89,8 @@ function paragraph(lines: TextLine[], lane: Box, body: number): Paragraph {
   const filled = lines.slice(0,-1).filter((line, index) => near(right(line), right(lane), 9) &&
     near(line.x, index ? continuation.x : first.x, 5))
   const justified = lines.length >= 2 && filled.length === lines.length-1 &&
-    box.width >= lane.width*.7 && (right(last) < right(lane)-7 || lines.length >= 3)
+    box.width >= lane.width*.7 && (filled.length>=2 || first.stretchedSpaces>=2) &&
+    (right(last) < right(lane)-7 || lines.length >= 3)
   const alignedRight = lines.every(line => near(right(line), right(lane), 8)) && box.width < lane.width*.89
   const align = justified ? 'both' : center && (box.width < lane.width*.91 || heading) ? 'center' :
     alignedRight ? 'right' : 'left'
@@ -95,11 +99,14 @@ function paragraph(lines: TextLine[], lane: Box, body: number): Paragraph {
     const previous = runs.at(-1), next = line.runs[0]
     if (previous && next && !/[-\u2010\u2011\s]$/u.test(previous.text) &&
         !tightBefore.test(next.text) && !eastAsian.test((previous.text.at(-1) ?? '')+(next.text[0] ?? ''))) previous.text += ' '
-    runs.push(...line.runs.map((run,i) => ({ ...run, lineBreak:align==='both' && index>0 && i===0 })))
+    // Keep source wraps inside the editable paragraph. Rewrapping by a
+    // different font renderer can add an entire line to a nearly full page.
+    runs.push(...line.runs.map((run,i) => ({ ...run, lineBreak:index>0 && i===0 })))
   }
   const lineHeight = median(lines.slice(1).map((line, i) => line.baseline-lines[i]!.baseline), first.size*1.14)
   return { ...box, x:align === 'left' || align === 'both' ? continuation.x : box.x, kind:'paragraph',
-    align, firstLine:align === 'left' || align === 'both' ? firstLine : 0, lineHeight, runs, heading, rtl:first.direction === 'rtl', structure:first.structure }
+    align, firstLine:align === 'left' || align === 'both' ? firstLine : 0, lineHeight, runs, heading, rtl:first.direction === 'rtl',
+    firstBaseline:first.baseline,lastBaseline:last.baseline,lineCount:lines.length,lastLineWidth:last.width,structure:first.structure }
 }
 
 function paragraphs(lines: TextLine[], lane: Box, body: number) {
@@ -238,7 +245,10 @@ export function analyzePage(input: PageInput): PDFPageLayout {
   const measured = [...bodyLines,...figures]
   const content = measured.length ? bounds(measured) : {x:54,y:54,width:Math.max(1,input.width-108),height:1}
   const left = Math.max(0, Math.min(content.x, input.width*.16))
-  const rightMargin = Math.max(0, Math.min(input.width-right(content),input.width*.16))
+  const centered = bodyLines.filter(line => near(middle(line),input.width/2,2) && line.width<input.width*.75)
+  const measuredRight = centered.length>=3 && centered.length*2>bodyLines.length && figures.length===0 &&
+    right(content)<=input.width-left+2 ? left : input.width-right(content)
+  const rightMargin = Math.max(0, Math.min(measuredRight,input.width*.16))
   const lane = {x:left,y:0,width:Math.max(1,input.width-left-rightMargin),height:input.height}
   const mid = input.width/2
   const first = bodyLines.filter(line=>right(line)<=mid-5)
@@ -272,7 +282,7 @@ export function analyzePage(input: PageInput): PDFPageLayout {
       {x:b.x,width:b.width,blocks:blocks(second,b,figures.filter(figure=>!fullWidth.includes(figure)&&middle(figure)>=mid))},
     ]
   }
-  return { width:input.width,height:input.height,rotation:input.rotation,left,right:rightMargin,
+  return { width:input.width,height:input.height,rotation:input.rotation,sourceNumber:input.sourceNumber,left,right:rightMargin,
     top:Math.max(0,Math.min(input.height-1,content.y)),
     bottom:Math.max(0,Math.min(input.height*.1,input.height-bottom(content)-15)),columns,trailing }
 }

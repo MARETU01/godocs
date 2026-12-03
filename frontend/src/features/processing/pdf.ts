@@ -101,7 +101,7 @@ export async function processPDF(input: Uint8Array<ArrayBuffer>, request: TaskRe
           worker ??= new EngineWorker(new Worker(new URL('./pdf-layout.worker.ts',import.meta.url),{type:'module'}),signal)
           const viewport=page.getViewport({scale:1})
           const full={x:0,y:0,width:viewport.width,height:viewport.height}
-          const layout: PageInput={width:full.width,height:full.height,rotation:viewport.rotation,spans:[],rules:[],images:[]}
+          const layout: PageInput={width:full.width,height:full.height,rotation:viewport.rotation,sourceNumber:number,spans:[],rules:[],images:[]}
           async function capture(region: Box, whole: boolean) {
             report('rendering',index/pages.length)
             const {bytes}=await render(page,whole ? request.dpi ?? 200 : Math.max(144,dpi),

@@ -23,7 +23,7 @@ The UI reads the live registry for engine availability. Use its output options, 
 
 **PDF to DOCX** offers three modes in the built-in browser provider.
 
-- **Smart layout** is the default. It rebuilds editable runs, paragraphs, headings, simple tables and supported columns. It restores detected font names, sizes, alignment, indents and spacing and places pictures and localized graphics in the document. Scanned regions use word-level OCR with duplicate suppression against the existing text layer. Check low-confidence OCR against the source.
+- **Smart layout** is the default. It rebuilds editable runs, paragraphs, headings, simple tables and supported columns. It restores detected font names, sizes, alignment, indents and spacing and places pictures and localized graphics in the document. Original line breaks stay within editable paragraphs. When adjacent pages have compatible single-column geometry and the text shows clear continuity, a Word page break preserves the pagination inside the joined paragraph. Scanned regions use word-level OCR with duplicate suppression against the existing text layer. Check low-confidence OCR against the source.
 - **Preserve page appearance** renders each PDF page at up to 200 DPI by default, subject to the pixel budget. Word contains a page-sized image with the source orientation and proportions. The text in those images cannot be edited directly.
 - **Plain text** recovers text with geometry-aware spacing and page breaks. It omits layout and embedded pictures. The separate server provider continues to offer Poppler text extraction with configured OCR.
 

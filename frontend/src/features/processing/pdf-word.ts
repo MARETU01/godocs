@@ -14,7 +14,7 @@ const xmlHeader = '<?xml version="1.0" encoding="UTF-8" standalone="yes"?>'
 const defaultFont = 'Times New Roman'
 const emptyParagraph = '<w:p><w:pPr><w:spacing w:before="0" w:after="0" w:line="20" w:lineRule="exact"/></w:pPr></w:p>'
 
-function runXML({text,font,rise,lineBreak}: Run) {
+function runXML({text,font,rise,lineBreak,pageBreak}: Run) {
   const family = attr(font.family)
   const size = Math.max(4,Math.min(1000,Math.round(font.size*2)))
   const color = font.color && /^[0-9a-f]{6}$/iu.test(font.color) ? '<w:color w:val="'+font.color+'"/>' : ''
@@ -23,14 +23,14 @@ function runXML({text,font,rise,lineBreak}: Run) {
     '<w:sz w:val="'+size+'"/><w:szCs w:val="'+size+'"/>'+
     (font.underline ? '<w:u w:val="single"/>' : '')+
     (rise ? '<w:vertAlign w:val="'+rise+'"/>' : '')+'</w:rPr>'+
-    (lineBreak ? '<w:br/>' : '')+'<w:t xml:space="preserve">'+xml(text)+'</w:t></w:r>'
+    (pageBreak ? '<w:br w:type="page"/>' : lineBreak ? '<w:br/>' : '')+'<w:t xml:space="preserve">'+xml(text)+'</w:t></w:r>'
 }
 
 function spacing(before: number, line: number) {
   return '<w:spacing w:before="'+Math.max(0,twips(before))+'" w:after="0" w:line="'+Math.max(20,twips(line))+'" w:lineRule="exact"/>'
 }
 
-function paragraphXML(block: Paragraph, x: number, width: number, before: number) {
+function paragraphXML(block: Paragraph, x: number, width: number, before: number, allowWrapSlack = false) {
   let left = Math.max(0, block.x-x), rightIndent = 0
   if (block.align === 'center') {
     const offset = (middle(block)-x-width/2)*2
@@ -39,6 +39,11 @@ function paragraphXML(block: Paragraph, x: number, width: number, before: number
   } else if (block.align === 'right') {
     left = 0
     rightIndent = Math.max(0,x+width-right(block))
+  } else if (allowWrapSlack && block.align === 'left' && block.lineCount>1) {
+    // A line that nearly fills the area can wrap because of font or twip
+    // rounding in Word even though it fit on the source PDF.
+    const slack=Math.max(1,(block.runs[0]?.font.size ?? 12)*.28)
+    rightIndent=-Math.max(0,right(block)+slack-x-width)
   }
   const indent = '<w:ind w:left="'+twips(left)+'" w:right="'+twips(rightIndent)+'"'+
     (block.firstLine < 0 ? ' w:hanging="'+twips(-block.firstLine)+'"' : ' w:firstLine="'+twips(block.firstLine)+'"')+'/>'
@@ -46,6 +51,52 @@ function paragraphXML(block: Paragraph, x: number, width: number, before: number
   return '<w:p><w:pPr>'+style+'<w:widowControl w:val="0"/>'+
     (block.rtl ? '<w:bidi/>' : '')+spacing(before,block.lineHeight)+indent+
     '<w:jc w:val="'+block.align+'"/></w:pPr>'+block.runs.map(runXML).join('')+'</w:p>'
+}
+
+function blockTop(block: Block) {
+  if (block.kind!=='paragraph') return block.y
+  // An exact Word line box contains leading as well as glyph ascent. Using
+  // the ink bounding box as its top accumulates extra leading at each paragraph.
+  const font=block.runs[0]?.font.size ?? 12
+  return Math.max(0,block.firstBaseline-block.lineHeight*.7-font*.13)
+}
+
+function blockHeight(block: Block) {
+  return block.kind==='paragraph' ? block.lineHeight*block.lineCount : block.height
+}
+
+function firstBlockTop(page: PDFPageLayout) {
+  const first=page.columns.flatMap(column=>column.blocks[0] ? [blockTop(column.blocks[0])] : [])
+  return first.length ? Math.min(...first) : page.top
+}
+
+function continuation(page: PDFPageLayout, next: PDFPageLayout|undefined) {
+  if (!next || page.sourceNumber===undefined || next.sourceNumber!==page.sourceNumber+1 ||
+      page.columns.length!==1 || next.columns.length!==1 || page.trailing?.length || next.trailing?.length ||
+      Math.abs(page.width-next.width)>.5 || Math.abs(page.height-next.height)>.5 ||
+      Math.abs(page.left-next.left)>2 || Math.abs(page.right-next.right)>3) return
+  const a=page.columns[0]!, b=next.columns[0]!
+  const tail=a.blocks.at(-1), head=b.blocks[0]
+  if (tail?.kind!=='paragraph' || head?.kind!=='paragraph' || tail.heading || head.heading ||
+      tail.align!=='left' || head.align!=='left' || tail.rtl || head.rtl ||
+      tail.lineCount<2 || head.lineCount<2 || Math.abs(head.firstLine)>1 ||
+      Math.abs(tail.x-head.x)>2 || tail.lastLineWidth<a.width*.82 ||
+      page.height-tail.lastBaseline>page.height*.16 || head.firstBaseline>next.height*.18 ||
+      Math.abs(tail.lineHeight-head.lineHeight)>1 ||
+      /[.!?。！？:;]["'’”)]*$/u.test(tail.runs.map(run=>run.text).join('').trimEnd())) return
+  const last=tail.runs.at(-1), first=head.runs[0]
+  if (!last || !first || last.font.family!==first.font.family || Math.abs(last.font.size-first.font.size)>.5 ||
+      last.font.bold!==first.font.bold || last.font.italic!==first.font.italic ||
+      firstBlockTop(next)>firstBlockTop(page)+1 || firstBlockTop(page)-firstBlockTop(next)>12) return
+  return {tail,head}
+}
+
+function joinedParagraph(tail: Paragraph, head: Paragraph): Paragraph {
+  const runs=tail.runs.map(run=>({...run}))
+  const last=runs.at(-1)!
+  const first=head.runs[0]!
+  if (!/[-\u2010\u2011\s]$/u.test(last.text) && !/^[\p{Script=Han}\p{Script=Hiragana}\p{Script=Katakana}]/u.test(first.text)) last.text+=' '
+  return {...tail,width:Math.max(tail.width,head.width),runs:[...runs,...head.runs.map((run,index)=>index ? run : {...run,pageBreak:true})]}
 }
 
 function tableXML(table: TableBlock, left: number) {
@@ -123,7 +174,7 @@ export function wordLayout(pages: PDFPageLayout[], pictures = false) {
     const ps = block.kind==='paragraph' ? [block] : block.rows.flatMap(row=>row.flatMap(cell=>cell.paragraphs))
     for (const p of ps) for (const run of p.runs) fonts.add(run.font.family)
     if (block.kind==='table') return (before>=1 ? '<w:p><w:pPr>'+spacing(0,before)+'</w:pPr></w:p>' : '')+tableXML(block,x)
-    return paragraphXML(block,x,width,before)
+    return paragraphXML(block,x,width,before,true)
   }
   function boundary(properties: string) {
     return '<w:p><w:pPr>'+spacing(0,1)+properties+'</w:pPr></w:p>'
@@ -144,31 +195,43 @@ export function wordLayout(pages: PDFPageLayout[], pictures = false) {
     return {id,distance:Math.max(0,page.height-cursor)}
   }
   const sections: string[] = []
+  function flow(blocks: Block[], x: number, width: number, cursor: number, joined?: {tail:Paragraph;head:Paragraph}) {
+    for (const block of blocks) {
+      const top=blockTop(block)
+      const output=joined && block===joined.tail ? joinedParagraph(joined.tail,joined.head) : block
+      sections.push(blockXML(output,x,width,top-cursor))
+      cursor=Math.max(cursor,top)+blockHeight(block)
+    }
+    return cursor
+  }
   let finalSection=''
   const hasFooters=pages.some(page=>page.trailing?.length)
-  for (const [i,page] of pages.entries()) {
+  for (let i=0;i<pages.length;i++) {
+    const source=pages[i]!
+    const next=pages[i+1]
+    const joined=continuation(source,next)
+    const page={...source,top:joined ? firstBlockTop(next!) : firstBlockTop(source),
+      bottom:joined ? Math.min(source.bottom,next!.bottom) : source.bottom}
     const columns = page.columns.slice()
     const footer=hasFooters ? pageFooter(page,i) : undefined
     let origin = page.top
     if (columns.length===3) {
       const heading=columns.shift()!
-      for (const block of heading.blocks) {
-        sections.push(blockXML(block,heading.x,heading.width,block.y-origin))
-        origin=Math.max(origin,bottom(block))
-      }
+      origin=flow(heading.blocks,heading.x,heading.width,origin)
       sections.push(boundary(section(page,'nextPage',[heading],footer)))
     }
     // A continuous section lets full-width material sit above two editable
     // Word columns, with a column break preserving the source reading order.
     for (const [j,column] of columns.entries()) {
-      let cursor=origin
       if (j) sections.push('<w:p><w:pPr>'+spacing(0,1)+'</w:pPr><w:r><w:br w:type="column"/></w:r></w:p>')
-      for (const block of column.blocks) {
-        sections.push(blockXML(block,column.x,column.width,block.y-cursor))
-        cursor=Math.max(cursor,block.kind==='paragraph' ? Math.max(bottom(block),block.y+block.lineHeight) : bottom(block))
-      }
+      flow(column.blocks,column.x,column.width,origin,joined)
     }
     if (!columns.some(column=>column.blocks.length)) sections.push(emptyParagraph)
+    if (joined) {
+      const lastColumn=next!.columns[0]!
+      flow(lastColumn.blocks.slice(1),lastColumn.x,lastColumn.width,page.top+blockHeight(joined.head))
+      i++
+    }
     const props=section(page,page.columns.length===3 ? 'continuous' : 'nextPage',columns,footer)
     if (i===pages.length-1) finalSection=props
     else sections.push(boundary(props))

@@ -1,5 +1,7 @@
 import { describe, expect, it } from 'vitest'
+import { strFromU8, unzipSync } from 'fflate'
 import { analyzePage, layoutText, textLines } from './pdf-layout'
+import { wordLayout } from './pdf-word'
 import type { PageInput, TextSpan } from './pdf-layout-model'
 
 const font={source:'TimesNewRomanPSMT',family:'Times New Roman',size:12,bold:false,italic:false}
@@ -47,5 +49,36 @@ describe('PDF layout reconstruction',()=>{
     expect(analyzePage(page(grid)).columns[0]?.blocks[0]).toMatchObject({kind:'table',borders:false})
     const prose=grid.map(item=>({...item,text:'Unrelated column prose'}))
     expect(analyzePage(page(prose)).columns.flatMap(column=>column.blocks).every(block=>block.kind==='paragraph')).toBeTruthy()
+  })
+
+  it('keeps ragged two-line text left-aligned and preserves the editable wrap',()=>{
+    const output=analyzePage(page([
+      span('A source note that nearly fills the text area',90,701,413),
+      span('continues here.',90,720,67),
+    ]))
+    const block=output.columns[0]?.blocks[0]
+    expect(block).toMatchObject({kind:'paragraph',align:'left',lineCount:2,firstBaseline:701,lastBaseline:720})
+    const xml=strFromU8(unzipSync(wordLayout([output]))['word/document.xml']!)
+    expect(xml).toContain('<w:br/>')
+    expect(xml.match(/<w:p>/g)).toHaveLength(1)
+  })
+
+  it('keeps the original page break inside an editable continuation on adjacent source pages',()=>{
+    const first=analyzePage({...page([
+      {...span('Discussion',90,93,55),font:{...font,size:14,bold:true}},
+      span('This paragraph starts here',111,716,374),
+      span('then continues across the lower part',90,734,405),
+      span('and reaches the end of the page',90,752,398),
+    ]),sourceNumber:2})
+    const following=analyzePage({...page([
+      span('before continuing on this page',90,88,405),
+      span('and ending with this sentence.',90,106,370),
+    ]),sourceNumber:3})
+    const xml=strFromU8(unzipSync(wordLayout([first,following]))['word/document.xml']!)
+    expect(xml.match(/<w:sectPr>/g)).toHaveLength(1)
+    expect(xml).toMatch(/<w:p>(?:(?!<\/w:p>).)*reaches the end(?:(?!<\/w:p>).)*<w:br w:type="page"\/>(?:(?!<\/w:p>).)*continuing on this page/u)
+    const skipped=strFromU8(unzipSync(wordLayout([first,{...following,sourceNumber:4}]))['word/document.xml']!)
+    expect(skipped).not.toContain('<w:br w:type="page"/>')
+    expect(skipped.match(/<w:sectPr>/g)).toHaveLength(2)
   })
 })

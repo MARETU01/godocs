@@ -30,4 +30,4 @@
 
 默认构建嵌入 Pandoc 的 WASI 模块和 LibreOffice 的协作线程 WebAssembly 运行时。Pandoc 在 Worker 中运行。LibreOffice 使用独立安全响应头的短期同源无界面 iframe。
 
-PDF 转 Word 从 PDF.js 的视口坐标、文字项、字体对象、标签树和绘制操作中取得带位置的文字与图形区域。扫描区域由 Tesseract TSV 提供词框。可取消的布局 Worker 按基线聚合文字，恢复词间距，分析分栏和表格单元格，并生成可编辑段落与 OOXML 关系。原版式保留模式使用相同的页面几何，每页嵌入一幅图像。[格式](FORMATS.zh-CN.md)
+PDF 转 Word 从 PDF.js 的视口坐标、文字项、字体对象、标签树和绘制操作中取得带位置的文字与图形区域。扫描区域由 Tesseract TSV 提供词框。可取消的布局 Worker 按基线聚合文字，恢复词间距，分析分栏和表格单元格，并生成可编辑段落与 OOXML 关系。生成器按源基线定位 Word 行框，并可在识别出的续接段落内保留分页符。原版式保留模式使用相同的页面几何，每页嵌入一幅图像。[格式](FORMATS.zh-CN.md)
