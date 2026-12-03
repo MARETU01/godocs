@@ -23,4 +23,4 @@ A published GitHub Release stops the workflow before draft writes. If an image p
 
 ## Browser resource provenance
 
-The default frontend build embeds OCR models, LSTM cores, the worker and PDF.js resources from the locked npm tree. Requests load the assets from the GoDocs origin and cache them under package-version paths or Vite hashes. The release workflow fixes `GODOCS_EXPERIMENTAL_PANDOC=0`. The default SBOM covers the shipped production packages. [Licenses](LICENSES.md)
+The default frontend build embeds Pandoc, LibreOffice, OCR models and cores, and PDF.js workers and supporting resources. The build verifies the pinned LibreOffice files and Pandoc binary with SHA-256. All six executable builds use the same web assets. Both container targets use the same frontend build. The browser fetches engines from the GoDocs origin as needed and caches them under versioned paths. The frontend SBOM inventories the production npm tree and the pinned LibreOffice build. Archives include browser engine license texts and source references. [Licenses](LICENSES.md)

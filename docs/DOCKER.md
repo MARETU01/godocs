@@ -49,4 +49,4 @@ Stop the workspace and Office services before taking a filesystem-consistent cop
 
 ## Offline processing
 
-Lightweight and Full both include the same browser OCR and PDF assets. An offline client still needs access to its GoDocs origin. Choose Full when you want the server to process jobs in the background or to use its CLI conversions. The Office profile connects the independent editor service. [Formats and engines](FORMATS.md)
+Lightweight and Full both include the browser builds of Pandoc and LibreOffice, OCR models and PDF assets. A client can convert without internet access when it can reach its GoDocs origin. Choose Full for background server jobs and additional CLI formats. The Office profile connects the independent editor service. [Formats and engines](FORMATS.md)

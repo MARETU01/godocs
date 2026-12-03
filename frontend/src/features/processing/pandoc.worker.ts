@@ -1,4 +1,4 @@
-import { convertPandoc, initializePandoc } from '#pandoc-runtime'
+import { convertPandoc, initializePandoc } from './pandoc'
 
 type Request = { jobId: string } & ({action:'initialize'} | {action:'convert'; payload:{operation:string; data:Uint8Array<ArrayBuffer>}})
 const worker = self as unknown as {

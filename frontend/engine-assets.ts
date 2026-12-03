@@ -1,6 +1,8 @@
 import { createReadStream, readFileSync, readdirSync, statSync } from 'node:fs'
 import { fileURLToPath } from 'node:url'
 import type { Plugin } from 'vite'
+import { assets as libreOfficeAssets, assetCache, enginePolicy, release, root as libreOfficeRoot } from './libreoffice-assets.mjs'
+import { pandocNotices, pandocNoticeCache } from './pandoc-assets.mjs'
 
 const path = (relative: string) => fileURLToPath(new URL(relative, import.meta.url))
 const npm = (relative: string) => path('./node_modules/' + relative)
@@ -17,7 +19,7 @@ export function quietPandoc(): Plugin {
   }
 }
 
-export function engineAssets(pandoc: boolean): Plugin {
+export function engineAssets(): Plugin {
   const ocrVersion = version('tesseract.js')
   const coreVersion = version('tesseract.js-core')
   const pdfVersion = version('pdfjs-dist')
@@ -40,8 +42,20 @@ export function engineAssets(pandoc: boolean): Plugin {
     }
   }
 
-  const pandocPath = pandoc ? '/assets/pandoc-wasm-' + version('pandoc-wasm') + '.wasm' : ''
-  if (pandoc) files.set(pandocPath, npm('pandoc-wasm/src/pandoc.wasm'))
+  const pandocPath = '/assets/pandoc-wasm-' + version('pandoc-wasm') + '.wasm'
+  files.set(pandocPath, npm('pandoc-wasm/src/pandoc.wasm'))
+  for (const [name] of pandocNotices) {
+    files.set(pandocPath.replace(/\.wasm$/, '/') + name, fileURLToPath(new URL(name, pandocNoticeCache)))
+  }
+  const libreOfficeFrame = libreOfficeRoot + '/engine.html'
+  for (const [name] of libreOfficeAssets) {
+    const file = name === 'coop.js' ? 'coop-browser.js' : name === 'bin/soffice.js.gz' ? 'bin/soffice-browser.js.gz' : name
+    files.set(libreOfficeRoot + '/' + name.replace(/^bin\/(.+)\.gz$/, 'bin/$1'), fileURLToPath(new URL(file, assetCache)))
+  }
+  for (const file of ['engine.html', 'engine.js']) {
+    files.set(libreOfficeRoot + '/' + file, path('./libreoffice/' + file))
+  }
+  const compressed = (url: string, source: string) => url.startsWith(libreOfficeRoot + '/bin/') && source.endsWith('.gz')
 
   return {
     name: 'godocs-engine-assets',
@@ -49,22 +63,34 @@ export function engineAssets(pandoc: boolean): Plugin {
       define: {
         __GODOCS_ENGINES__: JSON.stringify({
           ocrRoot, pdfRoot, ocrVersion, coreVersion, pdfVersion, pandocPath,
-          pandocVersion: pandoc ? readFileSync(npm('pandoc-wasm/pandoc-version.txt'), 'utf8').trim() : '',
+          pandocVersion: readFileSync(npm('pandoc-wasm/pandoc-version.txt'), 'utf8').trim(),
+          libreOfficeFrame, libreOfficeVersion: release,
+          libreOfficeFiles: [...files.keys()].filter(url => url.startsWith(libreOfficeRoot + '/bin/') ||
+            url === libreOfficeRoot + '/coop.js' || url === libreOfficeRoot + '/engine.js'),
           ocrFiles: [...files.keys()].filter(url => url.startsWith(ocrRoot + '/')),
         }),
       },
-      resolve: { alias: { '#pandoc-runtime': path('./src/features/processing/pandoc-' + (pandoc ? 'enabled' : 'disabled') + '.ts') } },
     }),
     buildStart() {
-      for (const [url, source] of files) this.emitFile({ type: 'asset', fileName: url.slice(1), source: readFileSync(source) })
+      for (const [url, source] of files) {
+        this.emitFile({ type: 'asset', fileName: url.slice(1) + (compressed(url, source) ? '.gz' : ''), source: readFileSync(source) })
+      }
     },
     configureServer(server) {
       server.middlewares.use((req, res, next) => {
-        const resource = files.get(req.url?.split('?')[0] ?? '')
+        const url = req.url?.split('?')[0] ?? ''
+        const resource = files.get(url)
         if (!resource || req.method !== 'GET' && req.method !== 'HEAD') return next()
-        const type = resource.endsWith('.wasm') ? 'application/wasm' : resource.endsWith('.js') ? 'text/javascript; charset=utf-8' : 'application/octet-stream'
+        const type = url.endsWith('.wasm') ? 'application/wasm' :
+          url.endsWith('.js') ? 'text/javascript; charset=utf-8' :
+          url.endsWith('.html') ? 'text/html; charset=utf-8' : 'application/octet-stream'
+        if (url === libreOfficeFrame) {
+          res.setHeader('Content-Security-Policy', enginePolicy)
+          res.setHeader('X-Frame-Options', 'SAMEORIGIN')
+        }
         res.setHeader('Content-Type', type)
         res.setHeader('Content-Length', statSync(resource).size)
+        if (compressed(url, resource)) res.setHeader('Content-Encoding', 'gzip')
         if (req.method === 'HEAD') res.end()
         else createReadStream(resource).pipe(res)
       })

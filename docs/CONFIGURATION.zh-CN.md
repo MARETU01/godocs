@@ -31,4 +31,4 @@ Linux CLI 使用 amd64 或 arm64、Landlock ABI 3 以上和 seccomp。Windows �
 
 ## 浏览器引擎
 
-设备内处理无需新增 YAML 配置。引擎偏好保存在浏览器，每次转换均可覆盖。随包提供的两个 OCR 模型独立于服务器的 `OCR_LANGUAGES` 和 `TESSDATA_PREFIX`。可选 Pandoc 适配器通过构建环境变量 `GODOCS_EXPERIMENTAL_PANDOC=1` 启用。[开发](DEVELOPMENT.zh-CN.md)
+设备内处理无需新增 YAML 配置。引擎偏好保存在浏览器，每次转换均可覆盖。单文件发行版和两种容器镜像均内置 Pandoc 与 LibreOffice WebAssembly。随包提供的两个 OCR 模型独立于服务器的 `OCR_LANGUAGES` 和 `TESSDATA_PREFIX`。[格式](FORMATS.zh-CN.md)

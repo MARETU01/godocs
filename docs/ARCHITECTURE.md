@@ -28,3 +28,5 @@ Persisted queued jobs can resume with their original input pins and options. Int
 ## Hybrid processing
 
 Each operation exposes provider descriptors alongside the original server capability. The frontend checks browser APIs and locally served resources, then selects an available provider under the user’s preference. Provider choices never route a browser engine into a Go task. Browser work runs in an application-level single active queue, streams immutable revision downloads by ID and produces local object URLs, which expire during the session. [Architecture decision](adr/0003-browser-processing.md)
+
+The default build embeds Pandoc's WASI module and LibreOffice's cooperative WebAssembly runtime. Pandoc runs in a worker. LibreOffice uses a short-lived same-origin headless frame with resource-specific security headers.

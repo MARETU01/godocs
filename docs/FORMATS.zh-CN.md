@@ -23,7 +23,11 @@
 
 **PDF 转 DOCX** 生成可编辑的 Word 段落。浏览器使用 PDF.js 文本层、扫描页 OCR 和明确的 Word 分页。服务器选项使用 Poppler，可调用配置好的 OCR 引擎。复杂表格、图片、样式和多栏阅读顺序可能丢失。
 
-本地 OCR 可选英文、简体中文或混合。PDF 图片导出支持页面范围和 72–250 DPI。设备任务最多 8 个文件，每个 32 MiB，总输入和输出各最多 64 MiB，PDF 最多选 50 页，单画布最多 1600 万像素。可选 Pandoc WASM 适配器处理 Markdown、DOCX、EPUB 和 HTML 间已验证的转换。转换后的链接、图片可能需要另行处理，安全 HTML 会移除活动元素、属性和图片引用。[开发指南](DEVELOPMENT.zh-CN.md)
+本地 OCR 可选英文、简体中文或混合。PDF 图片导出支持页面范围和 72–250 DPI。设备任务最多 8 个文件，每个 32 MiB，总输入和输出各最多 64 MiB，PDF 最多选 50 页，单画布最多 1600 万像素。
+
+**内置 Pandoc** 支持 Markdown ↔ DOCX、Markdown ↔ EPUB、DOCX ↔ HTML。转换可能改变结构和媒体，HTML 转换会移除活动标记、属性和图片引用。
+
+**内置 LibreOffice** 使用随包字体将 DOCX、XLSX 和 PPTX 导出为 PDF。浏览器须支持 WebAssembly JavaScript Promise Integration（JSPI）及共享 WebAssembly 内存。设置页显示兼容状态。浏览器无法运行内置转换时，可使用已配置的服务器 LibreOffice 引擎。[开发指南](DEVELOPMENT.zh-CN.md)
 
 **Office、HTML 与 Markdown 导出**受已安装字体和目标格式影响。HTML 清理器省略活动元素、属性和外部资源。浏览器 Markdown 预览支持 GFM、数学公式、代码高亮和 Mermaid。原生导出由 Goldmark 渲染 GFM，数学与 Mermaid 的显示效果以浏览器预览为准。可以通过 `/api/v1/documents/<id>/preview` 引用工作区内的图片。
 

@@ -38,4 +38,6 @@
 
 操作顶层的 `available` 和 `engine` 继续描述服务器转换器。`providers` 中的条目包含 `id`、`executionTarget`、引擎和状态，以及可选版本、约束和参数。`editorProvider` 单独描述 ONLYOFFICE。在前端执行检测前，浏览器条目返回 `available:false` 和 `browserCheck`。服务器任务可传 `providerId` 指定服务器转换器，注册表拒绝浏览器 ID。
 
+默认构建在支持的操作中提供 `pandoc-wasm` 和 `libreoffice-wasm`，条目标记为 `builtin: true` 和 `executionTarget: "browser-wasm"`。前端确认内嵌资源及浏览器的 WebAssembly 特性后启用对应的转换。
+
 本地任务经认证的历史版本下载端点读取数据并核对 ETag。可用 SubtleCrypto 时同时核对 SHA-256。结果从设备任务列表下载。GoDocs 没有浏览器结果提交端点。需要纳入工作区时，使用已有的受验证上传入口。

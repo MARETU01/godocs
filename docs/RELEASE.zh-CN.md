@@ -23,4 +23,4 @@ Python 命令在源码目录运行，最后一个参数是下载的制品目录�
 
 ## 浏览器资源来源
 
-默认前端构建由 npm 锁定树提供 OCR 模型、LSTM Core、Worker 和 PDF.js 资源并随程序嵌入。请求来自 GoDocs Origin，通过包版本路径或 Vite 哈希缓存。发布工作流固定 `GODOCS_EXPERIMENTAL_PANDOC=0`。默认 SBOM 覆盖随包分发的生产依赖。[许可证](LICENSES.zh-CN.md)
+默认前端构建嵌入 Pandoc、LibreOffice、OCR 模型和 Core，以及 PDF.js Worker 和配套资源。构建时校验锁定的 LibreOffice 文件与 Pandoc 二进制的 SHA-256。六种可执行文件共用同一份前端资源，两种容器镜像也共用前端构建。浏览器按需从 GoDocs 同源加载引擎，并按版本路径缓存。前端 SBOM 列出生产 npm 依赖与锁定的 LibreOffice 构建，发行归档包含浏览器引擎的许可证正文和源码出处。[许可证](LICENSES.zh-CN.md)

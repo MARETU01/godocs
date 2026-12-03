@@ -38,9 +38,12 @@ func serverProvider(name string, available bool) model.Provider {
 func browserProviders(id string) []model.Provider {
 	p := model.Provider{Target: "browser-js", Builtin: true, Unavailable: "browserCheck"}
 	switch id {
+	case "docx-pdf", "xlsx-pdf", "pptx-pdf":
+		p.ID, p.Engine, p.Target = "libreoffice-wasm", "LibreOffice", "browser-wasm"
+		p.Limitation = "browserLibreOffice"
 	case "md-docx", "docx-md", "md-epub", "epub-md", "docx-html", "html-docx":
 		p.ID, p.Engine, p.Target = "pandoc-wasm", "Pandoc", "browser-wasm"
-		p.Builtin, p.Experimental, p.Limitation = false, true, "browserPandoc"
+		p.Limitation = "browserPandoc"
 	case "pdf-png", "pdf-jpg":
 		p.ID, p.Engine, p.Limitation = "pdfjs", "PDF.js", "browserRaster"
 	case "pdf-txt", "pdf-md", "pdf-docx", "pdf-ocr":

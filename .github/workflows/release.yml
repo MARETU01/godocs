@@ -11,9 +11,6 @@ on:
 permissions:
   contents: read
 
-env:
-  GODOCS_EXPERIMENTAL_PANDOC: '0'
-
 concurrency:
   group: release-${{ github.ref }}
   cancel-in-progress: false
@@ -58,7 +55,7 @@ jobs:
         with:
           go-version-file: .go-version
       - run: node scripts/build.mjs deps && node scripts/build.mjs assets
-      - run: npm --prefix frontend sbom --sbom-format cyclonedx --omit dev > frontend.cdx.json
+      - run: npm --prefix frontend sbom --sbom-format cyclonedx --omit dev | node frontend/engine-sbom.mjs > frontend.cdx.json
       - name: Collect dependency license texts and notices
         run: |
           go mod download all

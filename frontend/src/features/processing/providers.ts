@@ -4,17 +4,18 @@ export type Strategy = 'builtin' | 'server' | 'fidelity'
 export const strategies: Strategy[] = ['builtin','server','fidelity']
 export const browserTarget = (target: ExecutionTarget) => target === 'browser-js' || target === 'browser-wasm'
 
-type State = 'ready' | 'browserCheck' | 'browserIncompatible' | 'resourcesMissing' | 'experimentalDisabled'
+type State = 'ready' | 'browserCheck' | 'browserIncompatible' | 'resourcesMissing'
 type ResourceStates = Record<string, State>
 const versions: Record<string, string> = {
   'tesseract-wasm': __GODOCS_ENGINES__.ocrVersion + ' / ' + __GODOCS_ENGINES__.coreVersion,
   'pdfjs': __GODOCS_ENGINES__.pdfVersion,
   'pdfjs-ocr': __GODOCS_ENGINES__.pdfVersion + ' / ' + __GODOCS_ENGINES__.ocrVersion,
   'pandoc-wasm': __GODOCS_ENGINES__.pandocVersion,
+  'libreoffice-wasm': __GODOCS_ENGINES__.libreOfficeVersion,
 }
 const initial: ResourceStates = {
   'text-docx':'ready', 'pdfjs':'browserCheck','pdfjs-ocr':'browserCheck','tesseract-wasm':'browserCheck',
-  'pandoc-wasm':__GODOCS_ENGINES__.pandocPath ? 'browserCheck' : 'experimentalDisabled',
+  'pandoc-wasm':'browserCheck', 'libreoffice-wasm':'browserCheck',
 }
 
 async function resource(url: string, signal: AbortSignal) {
@@ -29,21 +30,27 @@ export async function detectProviders(signal: AbortSignal): Promise<ResourceStat
   const canWasm = canWorker && typeof WebAssembly !== 'undefined' &&
     WebAssembly.validate(Uint8Array.of(0,97,115,109,1,0,0,0))
   const canCanvas = Boolean(document.createElement('canvas').getContext('2d'))
+  const canLibreOffice = canWasm &&
+    typeof Reflect.get(WebAssembly, 'Suspending') === 'function' &&
+    typeof Reflect.get(WebAssembly, 'promising') === 'function' &&
+    typeof Atomics.waitAsync === 'function'
   const probe = async (urls: string[]): Promise<State> => {
     if (!canWasm) return 'browserIncompatible'
     try {
       return (await Promise.all(urls.map(path=>resource(path,signal)))).every(Boolean) ? 'ready' : 'resourcesMissing'
     } catch { return 'resourcesMissing' }
   }
-  const [ocr,pandoc,pdf] = await Promise.all([
+  const [ocr,pandoc,pdf,libreOffice] = await Promise.all([
     probe(__GODOCS_ENGINES__.ocrFiles),
-    __GODOCS_ENGINES__.pandocPath ? probe([__GODOCS_ENGINES__.pandocPath]) : Promise.resolve('experimentalDisabled' as const),
+    probe([__GODOCS_ENGINES__.pandocPath]),
     probe([__GODOCS_ENGINES__.pdfRoot+'/wasm/openjpeg.wasm']),
+    canLibreOffice ? probe([__GODOCS_ENGINES__.libreOfficeFrame, ...__GODOCS_ENGINES__.libreOfficeFiles]) : 'browserIncompatible' as const,
   ])
   state.pdfjs = canCanvas ? pdf : 'browserIncompatible'
   state['tesseract-wasm'] = ocr === 'ready' && !canCanvas ? 'browserIncompatible' : ocr
   state['pdfjs-ocr'] = state.pdfjs === 'ready' ? ocr : state.pdfjs
   state['pandoc-wasm'] = pandoc
+  state['libreoffice-wasm'] = libreOffice
   return state
 }
 

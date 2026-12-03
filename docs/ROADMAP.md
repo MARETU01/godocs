@@ -43,4 +43,4 @@ GitHub Actions 的轻量与完整 Compose 冒烟均通过。完整模式验证�
 
 ## Browser document engines
 
-Default embedded builds add on-device PDF extraction and export, image and PDF OCR, and text DOCX. The optional local Pandoc adapter and the LibreOffice and server WASI studies have separate acceptance and distribution boundaries. [Provider decisions and measurements](adr/0003-browser-processing.md)
+Default embedded builds include on-device PDF extraction and export, image and PDF OCR, text-to-DOCX, six Pandoc conversions, and LibreOffice PDF export from DOCX, XLSX and PPTX. Chromium and WebKit verified the default Pandoc and LibreOffice builds with third-party requests blocked. [Provider decisions and measurements](adr/0003-browser-processing.md)
