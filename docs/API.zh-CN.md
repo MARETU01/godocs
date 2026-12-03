@@ -40,4 +40,6 @@
 
 默认构建在支持的操作中提供 `pandoc-wasm` 和 `libreoffice-wasm`，条目标记为 `builtin: true` 和 `executionTarget: "browser-wasm"`。前端确认内嵌资源及浏览器的 WebAssembly 特性后启用对应的转换。
 
+`pdf-docx` 的浏览器 `pdfjs-ocr` Provider 提供 `pdfWordMode`、`pages` 和 `language`。设备任务支持 `layout`（默认）、`image` 或 `text`，服务器转换接口拒绝这个浏览器专用选项。[格式](FORMATS.zh-CN.md)
+
 本地任务经认证的历史版本下载端点读取数据并核对 ETag。可用 SubtleCrypto 时同时核对 SHA-256。结果从设备任务列表下载。GoDocs 没有浏览器结果提交端点。需要纳入工作区时，使用已有的受验证上传入口。

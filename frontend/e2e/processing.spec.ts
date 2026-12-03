@@ -1,6 +1,6 @@
 import { expect, test } from '@playwright/test'
 import type { APIRequestContext, Page } from '@playwright/test'
-import { readFile } from 'node:fs/promises'
+import { readFile, writeFile } from 'node:fs/promises'
 import { strFromU8, unzipSync } from 'fflate'
 import { root as libreOfficeRoot } from '../libreoffice-assets.mjs'
 
@@ -16,13 +16,14 @@ async function fixture(name: string) {
   return readFile(new URL('../../testdata/'+name,import.meta.url))
 }
 
-async function localTask(page: Page, operation: string, documentId: string, options?: {language?:string; dpi?:string; pages?:string}) {
+async function localTask(page: Page, operation: string, documentId: string, options?: {language?:string; dpi?:string; pages?:string; wordMode?:string}) {
   await page.goto('/convert?op='+operation+'&document='+documentId)
   const start = page.getByRole('button',{name:'Start task'})
   await expect(start).toBeEnabled({timeout:15000})
   await expect(page.getByText('Runs on this device.',{exact:false})).toBeVisible()
   if (options?.language) await page.getByLabel('OCR language').selectOption(options.language)
   if (options?.pages) await page.getByLabel('Page selection',{exact:true}).fill(options.pages)
+  if (options?.wordMode) await page.getByLabel('Conversion mode').selectOption(options.wordMode)
   if (options?.dpi) await page.getByLabel('Resolution (DPI)',{exact:true}).fill(options.dpi)
   await page.evaluate(()=>{
     const watched:Record<string,number> = { start:performance.now() }
@@ -187,9 +188,197 @@ test('rasterizes selected real PDF pages at the requested DPI and exports editab
   await localTask(page,'pdf-docx',source.id)
   const document=strFromU8(unzipSync(await download(page))['word/document.xml']!)
   expect(document.match(/Selectable PDF text/g)).toHaveLength(2)
-  expect(document).toContain('<w:br w:type="page"/>')
+  expect(document.match(/<w:sectPr>/g)).toHaveLength(2)
   await localTask(page,'pdf-md',source.id)
   expect((await download(page)).toString()).toContain('~~~text\nSelectable PDF text')
+})
+
+test('rebuilds an editable PDF layout by default and separates image and text modes',async({page,request,context,browserName,baseURL},info)=>{
+  test.setTimeout(150000)
+  const external:string[]=[]
+  const origin=new URL(baseURL!).origin
+  await context.route('**/*',route=>{
+    const url=new URL(route.request().url())
+    if (url.origin===origin) return route.continue()
+    external.push(url.origin)
+    return route.abort()
+  })
+  const source=await upload(request,'Layout-'+browserName+'.pdf',await fixture('pdf-word-layout.pdf'))
+  const before=performance.now()
+  await localTask(page,'pdf-docx',source.id,{language:'eng+chi_sim'})
+  const smart=await download(page)
+  const elapsed=Math.round(performance.now()-before)
+  const files=unzipSync(smart)
+  for (const name of ['document','styles','settings','fontTable']) expect(files['word/'+name+'.xml']).toBeTruthy()
+  const word=strFromU8(files['word/document.xml']!)
+  const data=await page.evaluate(source=>{
+    const doc=new DOMParser().parseFromString(source,'application/xml')
+    const tags=(root: Document|Element,name:string)=>Array.from(root.getElementsByTagNameNS('http://schemas.openxmlformats.org/wordprocessingml/2006/main',name))
+    return {
+      paragraphs:tags(doc,'p').map(p=>({
+        text:tags(p,'t').map(node=>node.textContent).join(''),
+        align:tags(p,'jc')[0]?.getAttribute('w:val'),
+        font:tags(p,'rFonts')[0]?.getAttribute('w:ascii'),
+        size:tags(p,'sz')[0]?.getAttribute('w:val'),
+        bold:tags(p,'b')[0]?.getAttribute('w:val'),
+        style:tags(p,'pStyle')[0]?.getAttribute('w:val'),
+        indent:tags(p,'ind')[0]?.getAttribute('w:firstLine'),
+      })),
+      sections:tags(doc,'pgSz').map(s=>[s.getAttribute('w:w'),s.getAttribute('w:h')]),
+      tables:tags(doc,'tbl').map(table=>tags(table,'tr').map(row=>tags(row,'tc').map(cell=>tags(cell,'t').map(t=>t.textContent).join('')))),
+    }
+  },word)
+  const expectedText=[
+    'Synthetic Forecast Evaluation','A layout preservation study','Alex Sample','Robin Example','December 2026',
+    'Observations and results',
+    'Forecasts are evaluated on the held-out sample. The forecasting pipeline compares revised models. These observations are collected before each review.',
+    'forecast and before blaming 1,188 2025 under Out-of-Sample',
+    'Temperature: 20 ± 2 °C; efficiency 99.5%.','An italic blue observation.','中文测试 with English',
+    'Figure 1. Synthetic sample image.','Two-column proceedings','Landscape research note',
+    'Keep the original rotation and landscape page geometry.','Digital heading above a scanned region',
+    'GoDocs OCR SAMPLE','Editable text recognition','Digital caption stays editable.',
+  ]
+  const score=characterScore(expectedText,data.paragraphs.map(paragraph=>paragraph.text))
+  const docxPath=info.outputPath('smart-layout.docx')
+  const metricsPath=info.outputPath('word-layout-metrics.json')
+  await writeFile(docxPath,smart)
+  await writeFile(metricsPath,JSON.stringify({elapsed,bytes:smart.length,score,...data},null,2))
+  await info.attach('smart-layout.docx',{path:docxPath,contentType:'application/vnd.openxmlformats-officedocument.wordprocessingml.document'})
+  await info.attach('word-layout-metrics.json',{path:metricsPath,contentType:'application/json'})
+  expect(score.edits).toBe(0)
+  expect(data.paragraphs.find(p=>p.text==='Synthetic Forecast Evaluation')).toMatchObject({
+    align:'center',font:'Times New Roman',size:'32',bold:'1',style:'Heading2',
+  })
+  expect(data.paragraphs.find(p=>p.text==='Alex Sample')).toMatchObject({align:'center',size:'28'})
+  const prose=data.paragraphs.find(p=>p.text.startsWith('Forecasts are evaluated'))
+  expect(prose).toMatchObject({align:'both',font:'Times New Roman',size:'24',indent:'360'})
+  expect(prose?.text).toContain('These observations are collected before each review.')
+  const visible=data.paragraphs.map(p=>p.text).join('\n')
+  expect(visible).toContain('forecast and before blaming 1,188 2025 under Out-of-Sample')
+  expect(visible).toContain('Temperature: 20 ± 2 °C; efficiency 99.5%.')
+  expect(visible).toContain('中文测试')
+  expect(visible.match(/Digital heading above a scanned region/g)).toHaveLength(1)
+  expect(visible.match(/Editable text recognition/g)).toHaveLength(1)
+  expect(visible.indexOf('This line closes the left column.')).toBeLessThan(visible.indexOf('The second column starts after the first.'))
+  expect(strFromU8(files['word/footer3.xml']!)).toContain('Page three footer')
+  expect(data.tables).toEqual([[['Sample','Observations','Change'],['Baseline','1,188','12.5%'],['Revised','2,025','-3.0%']]])
+  expect(word).toContain('w:vertAlign w:val="superscript"')
+  expect(word).toContain('w:vertAlign w:val="subscript"')
+  expect(word).toContain('w:color w:val=')
+  expect(word).toContain('w:cols w:num="2"')
+  expect(data.sections).toContainEqual(['11200','7800'])
+  expect(Object.keys(files).filter(name=>name.startsWith('word/media/'))).toHaveLength(1)
+
+  await localTask(page,'pdf-docx',source.id,{pages:'1,4',wordMode:'image'})
+  const imageFile=unzipSync(await download(page))
+  const pictureWord=strFromU8(imageFile['word/document.xml']!)
+  expect(Object.keys(imageFile).filter(name=>name.endsWith('.jpg'))).toHaveLength(2)
+  expect(pictureWord).not.toContain('<w:t ')
+  expect(pictureWord).toContain('w:orient="landscape"')
+  await localTask(page,'pdf-docx',source.id,{pages:'2',wordMode:'text'})
+  const plain=strFromU8(unzipSync(await download(page))['word/document.xml']!)
+  expect(plain).toContain('forecast and before blaming 1,188 2025 under Out-of-Sample')
+  expect(plain).not.toContain('<w:drawing>')
+  expect(external).toEqual([])
+})
+
+function characterScore(reference: string[], actual: string[]) {
+  let chars=0,edits=0
+  for(const expected of reference) {
+    const a=[...expected]
+    const available=actual.find(text=>text.startsWith(expected.split(' ').slice(0,2).join(' '))) ?? ''
+    const b=[...available]
+    chars+=a.length
+    let row=Array.from({length:b.length+1},(_,i)=>i)
+    for(const [i,letter] of a.entries()){
+      const next=[i+1]
+      for(const [j,observed] of b.entries()) next.push(Math.min(next[j]!+1,row[j+1]!+1,row[j]!+Number(letter!==observed)))
+      row=next
+    }
+    edits+=row[b.length]!
+  }
+  return {fragments:reference.length,chars,edits,characterErrorRate:edits/chars}
+}
+
+test('renders all PDF Word modes with LibreOffice and compares cover geometry',async({page,request,browserName},info)=>{
+  test.setTimeout(180000)
+  await page.goto('/')
+  test.skip(!await page.evaluate(()=>typeof Reflect.get(WebAssembly,'Suspending')==='function' &&
+    typeof Reflect.get(WebAssembly,'promising')==='function'), 'The independent LibreOffice renderer requires JSPI')
+  const source=await upload(request,'Visual-'+browserName+'.pdf',await fixture('pdf-word-layout.pdf'))
+  const raster = async (id:string) => {
+    await localTask(page,'pdf-png',id,{dpi:'72',pages:'1-2'})
+    const files=unzipSync(await download(page))
+    return Object.values(files).map(bytes=>'data:image/png;base64,'+Buffer.from(bytes).toString('base64'))
+  }
+  const samples=[{label:'Source PDF',pages:await raster(source.id)}]
+  const times: Record<string,number>={}
+  for (const mode of ['layout','text','image']) {
+    const started=performance.now()
+    await localTask(page,'pdf-docx',source.id,{pages:mode==='layout' ? undefined : '1-2',wordMode:mode})
+    const word=await download(page)
+    times[mode]=Math.round(performance.now()-started)
+    const uploaded=await upload(request,'Visual-'+browserName+'-'+mode+'.docx',word)
+    await localTask(page,'docx-pdf',uploaded.id)
+    const result=await download(page)
+    expect(result.toString('latin1').match(/\/Type\s*\/Page\b/g)).toHaveLength(mode==='layout' ? 5 : 2)
+    const pdf=await upload(request,'Visual-'+browserName+'-'+mode+'.pdf',result)
+    samples.push({label:mode==='layout'?'Smart layout':mode==='text'?'Plain text':'Preserve appearance',pages:await raster(pdf.id)})
+  }
+  await page.setViewportSize({width:1520,height:1150})
+  await page.setContent('<!doctype html><title>GoDocs PDF to Word comparison</title><body></body>')
+  const measured=await page.evaluate(async samples=>{
+    document.body.style.cssText='display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:14px;background:#eceff2;padding:16px;font:15px system-ui'
+    return Promise.all(samples.map(async ({label,pages})=>{
+      const section=document.createElement('section')
+      const heading=document.createElement('h2')
+      heading.textContent=label
+      section.appendChild(heading)
+      document.body.appendChild(section)
+      const images=pages.map(data=>{
+        const img=new Image()
+        img.src=data
+        img.style.cssText='display:block;width:100%;margin-bottom:12px;outline:1px solid #b3bdc8;background:white'
+        section.appendChild(img)
+        return img
+      })
+      return Promise.all(images.map(async img=>{
+        await img.decode()
+        const canvas=document.createElement('canvas')
+        const {naturalWidth:width,naturalHeight:height}=img
+        canvas.width=width
+        canvas.height=height
+        const ctx=canvas.getContext('2d')!
+        ctx.drawImage(img,0,0)
+        const {data}=ctx.getImageData(0,0,width,height)
+        let left=width,top=height,right=0,bottom=0,dark=0
+        for(let y=0;y<height;y++) for(let x=0;x<width;x++){
+          const i=(y*width+x)*4
+          if(data[i]!+data[i+1]!+data[i+2]!<450){
+            left=Math.min(left,x);right=Math.max(right,x);top=Math.min(top,y);bottom=Math.max(bottom,y);dark++
+          }
+        }
+        return {width,height,left,top,right,bottom,dark}
+      }))
+    }))
+  },samples)
+  const imagePath=info.outputPath('pdf-word-visual.png')
+  const metricsPath=info.outputPath('pdf-word-visual-metrics.json')
+  await page.screenshot({path:imagePath,fullPage:true})
+  await writeFile(metricsPath,JSON.stringify({times,measured},null,2))
+  await info.attach('pdf-word-visual.png',{path:imagePath,contentType:'image/png'})
+  await info.attach('pdf-word-visual-metrics.json',{path:metricsPath,contentType:'application/json'})
+  const [sourceCover,smartCover,plainCover,imageCover]=measured.map(pages=>pages[0]!)
+  expect(sourceCover).toBeDefined()
+  expect(Math.abs(smartCover!.top-sourceCover!.top)).toBeLessThan(20)
+  expect(Math.abs(smartCover!.bottom-sourceCover!.bottom)).toBeLessThan(32)
+  expect(Math.abs(plainCover!.top-sourceCover!.top)).toBeGreaterThan(Math.abs(smartCover!.top-sourceCover!.top)+40)
+  expect(Math.abs(imageCover!.top-sourceCover!.top)).toBeLessThan(9)
+  expect(Math.abs(imageCover!.bottom-sourceCover!.bottom)).toBeLessThan(9)
+  expect(Math.abs(imageCover!.width-sourceCover!.width)).toBeLessThan(3)
+  expect(Math.abs(imageCover!.height-sourceCover!.height)).toBeLessThan(3)
+  const sourceBody=measured[0]![1]!, smartBody=measured[1]![1]!
+  expect(Math.abs(smartBody.bottom-sourceBody.bottom)).toBeLessThan(15)
 })
 
 test('exports a batch ZIP and serves locked WASM assets under a strict CSP',async({page,request,browserName})=>{
@@ -263,8 +452,14 @@ test('recognizes English and Simplified Chinese offline, and OCRs a real scanned
   const mixed=await upload(request,'Merged-'+browserName+'.pdf',await (await request.get('/api/v1/tasks/'+task.id+'/result')).body())
   await localTask(page,'pdf-docx',mixed.id)
   const mergedWord=strFromU8(unzipSync(await download(page))['word/document.xml']!)
-  expect(mergedWord).toContain('Selectable PDF text')
-  expect(mergedWord).toContain('Editable text recognition')
+  const mergedText=await page.evaluate(source=>{
+    const doc=new DOMParser().parseFromString(source,'application/xml')
+    const ns='http://schemas.openxmlformats.org/wordprocessingml/2006/main'
+    return Array.from(doc.getElementsByTagNameNS(ns,'p'),p=>
+      Array.from(p.getElementsByTagNameNS(ns,'t'),run=>run.textContent).join('')).join('\n')
+  },mergedWord)
+  expect(mergedText).toContain('Selectable PDF text')
+  expect(mergedText).toContain('Editable text recognition')
   expect(external).toEqual([])
   console.log(`${browserName} OCR end-to-end ms, including local loading: English ${englishMs}, mixed ${mixedMs}, scanned PDF ${pdfMs}; English phases ${JSON.stringify(englishTiming)}`)
 })

@@ -23,7 +23,7 @@ docker compose -f compose.yaml -f compose.config.yaml up -d --build --wait
 
 Compose 将文件只读挂载到 `/app/config/config.yaml`，源文件不存在时会失败。部署时保留 `host: 0.0.0.0` 和 `data_dir: /app/data`。若 GoDocs 自身终止 TLS，单独挂载可读的证书和私钥，配置容器内的路径。内置探针按实际监听地址发起请求，使用配置证书及其 SAN 验证 TLS。基础 Compose 仅发布 TCP。需要应用直接提供 HTTP/3 时，另行映射同端口的 UDP，也可在代理终止 HTTP/3。[配置](CONFIGURATION.zh-CN.md)
 
-已有镜像存放于注册表时，将 `GODOCS_IMAGE` 设置为经确认的标签或摘要，然后运行：
+使用 Docker Hub 上已发布的 GoDocs 镜像时，将 `GODOCS_IMAGE` 设置为已确认的标签或摘要，再启动 Compose。默认镜像名为 `docker.io/<Docker Hub 用户名>/godocs:<版本>`。
 
 ```sh
 docker compose -f compose.yaml -f compose.image.yaml up -d --wait

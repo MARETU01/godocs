@@ -12,6 +12,8 @@ GoDocs is a self-hosted workbench for organizing, editing and converting documen
 | --- | --- |
 | Lightweight | Folders, uploads, downloads, version history, Markdown and text editing, PDF tools, and built-in browser conversion and OCR. Pandoc converts Markdown, DOCX, EPUB and HTML. LibreOffice exports DOCX, XLSX and PPTX to PDF on compatible browsers. |
 | Full | Lightweight plus server-side LibreOffice, Pandoc, Poppler and Tesseract for background jobs and additional formats. |
+
+PDF to Word defaults to editable layout reconstruction. Preserve page appearance for an image-based DOCX, or choose plain text for a lightweight editable export. [Formats and fidelity](docs/FORMATS.md)
 | Office profile | A separate ONLYOFFICE Docs service and proxy attached to either image. Enables browser editing of supported DOCX, XLSX, PPTX and PDF files |
 
 See the [format matrix](docs/FORMATS.md) for fidelity and availability and the [editor guide](docs/EDITORS.md) for the Office boundary.
@@ -44,7 +46,7 @@ Open [127.0.0.1:9816](http://127.0.0.1:9816). Keep the working directory and dat
 docker compose up -d --build --wait
 ```
 
-The default command builds the working tree’s Lightweight image and uses a named data volume. See [Docker deployment](docs/DOCKER.md) for Full, Office, prebuilt image deployment, updates and backups. The release workflow defines versioned Lightweight images on GHCR. Use a tag whose publication you have confirmed, or build locally from this repository.
+The default command builds the working tree’s Lightweight image and uses a named data volume. See [Docker deployment](docs/DOCKER.md) for Full, Office, prebuilt image deployment, updates and backups. The release workflow publishes versioned Lightweight images to Docker Hub. Use a published version or build locally from this repository.
 
 Before sharing the workspace beyond loopback, configure a strong site password, TLS and the public browser origin. The password grants access to the whole workspace. Back up the data directory or volume before upgrading. [Security and privacy](docs/SECURITY.md) · [Configuration](docs/CONFIGURATION.md)
 

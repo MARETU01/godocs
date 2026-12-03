@@ -179,6 +179,7 @@ func (r *Registry) Validate(req model.TaskRequest) (Converter, error) {
 		req.Rotation != 0 && (!has("rotation") || !slices.Contains([]int{90, 180, 270}, req.Rotation)) ||
 		req.DPI != 0 && (!has("dpi") || req.DPI < 72 || req.DPI > 250) ||
 		req.Language != "" && (!has("language") || !slices.Contains(r.languages, req.Language)) ||
+		req.PDFWordMode != "" ||
 		req.Password != "" && !has("password") || has("password") && (len(req.Password) < 1 || len(req.Password) > 127) ||
 		req.Text != "" && !has("text") || has("text") && (strings.TrimSpace(req.Text) == "" || len(req.Text) > 160) ||
 		req.Filename != "" && !format.Name(req.Filename) {

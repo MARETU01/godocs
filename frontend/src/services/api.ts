@@ -15,7 +15,8 @@ export interface Provider {
   parameters?: string[]; limitation?: string
 }
 export interface Capabilities { formats: Format[]; operations: Operation[]; ocrLanguages: string[]; office: boolean; editorProvider?: Provider; uploadBytes: number; maxTextBytes: number }
-export interface TaskRequest { operation: string; documents: string[]; providerId?: string; pages?: string; rotation?: number; dpi?: number; language?: string; filename?: string; text?: string; password?: string }
+export type PDFWordMode = 'layout' | 'image' | 'text'
+export interface TaskRequest { operation: string; documents: string[]; providerId?: string; pages?: string; rotation?: number; dpi?: number; language?: string; filename?: string; text?: string; password?: string; pdfWordMode?: PDFWordMode }
 export interface Task {
   id: string; operation: string; status: string; stage: string; error?: string; name?: string; expires?: string;
   created: string; updated: string; size?: number; inputs: { document: string; version: string; format: string; name: string }[];

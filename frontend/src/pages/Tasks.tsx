@@ -67,6 +67,8 @@ export default function Tasks() {
           {task.error && <p className="muted">{t('error.'+task.error)}</p>}
           {active(task) && <p className="muted">{t('engine.deviceNotice')}</p>}
           {task.confidence !== undefined && <p className="muted">{t('engine.confidence',{value:Math.round(task.confidence)})}</p>}
+          {task.operation === 'pdf-docx' && task.status === 'succeeded' && task.confidence !== undefined && task.confidence < 70 &&
+            <p className="muted">{t('engine.lowPDFWordConfidence')}</p>}
         </div>
         <div className="task-state">
           <span className={'status '+(task.status==='succeeded'?'status-success':'')}>{t('taskState.'+task.status)}</span>

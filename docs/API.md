@@ -43,4 +43,6 @@ The operation’s top-level `available` and `engine` still describe its server c
 
 The default build includes `pandoc-wasm` and `libreoffice-wasm` with `builtin: true` and `executionTarget: "browser-wasm"` in their supported operations. The frontend checks the embedded assets and the browser's WebAssembly features before enabling conversions with either provider.
 
+For `pdf-docx`, the browser `pdfjs-ocr` provider advertises `pdfWordMode` alongside `pages` and `language`. The device request accepts `layout` (default), `image` or `text`. The server conversion route rejects this browser-only option. [Formats](FORMATS.md)
+
 Device jobs read the authenticated historical download route and check its version ETag. The browser checks SHA-256 where SubtleCrypto is available. Browser outputs are downloadable in the device task list. GoDocs has no browser result-submission route. Use the existing validated upload path to keep a local result in the workspace.

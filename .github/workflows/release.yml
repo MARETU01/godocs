@@ -4,7 +4,7 @@ on:
   workflow_dispatch:
     inputs:
       publish:
-        description: Update a draft for an existing version tag and publish its Lightweight GHCR image
+        description: Update a draft for an existing version tag and publish its Lightweight image to Docker Hub
         type: boolean
         default: false
 
@@ -177,7 +177,6 @@ jobs:
     timeout-minutes: 30
     permissions:
       contents: write
-      packages: write
     env:
       VERSION: ${{ needs.prepare.outputs.version }}
       REVISION: ${{ needs.prepare.outputs.revision }}
@@ -190,7 +189,7 @@ jobs:
       - id: image
         name: Recheck the version tag and prepare the immutable image name
         env:
-          REPOSITORY: ${{ github.repository }}
+          REPOSITORY: ${{ vars.DOCKERHUB_REPOSITORY || format('{0}/{1}', secrets.DOCKERHUB_USERNAME, github.event.repository.name) }}
         run: |
           set -euo pipefail
           test "$(git rev-parse HEAD)" = "$REVISION"
@@ -202,6 +201,12 @@ jobs:
           name: verified-release-${{ needs.prepare.outputs.version }}
           path: artifacts
       - run: python3 scripts/release.py verify "$VERSION" artifacts
+      - name: Log in to Docker Hub
+        uses: docker/login-action@v4
+        with:
+          registry: docker.io
+          username: ${{ secrets.DOCKERHUB_USERNAME }}
+          password: ${{ secrets.DOCKERHUB_TOKEN }}
       - name: Create or refresh the GitHub Release draft
         env:
           GH_TOKEN: ${{ github.token }}
@@ -222,11 +227,6 @@ jobs:
           gh release upload "$VERSION" artifacts/* --clobber
       - uses: docker/setup-buildx-action@v4
       - uses: docker/setup-qemu-action@v4
-      - uses: docker/login-action@v4
-        with:
-          registry: ghcr.io
-          username: ${{ github.actor }}
-          password: ${{ github.token }}
       - name: Detect an existing image from an earlier attempt
         id: existing
         env:
@@ -264,4 +264,4 @@ jobs:
             type=gha,scope=godocs-lightweight-amd64
             type=gha,scope=godocs-lightweight-arm64
       - name: Record the expected publication state
-        run: echo 'The verified archives are in a GitHub Release draft. The versioned Lightweight image is available in GHCR.' >> "$GITHUB_STEP_SUMMARY"
+        run: echo 'The verified archives are in a GitHub Release draft. The versioned Lightweight image is available on Docker Hub.' >> "$GITHUB_STEP_SUMMARY"

@@ -2,6 +2,7 @@ package engine
 
 import (
 	"errors"
+	"slices"
 	"testing"
 
 	"github.com/MARETU01/godocs/internal/config"
@@ -29,5 +30,21 @@ func TestBrowserProvidersAreNotServerConverters(t *testing.T) {
 	native.Provider = "goldmark"
 	if _, err := r.Validate(native); err != nil {
 		t.Fatalf("explicit native provider: %v", err)
+	}
+}
+
+func TestPDFWordModeIsBrowserOnly(t *testing.T) {
+	r := New(config.Settings{})
+	converter, ok := r.Find("pdf-docx")
+	if !ok {
+		t.Fatal("missing PDF to Word operation")
+	}
+	providers := converter.Operation().Providers
+	if len(providers) != 2 || slices.Contains(providers[0].Parameters, "pdfWordMode") ||
+		!slices.Contains(providers[1].Parameters, "pdfWordMode") {
+		t.Fatalf("unexpected PDF to Word providers: %+v", providers)
+	}
+	if _, err := r.Validate(model.TaskRequest{Operation: "md-html", Documents: []string{"document"}, PDFWordMode: "image"}); !errors.Is(err, ErrOptions) {
+		t.Fatalf("server accepted a browser-only option: %v", err)
 	}
 }

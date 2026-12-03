@@ -12,6 +12,8 @@ GoDocs 是自托管的文档整理、编辑和转换工作台。单个可执行�
 | --- | --- |
 | Lightweight | 文件夹、上传、下载、版本历史、Markdown 和文本编辑、PDF 工具，以及内置浏览器转换和 OCR。Pandoc 转换 Markdown、DOCX、EPUB 和 HTML。LibreOffice 在兼容浏览器中将 DOCX、XLSX 和 PPTX 转为 PDF。 |
 | Full | 轻量版功能，另含服务器端 LibreOffice、Pandoc、Poppler 和 Tesseract，可运行后台任务并支持更多格式。 |
+
+PDF 转 Word 默认重建可编辑版式，也可选择将原版式作为页面图片嵌入 Word，或轻量导出纯文本。[格式与保真度](docs/FORMATS.zh-CN.md)
 | Office profile | 为任一镜像接入独立的 ONLYOFFICE Docs 和代理，在浏览器编辑受支持的 DOCX、XLSX、PPTX 和 PDF |
 
 格式范围和保真度见[格式矩阵](docs/FORMATS.zh-CN.md)，Office 接入边界见[编辑器指南](docs/EDITORS.zh-CN.md)。
@@ -44,7 +46,7 @@ Set-Location release
 docker compose up -d --build --wait
 ```
 
-默认从工作树构建 Lightweight 镜像，并通过命名卷持久化数据。Full、Office、预构建镜像、升级与备份见 [Docker 部署](docs/DOCKER.zh-CN.md)。发布工作流定义了 GHCR 上的 Lightweight 版本镜像。请选用已确认发布的标签，或从本仓库本地构建。
+默认从工作树构建 Lightweight 镜像，并通过命名卷持久化数据。Full、Office、预构建镜像、升级与备份见 [Docker 部署](docs/DOCKER.zh-CN.md)。发布工作流将 Lightweight 版本镜像推送到 Docker Hub。可选用已发布的版本，或从本仓库本地构建。
 
 需要跨主机共享时，配置强站点密码、TLS 与实际浏览器 Origin。站点密码授予整个工作区的访问权限。升级前备份数据目录或数据卷。[安全与隐私](docs/SECURITY.zh-CN.md) · [配置](docs/CONFIGURATION.zh-CN.md)
 

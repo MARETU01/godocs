@@ -21,7 +21,13 @@
 
 The UI reads the live registry for engine availability. Use its output options, page selection and OCR language list when the adapter supports them. Batches run the same transformation on each source and return a ZIP. PDF merge and image import consume the selection in order and output one PDF.
 
-**PDF to DOCX** yields editable Word paragraphs. The browser uses the PDF.js text layer, OCR for scanned pages and explicit Word page breaks. The server option uses Poppler and can recognize scans with its configured OCR engine. Complex tables, graphics, styles and multicolumn reading order can be lost.
+**PDF to DOCX** offers three modes in the built-in browser provider.
+
+- **Smart layout** is the default. It rebuilds editable runs, paragraphs, headings, simple tables and supported columns. It restores detected font names, sizes, alignment, indents and spacing and places pictures and localized graphics in the document. Scanned regions use word-level OCR with duplicate suppression against the existing text layer. Check low-confidence OCR against the source.
+- **Preserve page appearance** renders each PDF page at up to 200 DPI by default, subject to the pixel budget. Word contains a page-sized image with the source orientation and proportions. The text in those images cannot be edited directly.
+- **Plain text** recovers text with geometry-aware spacing and page breaks. It omits layout and embedded pictures. The separate server provider continues to offer Poppler text extraction with configured OCR.
+
+Word uses fonts installed in the destination environment. PDF font subsets are not copied into the DOCX. Complex tables, mixed column sections, irregular or rotated text, mathematical notation and heavily styled graphics can vary. Paragraphs crossing page boundaries can remain split. Retest page layout after font substitution.
 
 Local OCR offers English, Simplified Chinese or both. PDF raster export accepts page ranges and 72–250 DPI. Device jobs accept up to 8 files, 32 MiB each, 64 MiB combined input and output, 50 selected PDF pages and 16 million pixels per canvas.
 

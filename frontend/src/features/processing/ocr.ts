@@ -8,7 +8,7 @@ export class OCR {
 
   constructor(private language: string, private signal: AbortSignal, private report: Report) {}
 
-  async recognize(image: Uint8Array<ArrayBuffer>) {
+  private async read(image: Uint8Array<ArrayBuffer>, layout: boolean) {
     if (!browserLanguages.includes(this.language)) throw new Error('invalid')
     this.signal.throwIfAborted()
     if (!this.worker) {
@@ -24,13 +24,17 @@ export class OCR {
       await worker.call('initialize', {langs, oem:1, config:{}})
     }
     this.report('recognizing', 0)
-    const result = await this.worker.call<{text:string; confidence:number}>('recognize', {
-      image, options:{}, output:{text:true},
+    const result = await this.worker.call<{text:string; confidence:number; tsv?:string}>('recognize', {
+      image, options:{}, output:{text:true,tsv:layout},
     }, value => this.report('recognizing', value), [image.buffer])
-    if (result.text.length > MAX_TEXT) throw new Error('limit')
+    if (result.text.length > MAX_TEXT || (result.tsv?.length ?? 0) > MAX_TEXT) throw new Error('limit')
     this.report('recognizing', 1, result.confidence)
-    return result.text.trim()
+    return result
   }
+
+  async recognize(image: Uint8Array<ArrayBuffer>) { return (await this.read(image,false)).text.trim() }
+
+  recognizeLayout(image: Uint8Array<ArrayBuffer>) { return this.read(image,true) }
 
   close() { this.worker?.stop() }
 }

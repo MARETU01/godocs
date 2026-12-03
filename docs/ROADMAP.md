@@ -44,3 +44,5 @@ GitHub Actions 的轻量与完整 Compose 冒烟均通过。完整模式验证�
 ## Browser document engines
 
 Default embedded builds include on-device PDF extraction and export, image and PDF OCR, text-to-DOCX, six Pandoc conversions, and LibreOffice PDF export from DOCX, XLSX and PPTX. Chromium and WebKit verified the default Pandoc and LibreOffice builds with third-party requests blocked. [Provider decisions and measurements](adr/0003-browser-processing.md)
+
+PDF to Word has editable layout, page appearance and plain-text modes. The synthetic regression fixture covers a paper cover, body text, a ruled table, columns, landscape geometry and OCR on the same page as digital text. Browser acceptance checks Word structure and compares the original pages with the independent LibreOffice rendering. [Development](DEVELOPMENT.md)
