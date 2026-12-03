@@ -46,7 +46,7 @@ Open [127.0.0.1:9816](http://127.0.0.1:9816). Keep the working directory and dat
 docker compose up -d --build --wait
 ```
 
-The default command builds the working tree’s Lightweight image and uses a named data volume. See [Docker deployment](docs/DOCKER.md) for Full, Office, prebuilt image deployment, updates and backups. The release workflow defines versioned Lightweight images on GHCR. Use a tag whose publication you have confirmed, or build locally from this repository.
+The default command builds the working tree’s Lightweight image and uses a named data volume. See [Docker deployment](docs/DOCKER.md) for Full, Office, prebuilt image deployment, updates and backups. The release workflow publishes versioned Lightweight images to Docker Hub. Use a published version or build locally from this repository.
 
 Before sharing the workspace beyond loopback, configure a strong site password, TLS and the public browser origin. The password grants access to the whole workspace. Back up the data directory or volume before upgrading. [Security and privacy](docs/SECURITY.md) · [Configuration](docs/CONFIGURATION.md)
 

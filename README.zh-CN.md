@@ -46,7 +46,7 @@ Set-Location release
 docker compose up -d --build --wait
 ```
 
-默认从工作树构建 Lightweight 镜像，并通过命名卷持久化数据。Full、Office、预构建镜像、升级与备份见 [Docker 部署](docs/DOCKER.zh-CN.md)。发布工作流定义了 GHCR 上的 Lightweight 版本镜像。请选用已确认发布的标签，或从本仓库本地构建。
+默认从工作树构建 Lightweight 镜像，并通过命名卷持久化数据。Full、Office、预构建镜像、升级与备份见 [Docker 部署](docs/DOCKER.zh-CN.md)。发布工作流将 Lightweight 版本镜像推送到 Docker Hub。可选用已发布的版本，或从本仓库本地构建。
 
 需要跨主机共享时，配置强站点密码、TLS 与实际浏览器 Origin。站点密码授予整个工作区的访问权限。升级前备份数据目录或数据卷。[安全与隐私](docs/SECURITY.zh-CN.md) · [配置](docs/CONFIGURATION.zh-CN.md)
 

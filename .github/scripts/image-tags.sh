@@ -7,7 +7,7 @@ python="${PYTHON:-python3}"
 "$python" scripts/release.py validate "$VERSION"
 repository="${REPOSITORY,,}"
 if [[ ! $repository =~ ^[a-z0-9][a-z0-9-]*/[a-z0-9][a-z0-9._-]*$ ]]; then
-    echo "Expected GitHub repository owner/name" >&2
+    echo "Expected Docker Hub namespace/repository without a registry or tag" >&2
     exit 1
 fi
-printf 'image=ghcr.io/%s:%s\n' "$repository" "$VERSION" >> "$GITHUB_OUTPUT"
+printf 'image=docker.io/%s:%s\n' "$repository" "$VERSION" >> "$GITHUB_OUTPUT"

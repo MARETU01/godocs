@@ -23,7 +23,7 @@ docker compose -f compose.yaml -f compose.config.yaml up -d --build --wait
 
 Compose mounts it read-only at `/app/config/config.yaml` and fails if the source path is absent. Keep `host: 0.0.0.0` and `data_dir: /app/data` for this deployment. If TLS terminates at GoDocs, mount readable certificate/key files separately and configure their container paths. The binary health probe follows the configured listener and verifies TLS against the configured certificate and its SAN. The base Compose file publishes TCP only. Explicitly map UDP on the same port to expose application HTTP/3, or terminate HTTP/3 at the proxy. [Configuration](CONFIGURATION.md)
 
-For an image already present in a registry, set `GODOCS_IMAGE` to its confirmed tag or digest and run:
+For a published GoDocs image on Docker Hub, set `GODOCS_IMAGE` to its confirmed tag or digest, then start Compose. The default image name is `docker.io/<Docker Hub username>/godocs:<version>`.
 
 ```sh
 docker compose -f compose.yaml -f compose.image.yaml up -d --wait
