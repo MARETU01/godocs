@@ -9,7 +9,7 @@ GoDocs is a self-hosted document workbench. Start with the [documentation index]
 | API, config, authentication | `cmd/`, `internal/config/`, `internal/router/`, `internal/model/`, [API](docs/API.md), [security](docs/SECURITY.md) | `make test`, route integration and TLS tests |
 | Storage, revisions, tasks | `internal/storage/`, `internal/service/`, their tests, [architecture](docs/ARCHITECTURE.md) | `make test`, `make test-race`, restart/retry and exact revision checks |
 | Conversion and PDF | `internal/engine/`, `internal/format/`, `testdata/`, [formats](docs/FORMATS.md) | `make test`, real external conversion, output structure checks |
-| Office | `internal/engine/onlyoffice/`, editor handlers, `deploy/`, [editors](docs/EDITORS.md) | Service/router tests and live Word save against the disposable Office profile |
+| Office | `internal/engine/onlyoffice/`, editor handlers, `compose.yaml`, [editors](docs/EDITORS.md) | Service/router tests and live Office saves against a disposable default Compose stack |
 | Frontend | [frontend guide](frontend/README.md), `frontend/src/services/`, route and state modules | `make check`, relevant Chromium/WebKit E2E and keyboard/narrow-screen flows |
 | Build, Compose, CI, release | `Makefile`, `scripts/`, `.github/`, [development](docs/DEVELOPMENT.md), [Docker](docs/DOCKER.md), [release](docs/RELEASE.md) | `make -j2 build check`, actionlint, Compose validation and smoke, build-only release artifacts where applicable |
 
@@ -31,4 +31,4 @@ Keep API calls in `frontend/src/services` and app-wide transfer/task state above
 
 ## Git and release
 
-Use a task branch and focused commits. Keep `data/`, local config, logs, generated frontend assets, temporary files, secrets and binaries outside commits. Preserve the MIT license and third-party notices. Verify local results before opening a PR. Use disposable Compose projects for volume cleanup. Version tags, public releases, image publication and merge require explicit owner authorization. Full image distribution also requires third-party license review.
+Use a task branch and focused commits. Keep `data/`, local config, logs, generated frontend assets, temporary files, secrets and binaries outside commits. Preserve the MIT license and third-party notices. Verify local results before opening a PR. Use disposable Compose projects for volume cleanup. Version tags, public releases, image publication and merge require explicit owner authorization. Image distribution also requires third-party license review.

@@ -2,16 +2,16 @@
 
 [English](FORMATS.md)
 
-| 输入 | 预览 | 编辑 | 当前转换目标 |
+| 输入 | 预览 | 编辑并保存原格式 | 转换或 OCR |
 | --- | --- | --- | --- |
-| DOCX | Office 编辑器 | ONLYOFFICE | LibreOffice 转 PDF、DOC、ODT、TXT。Pandoc 转 Markdown、HTML。 |
+| DOCX | ONLYOFFICE 只读查看器 | ONLYOFFICE | LibreOffice 转 PDF、DOC、ODT、TXT。Pandoc 转 Markdown、HTML。 |
 | DOC、ODT、RTF | 下载打开 | | DOC 或 ODT 可用 LibreOffice 转 DOCX。RTF 支持存储和下载。 |
-| XLSX | Office 编辑器 | ONLYOFFICE | Excelize 导出首表 CSV。LibreOffice 转 PDF、XLS、ODS。 |
+| XLSX | ONLYOFFICE 只读查看器 | ONLYOFFICE | Excelize 导出首表 CSV。LibreOffice 转 PDF、XLS、ODS。 |
 | XLS、ODS | 下载打开 | | LibreOffice 转 XLSX |
 | CSV、TSV | 纯文本 | | Excelize 转 XLSX |
-| PPTX | Office 编辑器 | ONLYOFFICE | LibreOffice 转 PDF、PPT、ODP。LibreOffice 与 Poppler 转 PNG/JPG ZIP。 |
+| PPTX | ONLYOFFICE 只读查看器 | ONLYOFFICE | LibreOffice 转 PDF、PPT、ODP。LibreOffice 与 Poppler 转 PNG/JPG ZIP。 |
 | PPT、ODP | 下载打开 | | LibreOffice 转 PPTX |
-| PDF | PDF.js | ONLYOFFICE PDF 编辑器 | pdfcpu 提供服务器 PDF 工具。浏览器通过 PDF.js 导出 TXT、Markdown、DOCX 和 PNG/JPG ZIP，扫描件使用 Tesseract.js。可选 Poppler 和 Tesseract CLI。 |
+| PDF | PDF.js | ONLYOFFICE PDF 编辑器 | pdfcpu 提供服务器 PDF 工具。浏览器通过 PDF.js 导出 TXT、Markdown、DOCX 和 PNG/JPG ZIP，扫描件使用 Tesseract.js。服务器也提供 Poppler 和 Tesseract CLI。 |
 | MD | 实时 Markdown | CodeMirror | Goldmark 转安全 HTML，LibreOffice 转 PDF，Pandoc 转 DOCX、EPUB。 |
 | TXT | 纯文本 | CodeMirror | 浏览器或 LibreOffice 导出可编辑 DOCX |
 | HTML、HTM | 源码 | | LibreOffice 转 PDF，HTML 可用 Pandoc 转 DOCX。 |
@@ -41,4 +41,4 @@ Word 使用目标环境安装的字体，DOCX 不复制 PDF 字体子集。复�
 
 **PDF 工具**包括合并、拆分、优化、提取、删除、旋转、重排、文字水印、页码、AES-256 密码保护、已知密码解密、查看自定义属性和设置标题。优化后的体积可能持平或增加。重写可能使已有数字签名失效。PDF 原始内容和注释编辑能力取决于 ONLYOFFICE 版本与授权。
 
-Lightweight 提供内置处理，Full 增加 CLI 引擎，Office profile 独立提供编辑能力。OCR 质量取决于扫描件与模型，字体可用性影响需要保留版式的导出。[Docker](DOCKER.zh-CN.md) · [编辑器](EDITORS.zh-CN.md)
+默认栈包含浏览器及 CLI 处理引擎与 Office 编辑。表中格式均可上传和下载，可新建空白 DOCX、XLSX、PPTX、Markdown 和 TXT。格式支持与引擎当前是否健康分别展示。OCR 质量取决于扫描件与模型，字体可用性影响需要保留版式的导出。[Docker](DOCKER.zh-CN.md) · [编辑器](EDITORS.zh-CN.md)

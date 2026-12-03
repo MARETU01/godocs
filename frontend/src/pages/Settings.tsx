@@ -41,6 +41,11 @@ export default function Settings({theme,setTheme}: {theme:Theme;setTheme:(value:
         <h2>{t('settings.workspace')}</h2>
         <p><ShieldCheck size={17} /> {t('shell.local')}</p>
         {caps&&<p><HardDrive size={17}/> {t('upload.limit',{size:bytes(caps.uploadBytes)})}</p>}
+        {caps?.runtime && <>
+          <p>{t('settings.runtime',{...caps.runtime})}</p>
+          <p>{t(caps.runtime.authentication ? 'settings.authOn' : 'settings.authOff')}</p>
+          <p className="muted">{t('settings.restart')}</p>
+        </>}
       </section>
       <section className="panel settings-panel engines">
         <h2>{t('settings.engines')}</h2>

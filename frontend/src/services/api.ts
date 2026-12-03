@@ -2,7 +2,7 @@ import axios from 'axios'
 
 export interface Version { id: string; size: number; sha256: string; created: string; source: string }
 export interface Document { id: string; name: string; folder?: string; format?: string; created: string; updated: string; opened?: string; version: Version }
-export interface Format { extension: string; mime: string; category: string; preview?: string; edit?: string; create?: boolean }
+export interface Format { extension: string; mime: string; category: string; preview?: string; edit?: string; create?: boolean; upload: boolean; saveOriginal: boolean }
 export interface Operation {
   id: string; inputs: string[]; output: string; engine: string; available: boolean;
   multiple?: boolean; batch?: boolean; parameters?: string[]; limitation?: string
@@ -14,7 +14,17 @@ export interface Provider {
   experimental?: boolean; unavailableReason?: string; version?: string; inputs?: string[];
   parameters?: string[]; limitation?: string
 }
-export interface Capabilities { formats: Format[]; operations: Operation[]; ocrLanguages: string[]; office: boolean; editorProvider?: Provider; uploadBytes: number; maxTextBytes: number }
+export interface Capabilities {
+  formats: Format[]; operations: Operation[]; ocrLanguages: string[]; office: boolean; editorProvider?: Provider;
+  uploadBytes: number; maxTextBytes: number;
+  runtime: {port:number; logLevel:string; workers:number; queueSize:number; taskTimeoutSeconds:number; keepVersions:number; authentication:boolean};
+}
+export interface OfficeSession {script:string; config:Record<string,unknown>; session:string; revision:string}
+export type OfficeMode = 'view' | 'edit'
+export const openOffice = async (id:string, language:string, mode:OfficeMode, signal:AbortSignal) =>
+  (await http.post<OfficeSession>('/editors/sessions',{document:id,language,mode},{signal})).data
+export const officeStatus = async (id:string, signal:AbortSignal) =>
+  (await http.get<{revision:string; failed:boolean}>('/editors/sessions/'+id,{signal})).data
 export type PDFWordMode = 'layout' | 'image' | 'text'
 export interface TaskRequest { operation: string; documents: string[]; providerId?: string; pages?: string; rotation?: number; dpi?: number; language?: string; filename?: string; text?: string; password?: string; pdfWordMode?: PDFWordMode }
 export interface Task {

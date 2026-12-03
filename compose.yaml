@@ -2,29 +2,52 @@ services:
   godocs:
     build:
       context: .
-      target: ${GODOCS_IMAGE_TARGET:-lightweight}
-    image: ${GODOCS_IMAGE:-godocs-local:${GODOCS_IMAGE_TARGET:-lightweight}}
+    image: ${GODOCS_IMAGE:-godocs-local:dev}
     ports:
-      - "${GODOCS_BIND_ADDRESS:-127.0.0.1}:${GODOCS_HOST_PORT:-9816}:${GODOCS_PORT:-9816}"
+      - target: ${GODOCS_PORT:-9816}
+        published: "${GODOCS_HOST_PORT:-9816}"
+        host_ip: ${GODOCS_BIND_ADDRESS:-127.0.0.1}
     environment:
-      - GODOCS_PORT
+      - GODOCS_HOST=${GODOCS_HOST:-0.0.0.0}
+      - GODOCS_PORT=${GODOCS_PORT:-9816}
       - GODOCS_LOG_LEVEL
       - GODOCS_PASSWORD
       - GODOCS_PUBLIC_ORIGIN
+      - GODOCS_TRUSTED_PROXIES
       - GODOCS_TLS_CERT
       - GODOCS_TLS_KEY
       - GODOCS_HTTP3
-      - GODOCS_ONLYOFFICE_URL
-      - GODOCS_ONLYOFFICE_INTERNAL_URL
-      - GODOCS_ONLYOFFICE_CALLBACK_BASE
+      - GODOCS_MAX_UPLOAD_MIB
+      - GODOCS_WORKERS
+      - GODOCS_QUEUE_SIZE
+      - GODOCS_TASK_TIMEOUT_SECONDS
+      - GODOCS_RESULT_HOURS
+      - GODOCS_KEEP_VERSIONS
+      - GODOCS_AUTO_ENGINES
+      - GODOCS_LIBREOFFICE
+      - GODOCS_PANDOC
+      - GODOCS_PDFTOTEXT
+      - GODOCS_PDFTOPPM
+      - GODOCS_TESSERACT
+      - GODOCS_OCR_LANGUAGES
+      - GODOCS_OFFICE_TIMEOUT_SECONDS
       - GODOCS_ONLYOFFICE_SECRET
+      - GODOCS_ONLYOFFICE_SECRET_FILE
+      - GODOCS_OFFICE_MANAGED=true
+      - GODOCS_OFFICE_KEY_PATH=/run/godocs-office/jwt
+      - GODOCS_OFFICE_CALLBACK_LISTEN=:9818
+      - GODOCS_ONLYOFFICE_INTERNAL_URL=${GODOCS_ONLYOFFICE_INTERNAL_URL:-http://onlyoffice}
+      - GODOCS_ONLYOFFICE_CALLBACK_BASE=${GODOCS_ONLYOFFICE_CALLBACK_BASE:-http://godocs:9818}
+      - TZ=${TZ:-UTC}
     volumes:
-      - godocs-data:/app/data
+      - ${GODOCS_DATA_MOUNT:-godocs-data}:/app/data
+      - office-key:/run/godocs-office
+      - office-fonts:/usr/share/fonts/opentype/noto:ro
     tmpfs:
       - /tmp:mode=1777,size=134217728
     read_only: true
-    mem_limit: 3g
-    cpus: 2
+    mem_limit: ${GODOCS_MEMORY_LIMIT:-3g}
+    cpus: ${GODOCS_CPU_LIMIT:-2}
     pids_limit: 192
     cap_drop: [ALL]
     security_opt: [no-new-privileges:true]
@@ -38,64 +61,73 @@ services:
     networks: [frontend, office]
 
   onlyoffice:
-    profiles: [office]
-    image: onlyoffice/documentserver:10.0.0
+    image: onlyoffice/documentserver:10.0.0@sha256:ca17889f10b11141cc6441836aebdd2835cf3e1b49681b2fd6e155c94b7850b3
+    depends_on:
+      godocs:
+        condition: service_healthy
+        restart: true
     entrypoint:
       - /bin/bash
       - -ec
       - |
-        if [ "$${#JWT_SECRET}" -lt 32 ]; then
-          echo 'Office profile requires a unique JWT secret of at least 32 bytes.' >&2
+        set -o pipefail
+        key=/run/godocs-office/jwt
+        if [ ! -f "$$key" ] || [ -L "$$key" ] || [ "$$(stat -c %a "$$key")" != 600 ]; then
+          echo 'ONLYOFFICE requires the private GoDocs JWT file.' >&2
           exit 1
         fi
+        IFS= read -r JWT_SECRET < "$$key"
+        if [ "$${#JWT_SECRET}" -lt 32 ] || [ "$${#JWT_SECRET}" -gt 1024 ] || [[ "$$JWT_SECRET" == *[![:graph:]]* || "$$JWT_SECRET" == *"'"* || "$$JWT_SECRET" == *'\'* ]]; then
+          echo 'Invalid GoDocs JWT file.' >&2
+          exit 1
+        fi
+        SECURE_LINK_SECRET="$$(printf 'GoDocs Office cache\n%s' "$$JWT_SECRET" | sha256sum | cut -c1-40)"
+        export JWT_SECRET SECURE_LINK_SECRET
+        callback=$${GODOCS_ONLYOFFICE_CALLBACK_BASE%/}
+        policy="$$(printf '{"directIfIn":{"jwtToken":false,"allowList":["%s/api/v1/editors/onlyoffice/files/","%s/api/v1/editors/onlyoffice/callback/"]},"action":{"allow":false,"blockPrivateIP":true}}' "$$callback" "$$callback")"
+        GODOCS_OFFICE_REQUEST_POLICY="$$policy" /var/www/onlyoffice/documentserver/npm/json \
+          -q -f /etc/onlyoffice/documentserver/local.json -I -e \
+          'this.externalRequest = JSON.parse(process.env.GODOCS_OFFICE_REQUEST_POLICY); this.services.CoAuthoring["request-filtering-agent"] = {allowPrivateIPAddress: false, allowMetaIPAddress: false}'
         exec /app/ds/run-document-server.sh "$$@"
       - --
     environment:
       JWT_ENABLED: "true"
-      JWT_SECRET: ${GODOCS_ONLYOFFICE_SECRET:-}
       JWT_HEADER: Authorization
-      ALLOW_PRIVATE_IP_ADDRESS: "true"
+      ALLOW_PRIVATE_IP_ADDRESS: "false"
       ALLOW_META_IP_ADDRESS: "false"
       USE_UNAUTHORIZED_STORAGE: "false"
+      WELCOME_PAGE_ENABLED: "false"
+      PLUGINS_ENABLED: "false"
+      NGINX_ACCESS_LOG: "false"
+      TZ: ${TZ:-UTC}
+      GODOCS_ONLYOFFICE_CALLBACK_BASE: ${GODOCS_ONLYOFFICE_CALLBACK_BASE:-http://godocs:9818}
     volumes:
+      - office-key:/run/godocs-office:ro
+      - office-fonts:/usr/local/share/fonts/godocs:ro
       - office-data:/var/www/onlyoffice/Data
-    mem_limit: 5g
-    cpus: 4
+      - office-runtime:/var/lib/onlyoffice
+      - office-database:/var/lib/postgresql
+    mem_limit: ${GODOCS_OFFICE_MEMORY_LIMIT:-5g}
+    cpus: ${GODOCS_OFFICE_CPU_LIMIT:-4}
     pids_limit: 512
     healthcheck:
-      test: ["CMD", "curl", "--fail", "--silent", "http://127.0.0.1/healthcheck"]
-      interval: 25s
-      start_period: 90s
+      test: ["CMD-SHELL", "curl -fsS --max-time 4 http://127.0.0.1/healthcheck | grep -qx true"]
+      interval: 15s
+      start_period: 120s
       timeout: 5s
-      retries: 8
+      retries: 12
     restart: unless-stopped
     stop_grace_period: 60s
     logging: *bounded-logs
     networks: [office]
 
-  office-proxy:
-    profiles: [office]
-    image: nginx:1.30.2-alpine
-    ports:
-      - "${GODOCS_BIND_ADDRESS:-127.0.0.1}:${GODOCS_OFFICE_HOST_PORT:-9817}:8080"
-    volumes:
-      - type: bind
-        source: ./deploy/onlyoffice-nginx.conf
-        target: /etc/nginx/conf.d/default.conf
-        read_only: true
-        bind:
-          create_host_path: false
-    depends_on:
-      onlyoffice:
-        condition: service_healthy
-    restart: unless-stopped
-    stop_grace_period: 20s
-    logging: *bounded-logs
-    networks: [frontend, office]
-
 volumes:
   godocs-data:
+  office-key:
+  office-fonts:
   office-data:
+  office-runtime:
+  office-database:
 
 networks:
   frontend:

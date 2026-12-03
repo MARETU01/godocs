@@ -27,20 +27,26 @@ import (
 
 var ErrToken = errors.New("invalid editor token")
 
+const ProxyPrefix = "/office"
+
 type session struct {
-	ID       string          `json:"id"`
-	Document string          `json:"document"`
-	Original string          `json:"original"`
-	Version  string          `json:"version"`
-	Closed   bool            `json:"closed"`
-	Expires  time.Time       `json:"expires"`
-	Seen     map[string]bool `json:"seen,omitempty"`
+	ID        string          `json:"id"`
+	Document  string          `json:"document"`
+	Original  string          `json:"original"`
+	Version   string          `json:"version"`
+	Closed    bool            `json:"closed"`
+	ReadOnly  bool            `json:"readOnly,omitempty"`
+	Origin    string          `json:"origin,omitempty"`
+	SaveError bool            `json:"saveError,omitempty"`
+	Expires   time.Time       `json:"expires"`
+	Seen      map[string]bool `json:"seen,omitempty"`
 }
 
 type Provider struct {
 	root                       *storage.Root
 	docs                       *service.Documents
 	public, internal, callback *url.URL
+	managed                    bool
 	secret                     []byte
 	client                     *http.Client
 	mu                         sync.Mutex
@@ -51,19 +57,23 @@ type Provider struct {
 }
 
 func New(s config.Settings, root *storage.Root, docs *service.Documents) *Provider {
-	if s.OnlyOfficeURL == "" {
+	if !s.OfficeManaged && s.OnlyOfficeURL == "" {
 		return nil
 	}
 	public, _ := config.Origin(s.OnlyOfficeURL)
 	internal, _ := config.Origin(s.OnlyOfficeInternalURL)
 	callback, _ := config.Origin(s.OnlyOfficeCallbackBase)
 	transport := &http.Transport{DialContext: (&net.Dialer{Timeout: 4 * time.Second}).DialContext, MaxIdleConnsPerHost: 4, ResponseHeaderTimeout: 10 * time.Second, DisableCompression: true}
-	return &Provider{root: root, docs: docs, public: public, internal: internal, callback: callback, secret: []byte(s.OnlyOfficeSecret),
-		client: &http.Client{Timeout: 40 * time.Second, Transport: transport, CheckRedirect: func(*http.Request, []*http.Request) error { return http.ErrUseLastResponse }}}
+	timeout := time.Duration(s.OfficeTimeoutSeconds) * time.Second
+	if timeout == 0 {
+		timeout = 40 * time.Second
+	}
+	return &Provider{root: root, docs: docs, public: public, internal: internal, callback: callback, managed: s.OfficeManaged, secret: []byte(s.OnlyOfficeSecret),
+		client: &http.Client{Timeout: timeout, Transport: transport, CheckRedirect: func(*http.Request, []*http.Request) error { return http.ErrUseLastResponse }}}
 }
 
 func (p *Provider) Origin() string {
-	if p == nil {
+	if p == nil || p.managed {
 		return ""
 	}
 	return p.public.String()
@@ -74,12 +84,11 @@ func (p *Provider) Available(ctx context.Context) bool {
 		return false
 	}
 	p.mu.Lock()
-	if time.Since(p.checked) < 20*time.Second {
+	if time.Since(p.checked) < 3*time.Second {
 		v := p.availability
 		p.mu.Unlock()
 		return v
 	}
-	p.checked = time.Now()
 	p.mu.Unlock()
 	ctx, cancel := context.WithTimeout(ctx, 2*time.Second)
 	defer cancel()
@@ -95,12 +104,18 @@ func (p *Provider) Available(ctx context.Context) bool {
 		ok = res.StatusCode == http.StatusOK && read == nil && strings.TrimSpace(string(data)) == "true"
 	}
 	p.mu.Lock()
+	p.checked = time.Now()
 	p.availability = ok
 	p.mu.Unlock()
 	return ok
 }
 
-func (p *Provider) Create(ctx context.Context, id, lang string) (map[string]any, error) {
+type SessionOptions struct {
+	Mode   string
+	Origin *url.URL
+}
+
+func (p *Provider) Create(ctx context.Context, id, lang string, options SessionOptions) (map[string]any, error) {
 	if !p.Available(ctx) {
 		return nil, service.ErrUnavailable
 	}
@@ -115,6 +130,20 @@ func (p *Provider) Create(ctx context.Context, id, lang string) (map[string]any,
 	if lang != "zh-CN" {
 		lang = "en"
 	}
+	mode := options.Mode
+	if mode == "" {
+		mode = "edit"
+	}
+	if mode != "edit" && mode != "view" || p.managed && options.Origin == nil {
+		return nil, service.ErrInvalid
+	}
+	origin := p.Origin()
+	scriptBase := origin
+	if p.managed {
+		origin = options.Origin.String()
+		scriptBase = ProxyPrefix
+	}
+	readOnly := mode == "view"
 	p.mu.Lock()
 	defer p.mu.Unlock()
 	list, err := fs.ReadDir(p.root.FS(), "sessions")
@@ -122,6 +151,7 @@ func (p *Provider) Create(ctx context.Context, id, lang string) (map[string]any,
 		return nil, err
 	}
 	active := 0
+	var reusable session
 	for _, f := range list {
 		name := f.Name()
 		if !strings.HasSuffix(name, ".json") || !storage.ValidID(strings.TrimSuffix(name, ".json")) {
@@ -133,38 +163,66 @@ func (p *Provider) Create(ctx context.Context, id, lang string) (map[string]any,
 		}
 		if time.Now().After(old.Expires) {
 			_ = p.root.Remove("sessions/" + name)
-		} else if !old.Closed {
+		} else if !old.Closed && !old.ReadOnly {
 			active++
+		} else if readOnly && !old.Closed && old.Document == id && old.Version == doc.Version.ID && old.Origin == origin && time.Until(old.Expires) > time.Minute {
+			reusable = old
 		}
 	}
-	if active >= 32 || len(list) > 512 {
+	if !readOnly && active >= 32 || len(list) > 512 && reusable.ID == "" {
 		return nil, service.ErrBusy
 	}
-	s := session{ID: storage.ID(), Document: id, Original: doc.Version.ID, Version: doc.Version.ID, Expires: time.Now().Add(8 * time.Hour).UTC()}
+	s := reusable
+	if s.ID == "" {
+		s = session{ID: storage.ID(), Document: id, Original: doc.Version.ID, Version: doc.Version.ID, Expires: time.Now().Add(8 * time.Hour).UTC(), ReadOnly: readOnly, Origin: origin}
+	}
 	fileURL := p.callback.String() + "/api/v1/editors/onlyoffice/files/" + s.ID + "?token=" + p.capability(s, "file")
 	callbackURL := p.callback.String() + "/api/v1/editors/onlyoffice/callback/" + s.ID + "?token=" + p.capability(s, "callback")
 	settings := map[string]any{
 		"documentType": kind,
 		"document": map[string]any{"fileType": doc.Format, "key": s.ID, "title": doc.Name, "url": fileURL,
-			"permissions": map[string]bool{"edit": true, "download": true, "print": true, "comment": true, "fillForms": true}},
-		"editorConfig": map[string]any{"callbackUrl": callbackURL, "mode": "edit", "lang": lang,
-			"user": map[string]string{"id": s.ID, "name": "GoDocs"}, "customization": map[string]any{"forcesave": true, "plugins": false, "macros": false, "macrosMode": "disable"}},
+			"permissions": map[string]bool{"edit": !readOnly, "download": true, "print": true, "comment": !readOnly, "fillForms": !readOnly}},
+		"editorConfig": map[string]any{"mode": mode, "lang": lang,
+			"user": map[string]string{"id": storage.ID(), "name": "GoDocs"}, "customization": map[string]any{"forcesave": !readOnly, "plugins": false, "macros": false, "macrosMode": "disable"}},
 		"width": "100%", "height": "100%",
 	}
-	token, err := p.sign(settings)
+	if !readOnly {
+		settings["editorConfig"].(map[string]any)["callbackUrl"] = callbackURL
+	}
+	claims := make(map[string]any, len(settings)+1)
+	for key, value := range settings {
+		claims[key] = value
+	}
+	claims["exp"] = time.Now().Add(15 * time.Minute).Unix()
+	token, err := p.sign(claims)
 	if err != nil {
 		return nil, err
 	}
 	settings["token"] = token
-	if err := p.store(s); err != nil {
-		return nil, err
+	if reusable.ID == "" {
+		if err := p.store(s); err != nil {
+			return nil, err
+		}
 	}
-	return map[string]any{"script": p.public.String() + "/web-apps/apps/api/documents/api.js", "config": settings}, nil
+	return map[string]any{"script": scriptBase + "/web-apps/apps/api/documents/api.js", "config": settings, "session": s.ID, "revision": s.Version}, nil
 }
 
 func sessionPath(id string) string { return "sessions/" + id + ".json" }
 func (p *Provider) store(s session) error {
 	return storage.AtomicJSON(p.root.Root, sessionPath(s.ID), s)
+}
+
+type SessionStatus struct {
+	Revision string `json:"revision"`
+	Failed   bool   `json:"failed"`
+}
+
+func (p *Provider) Status(id string) (SessionStatus, error) {
+	var s session
+	if p == nil || !storage.ValidID(id) || storage.ReadJSON(p.root.Root, sessionPath(id), &s) != nil || time.Now().After(s.Expires) {
+		return SessionStatus{}, service.ErrNotFound
+	}
+	return SessionStatus{Revision: s.Version, Failed: s.SaveError}, nil
 }
 
 func (p *Provider) capability(s session, purpose string) string {
@@ -217,7 +275,7 @@ func (p *Provider) Handle(ctx context.Context, id, token, header string, in Call
 	mu.Lock()
 	defer mu.Unlock()
 	s, err := p.load(id, token, "callback")
-	if err != nil || in.Key != s.ID {
+	if err != nil || in.Key != s.ID || s.ReadOnly {
 		return ErrToken
 	}
 	switch in.Status {
@@ -227,7 +285,7 @@ func (p *Provider) Handle(ctx context.Context, id, token, header string, in Call
 		s.Closed = true
 		return p.store(s)
 	case 3, 7:
-		return service.ErrConflict
+		return p.saveFailed(s, service.ErrConflict)
 	case 2, 6:
 	default:
 		return service.ErrInvalid
@@ -253,17 +311,17 @@ func (p *Provider) Handle(ctx context.Context, id, token, header string, in Call
 	}
 	source := "office:" + receipt
 	if doc.Version.ID != s.Version && doc.Version.Source != source {
-		return service.ErrConflict
+		return p.saveFailed(s, service.ErrConflict)
 	}
 	if doc.Version.Source != source {
-		file, err := p.pull(ctx, in.URL)
+		file, err := p.pull(ctx, in.URL, s.Origin)
 		if err != nil {
-			return err
+			return p.saveFailed(s, err)
 		}
 		defer file.Close()
 		saved, err := p.docs.Save(ctx, s.Document, s.Version, source, file, false)
 		if err != nil {
-			return err
+			return p.saveFailed(s, err)
 		}
 		doc = saved
 	}
@@ -272,17 +330,34 @@ func (p *Provider) Handle(ctx context.Context, id, token, header string, in Call
 	}
 	s.Seen[receipt] = true
 	s.Version = doc.Version.ID
+	s.SaveError = false
 	s.Closed = in.Status == 2
 	return p.store(s)
 }
 
-func (p *Provider) pull(ctx context.Context, raw string) (io.ReadCloser, error) {
+func (p *Provider) saveFailed(s session, cause error) error {
+	s.SaveError = true
+	return errors.Join(cause, p.store(s))
+}
+
+func (p *Provider) pull(ctx context.Context, raw, origin string) (io.ReadCloser, error) {
 	if len(raw) > 4096 {
 		return nil, ErrToken
 	}
 	u, err := url.Parse(raw)
-	if err != nil || u.User != nil || u.Fragment != "" || u.RawPath != "" || path.Clean(u.Path) != u.Path || !strings.HasPrefix(u.Path, "/cache/files/") ||
-		!((u.Scheme == p.public.Scheme && strings.EqualFold(u.Host, p.public.Host)) || (u.Scheme == p.internal.Scheme && strings.EqualFold(u.Host, p.internal.Host))) {
+	if err != nil || u.User != nil || u.Fragment != "" || u.RawPath != "" || path.Clean(u.Path) != u.Path || strings.Contains(u.Path, "\\") {
+		return nil, ErrToken
+	}
+	external, _ := config.Origin(origin)
+	if external == nil {
+		external = p.public
+	}
+	matches := func(address *url.URL) bool {
+		return address != nil && u.Scheme == address.Scheme && strings.EqualFold(u.Host, address.Host)
+	}
+	if p.managed && matches(external) && strings.HasPrefix(u.Path, ProxyPrefix+"/cache/files/") {
+		u.Path = strings.TrimPrefix(u.Path, ProxyPrefix)
+	} else if !strings.HasPrefix(u.Path, "/cache/files/") || !(matches(p.internal) || !p.managed && matches(external)) {
 		return nil, ErrToken
 	}
 	u.Scheme, u.Host = p.internal.Scheme, p.internal.Host

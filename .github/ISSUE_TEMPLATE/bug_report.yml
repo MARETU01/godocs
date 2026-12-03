@@ -11,7 +11,7 @@ body:
     id: environment
     attributes:
       label: Deployment and environment / 部署和环境
-      description: Include source, archive, Lightweight, Full or Office, OS, architecture, browser, engine versions and file format as applicable. 填写源码、归档、镜像或 Office 部署方式，操作系统、架构、浏览器、引擎版本及文件格式。
+      description: Include the Compose version or developer build, OS, architecture, browser, engine versions and file format. 填写源码、归档、镜像或 Office 部署方式，操作系统、架构、浏览器、引擎版本及文件格式。
     validations:
       required: true
   - type: textarea

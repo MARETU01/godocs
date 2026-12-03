@@ -2,6 +2,8 @@
 
 [简体中文](0002-build-and-release.zh-CN.md)
 
+This records the earlier engineering review. The current distribution uses a single image and deploys Office by default. [Current release workflow](../RELEASE.md)
+
 The engineering review compared GoDocs `fa620fdf7b6e2689eec4d0b05cd733623d880136506c5c2c70dc05944ee99721` with the GoThrough default branch at `d6344dcfb4646dafd86c237ac5adb2f525f6bd4c`. It covered root and frontend READMEs, documentation, agent rules, Makefile, Docker/Compose, configuration examples, ignore/attribute rules, runtime pins and lockfiles, scripts, deployment files and GitHub workflows.
 
 | Classification | Finding and decision |

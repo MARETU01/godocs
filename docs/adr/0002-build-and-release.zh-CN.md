@@ -2,6 +2,8 @@
 
 [English](0002-build-and-release.md)
 
+本文保留早期工程审查的记录。当前发布使用一个镜像并默认部署 Office。[现行发布流程](../RELEASE.zh-CN.md)
+
 本次审查比较 GoDocs 的 `fa620fdf7b6e2689eec4d0b05cd733623d880136506c5c2c70dc05944ee99721` 和 GoThrough 默认分支的 `d6344dcfb4646dafd86c237ac5adb2f525f6bd4c`。覆盖根目录和前端 README、文档、AGENTS、Makefile、Docker 与 Compose、配置示例、忽略规则和属性、工具链与锁文件、脚本、部署文件和 GitHub 工作流。
 
 | 分类 | 差异与处理 |

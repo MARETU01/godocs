@@ -1,35 +1,30 @@
-# Releases
+# Release and verification
 
 [简体中文](RELEASE.zh-CN.md)
 
+GoDocs is released as one GoDocs image on Docker Hub for linux/amd64 and linux/arm64. The GitHub Release draft includes the version-pinned Compose archive and its SHA-256 checksum. The stack pulls the pinned ONLYOFFICE image from the upstream Docker Hub repository. Native Go builds are developer and test executables.
+
 ## Build and verify
 
-Run **Build release artifacts** manually from GitHub Actions with `publish` disabled. Branch builds receive a development SemVer derived from the commit. Existing `vMAJOR.MINOR.PATCH` and prerelease tags must resolve to the selected revision, which must be an ancestor of `origin/main`. The shared SemVer validator uses a Docker-compatible tag subset without build metadata.
+The reusable CI checks backend tests on Linux, Windows and macOS, runs embedded browser tests and dependency scans, builds the image on both Linux architectures, and exercises a disposable Compose project. The amd64 runner also runs synthetic DOCX, XLSX and PPTX browser edit/save tests on default and custom ports. A branch run of the release workflow can run the gates without publishing.
 
-The workflow builds the embedded frontend and CycloneDX SBOM once, then compiles Windows, Linux and macOS for amd64 and arm64. Windows uses ZIP, Linux and macOS use tar.gz. Each archive has a top-level `godocs-<version>-<os>-<arch>` directory with the executable, configuration template, bilingual startup instructions, MIT license, third-party notices, Go build/dependency information and frontend SBOM. CI checks member paths, modes, platform headers and checksums, and unpacks and starts the app on available native runners. Windows arm64 receives structural validation. Download the `verified-release-<version>` artifact and run:
+To package a stack locally for inspection, use Python 3.
 
-```sh
-python3 scripts/release.py verify "$VERSION" artifacts
-sha256sum -c SHA256SUMS
-```
+~~~sh
+python3 scripts/release.py stack v0.0.0-dev docker.io/maretu01/godocs:v0.0.0-dev artifacts
+unzip -d artifacts/compose artifacts/godocs-v0.0.0-dev-compose.zip
+docker compose -f artifacts/compose/compose.yaml config --quiet
+~~~
 
-Run the Python command from the source tree with the artifact directory as its final argument, and the SHA command from the downloaded artifact directory. macOS can use `shasum -a 256 -c SHA256SUMS`. On Windows use `Get-FileHash -Algorithm SHA256` and compare with the manifest. Download the manifest from a trusted source.
+## Publish
 
-## Authorized publication
+Version tags must be SemVer tags on main. An authorized tag push, or manually selecting an existing tag and enabling publication, runs the release gates. Set the following in GitHub repository **Settings → Secrets and variables → Actions**.
 
-Pushing an owner-authorized `vMAJOR.MINOR.PATCH` or prerelease tag on main triggers publication automatically. To retry or backfill an existing tag, manually dispatch **Build release artifacts** against that tag with `publish` enabled. Standard CI and live Office integration must pass on the exact revision. The release-draft job verifies the archives and creates or updates a draft GitHub Release; the independent docker-publish job publishes the Lightweight image to Docker Hub for Linux amd64 and arm64 without waiting for archive packaging. The image carries the selected version tag, a `sha-<commit>` alias, an OCI SBOM and provenance. Only the highest stable version tag (numeric SemVer order among fetched tags) updates `latest`; prereleases and older versions do not. Docker smoke builds run on pull requests, tagged releases and manual CI runs; ordinary main pushes run the non-Docker CI checks. The owner separately reviews and publishes the GitHub Release draft. Public distribution of Full requires separate owner authorization and license review. [Licenses](LICENSES.md)
+| Kind | Name | Purpose |
+| --- | --- | --- |
+| Secret | `DOCKERHUB_USERNAME` | Docker Hub account |
+| Secret | `DOCKERHUB_TOKEN` | Docker Hub access token with push access |
+| Variable | `DOCKERHUB_REPOSITORY` | Optional repository in `namespace/name` form |
+| Variable | `DOCKERHUB_DISTRIBUTION_APPROVED` | Set to `true` after the owner completes the corresponding-source and notice review for the distributed image |
 
-In the GitHub repository, open **Settings → Secrets and variables → Actions → Secrets → New repository secret** and add both values. [GitHub Actions secrets](https://docs.github.com/en/actions/how-tos/write-workflows/choose-what-workflows-do/use-secrets)
-
-| Repository secret | Value |
-| --- | --- |
-| `DOCKERHUB_USERNAME` | Docker Hub account username with permission to push to the target image repository |
-| `DOCKERHUB_TOKEN` | Docker Hub personal access token with Read and Write permissions for the target repository |
-
-The default image name is `docker.io/<Docker Hub username>/godocs:<version>` in the GoDocs repository. To publish under an organization or to a different image name, set the optional repository **variable** `DOCKERHUB_REPOSITORY` to `namespace/repository`. Enter just the namespace and repository name. The token must have access to that repository. [Docker Hub personal access tokens](https://docs.docker.com/security/access-tokens/personal-access-tokens/)
-
-A published GitHub Release prevents draft writes but does not block the independent Docker job. If an image push fails, the run fails even if draft creation succeeds. Rerun the same tag after fixing the cause. Draft assets can be refreshed; an existing matching multi-arch version image is reused after checking each platform's revision and version metadata. Conflicting or unverifiable version image state fails the run for owner investigation. Docker publications are serialized and aliases are updated from the version manifest, including on retries; if multiple versions share one commit, its SHA alias may point to the most recently published version. Before making the draft public, confirm the archive manifest, the required image architectures and the attestations. [Release workflow](../.github/workflows/release.yml)
-
-## Browser resource provenance
-
-The default frontend build embeds Pandoc, LibreOffice, OCR models and cores, and PDF.js workers and supporting resources. The build verifies the pinned LibreOffice files and Pandoc binary with SHA-256. All six executable builds use the same web assets. Both container targets use the same frontend build. The browser fetches engines from the GoDocs origin as needed and caches them under versioned paths. The frontend SBOM inventories the production npm tree and the pinned LibreOffice build. Archives include browser engine license texts and source references. [Licenses](LICENSES.md)
+The workflow validates the version and commit, publishes the versioned manifest with SBOM and provenance, verifies architecture and revision labels on retries, and updates the Git SHA and eligible stable aliases. Approve publication of the GitHub Release draft separately after verifying the archive and image. [License review](LICENSES.md) · [Deploy](DOCKER.md)

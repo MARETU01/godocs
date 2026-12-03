@@ -15,7 +15,6 @@ async function markdownUnder(path) {
 
 const docs = [...await markdownUnder(join(root,'docs')), ...[
   'README.md','README.zh-CN.md','AGENTS.md','frontend/README.md','frontend/README.zh-CN.md',
-  'deploy/archive/README.md','deploy/archive/README.zh-CN.md',
 ].map(path=>join(root,path))]
 const contents = new Map()
 const normalized = (value) => value.toLowerCase().trim().replace(/[^\p{L}\p{N}\s_-]/gu,'').replace(/ /g,'-')

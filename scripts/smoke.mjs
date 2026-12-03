@@ -1,5 +1,5 @@
 import assert from 'node:assert/strict'
-import { randomUUID } from 'node:crypto'
+import { createHash, randomUUID } from 'node:crypto'
 import { readFile, writeFile } from 'node:fs/promises'
 import { setTimeout } from 'node:timers/promises'
 
@@ -65,17 +65,27 @@ async function verify(state, convert) {
     throw new Error(operation + ' timed out')
   }
   assert.match(await (await result('md-html')).text(),/<strong>Verified content<\/strong>/)
-  if (process.env.GODOCS_SMOKE_FULL === '1') {
-    const pdf = Buffer.from(await (await result('md-pdf')).arrayBuffer())
-    assert.equal(pdf.subarray(0,5).toString(),'%PDF-')
-    assert.match(pdf.subarray(-100).toString(),/%%EOF\s*$/)
-    const docx = Buffer.from(await (await result('md-docx')).arrayBuffer())
-    assert.equal(docx.subarray(0,4).toString('hex'),'504b0304')
-    assert(docx.includes(Buffer.from('word/document.xml')))
-  }
+  assert.equal(capabilities.office, true)
+  const pdf = Buffer.from(await (await result('md-pdf')).arrayBuffer())
+  assert.equal(pdf.subarray(0,5).toString(),'%PDF-')
+  assert.match(pdf.subarray(-100).toString(),/%%EOF\s*$/)
+  const docx = Buffer.from(await (await result('md-docx')).arrayBuffer())
+  assert.equal(docx.subarray(0,4).toString('hex'),'504b0304')
+  assert(docx.includes(Buffer.from('word/document.xml')))
 }
 
-if (phase === 'seed' && statePath) {
+if (phase === 'verify-office' && statePath) {
+  const entries = (await readFile(statePath,'utf8')).trim().split('\n').map(line=>JSON.parse(line))
+  assert.equal(entries.length,3)
+  for (const {id,etag,previous,sha256} of entries) {
+    const saved = await request('/documents/'+id+'/download')
+    assert.equal(saved.headers.get('etag'),etag)
+    assert.equal(createHash('sha256').update(Buffer.from(await saved.arrayBuffer())).digest('hex'),sha256)
+    const history = await (await request('/documents/'+id+'/versions')).json()
+    assert(history[0].source.startsWith('office:'))
+    assert(history.some(item=>item.id===previous))
+  }
+} else if (phase === 'seed' && statePath) {
   const state = await seed()
   await verify(state,true)
   await writeFile(statePath,JSON.stringify(state),{flag:'wx'})
@@ -85,6 +95,6 @@ if (phase === 'seed' && statePath) {
   const state = await seed()
   try { await verify(state,true) } finally { await request('/documents/' + state.id,{method:'DELETE'}) }
 } else {
-  throw new Error('Usage: node scripts/smoke.mjs [seed|verify STATE_FILE]')
+  throw new Error('Usage: node scripts/smoke.mjs [seed|verify|verify-office STATE_FILE]')
 }
 console.log('GoDocs smoke ' + phase + ' passed')

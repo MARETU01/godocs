@@ -35,16 +35,16 @@ type Entry struct {
 }
 
 var entries = []Entry{
-	{"docx", "application/vnd.openxmlformats-officedocument.wordprocessingml.document", "word", "", "office", true},
+	{"docx", "application/vnd.openxmlformats-officedocument.wordprocessingml.document", "word", "office", "office", true},
 	{"doc", "application/msword", "word", "", "", false},
 	{"odt", "application/vnd.oasis.opendocument.text", "word", "", "", false},
 	{"rtf", "application/rtf", "word", "", "", false},
-	{"xlsx", "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet", "sheet", "", "office", true},
+	{"xlsx", "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet", "sheet", "office", "office", true},
 	{"xls", "application/vnd.ms-excel", "sheet", "", "", false},
 	{"ods", "application/vnd.oasis.opendocument.spreadsheet", "sheet", "", "", false},
 	{"csv", "text/csv", "sheet", "text", "", false},
 	{"tsv", "text/tab-separated-values", "sheet", "text", "", false},
-	{"pptx", "application/vnd.openxmlformats-officedocument.presentationml.presentation", "slide", "", "office", true},
+	{"pptx", "application/vnd.openxmlformats-officedocument.presentationml.presentation", "slide", "office", "office", true},
 	{"ppt", "application/vnd.ms-powerpoint", "slide", "", "", false},
 	{"odp", "application/vnd.oasis.opendocument.presentation", "slide", "", "", false},
 	{"pdf", "application/pdf", "pdf", "pdf", "office", false},
@@ -61,12 +61,16 @@ var entries = []Entry{
 	{"tif", "image/tiff", "image", "", "", false},
 }
 
-func List(office bool) []Entry {
-	result := append([]Entry(nil), entries...)
-	for i := range result {
-		if !office && result[i].Edit == "office" {
-			result[i].Edit = ""
-		}
+type Capability struct {
+	Entry
+	Upload       bool `json:"upload"`
+	SaveOriginal bool `json:"saveOriginal"`
+}
+
+func List() []Capability {
+	result := make([]Capability, 0, len(entries))
+	for _, entry := range entries {
+		result = append(result, Capability{Entry: entry, Upload: true, SaveOriginal: entry.Edit != ""})
 	}
 	return result
 }

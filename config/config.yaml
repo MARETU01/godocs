@@ -10,6 +10,7 @@ result_hours: 48
 keep_versions: 30
 password: ""
 public_origin: ""
+trusted_proxies: ""
 tls_cert: ""
 tls_key: ""
 http3: false
@@ -25,3 +26,5 @@ onlyoffice_url: ""
 onlyoffice_internal_url: ""
 onlyoffice_callback_base: ""
 onlyoffice_secret: ""
+onlyoffice_secret_file: ""
+office_timeout_seconds: 40

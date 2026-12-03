@@ -8,7 +8,7 @@ Business routes use `/api/v1`. JSON errors carry `code`, `message`, and `request
 | --- | --- |
 | `GET /health`, `GET /auth` | Liveness, password requirement and session state |
 | `POST /auth/login`, `POST /auth/logout` | `{"password":"…"}` for sign-in |
-| `GET /capabilities`, `GET /settings` | Available formats, operations, parameters, OCR languages and limits |
+| `GET /capabilities`, `GET /settings` | Format capabilities, live engine status, operations, OCR languages, limits and public runtime settings |
 | `GET /documents` | `folder`, `q`, `format`, `sort`, `recent`, `recursive`, `offset`, `limit`. Returns `{items,total}`. |
 | `POST /documents` | `{name,folder,kind}` where kind is `file` or `folder`. Returns 201. |
 | `POST /uploads?name=…&folder=…&parents=true` | Raw file body. Parent creation is optional. Returns 201. |
@@ -21,8 +21,9 @@ Business routes use `/api/v1`. JSON errors carry `code`, `message`, and `request
 | `GET /documents/:id/versions` | Version history, newest first |
 | `GET /documents/:id/versions/:version/download` | Historical attachment |
 | `POST /documents/:id/versions/:version/restore` | Publish historical bytes using current `If-Match` |
-| `POST /editors/sessions` | `{document,language}`. Returns signed configuration and browser script URL. |
-| `GET /editors/onlyoffice/files/:session`, `POST /editors/onlyoffice/callback/:session` | Service-to-service capability token and signed callback |
+| `POST /editors/sessions` | `{document,language,mode}` with `view` or `edit`. Omitting `mode` preserves `edit` for existing clients. Returns `script`, `config`, `session` and `revision`. |
+| `GET /editors/sessions/:session` | GoDocs revision published by that session and a `failed` status for a rejected save. |
+| `GET /editors/onlyoffice/files/:session`, `POST /editors/onlyoffice/callback/:session` | Service-to-service scoped tokens and signed save. Managed Compose exposes these routes only on the internal listener. |
 | `POST /conversions`, `POST /pdf`, `POST /ocr` | `{operation,documents,...options}`, where documents is an ordered ID array. Returns 202. |
 | `GET /tasks`, `GET /tasks/:id` | Paged task history or one task snapshot |
 | `GET /tasks/:id/events` | SSE `task` events holding current snapshots. Reconnect to receive current state. |

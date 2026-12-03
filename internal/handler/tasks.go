@@ -2,6 +2,7 @@ package handler
 
 import (
 	"encoding/json"
+	"errors"
 	"fmt"
 	"io"
 	"net/http"
@@ -141,7 +142,13 @@ func (h Handler) OfficeCallback(c *gin.Context) {
 	}
 	if err := h.Office.Handle(c.Request.Context(), c.Param("session"), c.Query("token"), c.GetHeader("Authorization"), req); err != nil {
 		h.Log.Warn("editor callback rejected", "request_id", c.GetString("requestId"), "status", req.Status)
-		c.JSON(200, gin.H{"error": 1})
+		status := http.StatusOK
+		if errors.Is(err, service.ErrUnavailable) {
+			status = http.StatusServiceUnavailable
+		} else if errors.Is(err, service.ErrBusy) {
+			status = http.StatusTooManyRequests
+		}
+		c.JSON(status, gin.H{"error": 1})
 		return
 	}
 	h.Log.Debug("editor callback acknowledged", "request_id", c.GetString("requestId"), "status", req.Status)

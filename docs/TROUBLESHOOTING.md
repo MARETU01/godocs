@@ -11,13 +11,13 @@
 | Office appears unavailable | Resolve the internal engine origin from GoDocs and test `/healthcheck`. |
 | Editor opens but save fails | Check the three origins, the proxy WebSocket handling, Docs’ access to the callback and the shared outbox JWT secret. Inspect callbacks by request ID without printing tokens. |
 | PDF-to-Word finds no text | Configure Tesseract and Poppler rendering for a scan or run the dedicated OCR tool. |
-| CJK glyphs are missing | Install CJK fonts on the conversion host. Use the full image’s bundled fonts and ensure the selected OCR language model is installed. |
+| CJK glyphs are missing | The default image includes CJK fonts. If using a custom engine, install the necessary fonts and the selected OCR language model on the conversion host. |
 | PDF has a password | Use the known-password unlock tool before previewing the resulting file. |
 | Upload folder appears partly populated | Uploads are independent requests. Check the upload queue for failed items and retry them. |
 
 ## Container diagnostics
 
-Start with `docker compose ps` and `docker compose logs --tail 100 godocs`. Match `GODOCS_PORT` to the container mapping. For direct TLS confirm the SAN and readable files. Verify the config mount source exists and the Office profile has its env file, strong shared secret and three origins. [Docker](DOCKER.md) · [Logging](LOGGING.md)
+Start with `docker compose ps` and `docker compose logs --tail 100 godocs`. Match `GODOCS_PORT` to the container mapping. For direct TLS confirm the SAN and readable files. Verify the config mount source and the protected shared key volume. If Docs refuses a connection behind TLS, confirm the proxy preserves Host and forwards WebSocket upgrades. [Docker](DOCKER.md) · [Logging](LOGGING.md)
 
 ## Device processing
 
