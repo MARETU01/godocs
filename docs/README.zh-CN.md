@@ -11,6 +11,7 @@
 
 - [架构](ARCHITECTURE.zh-CN.md)、[开发与测试](DEVELOPMENT.zh-CN.md)、[API](API.zh-CN.md)、[前端](../frontend/README.zh-CN.md)
 - [本地存储与引擎边界](adr/0001-local-store-and-engines.zh-CN.md)、[工程与发布决策](adr/0002-build-and-release.zh-CN.md)
+- [设备内处理、引擎实验与实测](adr/0003-browser-processing.zh-CN.md)
 
 ## 维护与发布
 

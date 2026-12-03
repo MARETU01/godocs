@@ -25,3 +25,9 @@ Install browser dependencies with `npm --prefix frontend exec -- playwright inst
 Set the executable paths from [Configuration](CONFIGURATION.md), then run `GODOCS_TEST_EXTERNAL=1 go test ./internal/router -run TestExternalConversions -v -count=1`. Fixtures include a DOCX with a table, image and Chinese text, XLSX formulas, a multi-slide PPTX and a scanned PDF. Regenerate with `uv run testdata/generate.py`. For fidelity regressions compare page counts, extracted text, OOXML parts, formulas and rendered pages with matched fonts and engine versions.
 
 Run `go run golang.org/x/vuln/cmd/govulncheck@v1.10.0 ./...` and `npm --prefix frontend audit` for dependency checks. PowerShell sets environment variables with `$env:NAME = 'value'`. [Frontend guide](../frontend/README.md) · [Release guide](RELEASE.md)
+
+## Test browser processing
+
+After the default build, run `npm --prefix frontend run test:e2e -- processing.spec.ts`. It uses real synthetic PDF, PNG and DOCX content. Tests can deny off-origin browser requests while allowing the GoDocs origin. To regenerate the mixed image, set `GODOCS_TEST_CJK_FONT` to an installed CJK font and run the fixture generator.
+
+Use `GODOCS_EXPERIMENTAL_PANDOC=1 make build OUT_DIR=release/pandoc` for a local experimental build. Set `GODOCS_E2E_PANDOC=1` and `GODOCS_E2E_BINARY` to the experimental executable, then run `npm --prefix frontend run test:e2e -- processing.spec.ts --grep 'round trips Pandoc'`. Keep experimental archives out of the publication workflow. [Licenses](LICENSES.md)

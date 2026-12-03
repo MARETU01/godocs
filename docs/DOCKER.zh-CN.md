@@ -46,3 +46,7 @@ docker compose --env-file .env.office --profile office up -d --build --wait
 保持 Compose 项目名不变以复用命名卷。GoDocs 默认以 UID 10001 运行，启用根文件系统只读、临时目录容量及 CPU、内存和 PID 限制。Compose 为 GoDocs 留出 40 秒停止时间并轮转日志。单独监控持久数据卷或设置文件系统配额。[日志](LOGGING.zh-CN.md)
 
 停止工作台和 Office 服务后，按文件系统一致性要求备份各数据卷。保留 `godocs-data`、部署所需的 `office-data`、部署配置与单独保存的密钥。升级前记录当前构建或标签和已验证的配置。恢复时先保持服务停止，将数据按原有权限写入对应空卷，再恢复配置并启动。确认文档下载与历史版本后再开放访问。`docker compose down` 保留卷，`down -v` 会删除卷。CI 仅对一次性项目执行 `down -v`。[故障排查](TROUBLESHOOTING.zh-CN.md)
+
+## 离线处理
+
+Lightweight 和 Full 都包含相同的浏览器 OCR 与 PDF 资源。断开互联网的客户端仍需访问自己的 GoDocs Origin。需要服务器在后台处理任务或使用 CLI 转换时选用 Full。Office profile 连接独立的编辑服务。[格式和引擎](FORMATS.zh-CN.md)

@@ -40,3 +40,7 @@ GitHub Actions 的轻量与完整 Compose 冒烟均通过。完整模式验证�
 - Expand engine options to validated PDF/A, page layout and selected sheet controls, and improve Office preview and workbench thumbnails.
 - Evaluate resumable uploads, aggregate file quotas, proactive corruption checks, import/export of workspace metadata and optional multi-user isolation.
 - Validate release archives on native macOS and Linux, and complete owner-approved third-party distribution review.
+
+## Browser document engines
+
+Default embedded builds add on-device PDF extraction and export, image and PDF OCR, and text DOCX. The optional local Pandoc adapter and the LibreOffice and server WASI studies have separate acceptance and distribution boundaries. [Provider decisions and measurements](adr/0003-browser-processing.md)

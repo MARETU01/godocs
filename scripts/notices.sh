@@ -45,6 +45,11 @@ case "${1:-}" in
                     ;;
             esac
         done
+        for asset in cmaps standard_fonts wasm iccs; do
+            append_notices "pdfjs-dist/$asset" "$frontend/node_modules/pdfjs-dist/$asset"
+        done
+        printf '\n--- Tesseract trained models / Apache License ---\n'
+        cat "${3:-$(dirname "$0")/../deploy/tessdata.LICENSE}"
         ;;
     *) printf '%s\n' 'Usage: sh scripts/notices.sh go|npm [frontend]' >&2; exit 2 ;;
 esac

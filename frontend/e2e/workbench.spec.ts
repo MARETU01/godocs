@@ -40,7 +40,10 @@ test('uploads through the workspace and applies Chinese and dark mode on a narro
   await page.setViewportSize({width:360,height:760})
   await page.goto('/documents?upload=1')
   const name='Upload-'+browserName+'.txt'
+  const upload=page.waitForResponse(response=>response.request().method()==='POST' && response.url().includes('/api/v1/uploads?'))
   await page.getByLabel('Choose files',{exact:true}).setInputFiles({name,mimeType:'text/plain',buffer:Buffer.from('Real upload bytes')})
+  expect((await upload).status()).toBe(201)
+  await page.getByRole('textbox',{name:'Search documents'}).fill(name)
   await expect(page.getByRole('link',{name})).toBeVisible()
   await page.getByRole('button',{name:'Open navigation'}).click()
   await page.getByRole('link',{name:'Settings'}).click()

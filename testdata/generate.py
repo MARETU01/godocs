@@ -4,6 +4,7 @@
 # ///
 """Generate synthetic documents used in GoDocs integration tests."""
 
+import os
 from pathlib import Path
 
 from PIL import Image, ImageDraw, ImageFont
@@ -20,7 +21,17 @@ drawing.rectangle((35, 35, 1085, 465), outline="#186b5b", width=4)
 drawing.text((75, 115), "GoDocs OCR SAMPLE", fill="black", font=ImageFont.load_default(size=62))
 drawing.text((75, 237), "Editable text recognition", fill="black", font=ImageFont.load_default(size=42))
 image.save(directory / "sample.png")
+image.save(directory / "ocr-sample.jpg", quality=86)
+image.save(directory / "ocr-sample.webp", lossless=True)
 image.save(directory / "scanned.pdf", resolution=125)
+
+cjk_font = os.environ.get("GODOCS_TEST_CJK_FONT")
+if cjk_font:
+    bilingual = Image.new("RGB", (1100, 390), "white")
+    lettering = ImageDraw.Draw(bilingual)
+    lettering.text((72, 64), "文档处理测试", fill="black", font=ImageFont.truetype(cjk_font, 88))
+    lettering.text((72, 218), "GoDocs OCR SAMPLE", fill="black", font=ImageFont.load_default(size=61))
+    bilingual.save(directory / "ocr-bilingual.png")
 
 plain = Document()
 plain.add_heading("GoDocs sample", 1)

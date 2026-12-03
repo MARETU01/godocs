@@ -30,3 +30,7 @@ On Linux, CLI processing requires amd64 or arm64 with Landlock ABI 3 or newer an
 ## Deployment precedence
 
 Start native archives from the unpacked directory. An explicit `-config` must exist. Compose interpolation selects images and port mappings, and only passed-through settings affect the app. Use the read-only YAML override for other settings. When TLS terminates at a reverse proxy, set `public_origin` to the browser-visible HTTPS origin and keep the upstream private. Direct HTTP/3 requires TLS and the same UDP and TCP port. [Docker](DOCKER.md) · [Logging](LOGGING.md)
+
+## Browser engines
+
+Device processing needs no additional application YAML. Engine preference is stored in the browser and can be overridden per conversion. The two bundled OCR models are independent of the server’s `OCR_LANGUAGES` and `TESSDATA_PREFIX`. The optional Pandoc adapter uses the build-time variable `GODOCS_EXPERIMENTAL_PANDOC=1`. [Development](DEVELOPMENT.md)

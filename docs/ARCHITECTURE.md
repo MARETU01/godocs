@@ -24,3 +24,7 @@ The browser keeps the upload queue above its routes. Text editing uses ETags and
 ## Recovery and engine selection
 
 Persisted queued jobs can resume with their original input pins and options. Interrupted jobs or jobs requiring lost in-memory credentials need retry or resubmission. The capability registry combines built-in operations with configured or discovered CLI adapters. Each external job uses a private working directory, bounded context and minimal environment. Linux adds Landlock and seccomp. GoDocs inspects the output before publication. [Formats](FORMATS.md)
+
+## Hybrid processing
+
+Each operation exposes provider descriptors alongside the original server capability. The frontend checks browser APIs and locally served resources, then selects an available provider under the user’s preference. Provider choices never route a browser engine into a Go task. Browser work runs in an application-level single active queue, streams immutable revision downloads by ID and produces local object URLs, which expire during the session. [Architecture decision](adr/0003-browser-processing.md)

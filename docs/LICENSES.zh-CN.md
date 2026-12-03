@@ -20,4 +20,8 @@ Full 汇集 Debian 包，其声明位于 `/usr/share/doc`。Office 单独部署�
 
 归档包含 Go 工具链、锁定的 Go 模块和已安装的生产 npm 依赖随附的许可证和声明。容器将收集的原文放在 `/usr/share/doc/godocs` 中，Full 还包含固定版本的 Pandoc 许可证。
 
+浏览器发行包含 Apache-2.0 的 Tesseract.js 和 Core。npm 模型封装声明 MIT，随包提供来自 Tesseract 上游的 Apache-2.0 模型声明。PDF.js 为 Apache-2.0，并提供随包解码器、字符映射与字体声明。项目源码继续采用 MIT。[Tesseract 模型许可证](https://github.com/tesseract-ocr/tessdata_best/blob/4.1.0/LICENSE) · [PDF.js 许可证](https://github.com/mozilla/pdf.js/blob/master/LICENSE)
+
+可选 Pandoc npm 包内含 GPL-2.0-or-later 的 WASM 二进制，默认发行不包含该二进制。Worker 和独立资源文件不免除对应源代码义务。LibreOffice 及运行时需独立于 MIT 授权的 ZetaJS 粘合层进行审查。项目未引入 PDFium 或 MuPDF。[Pandoc 包许可](https://github.com/pandoc/pandoc-wasm#license) · [ZetaJS 许可证](https://github.com/allotropia/zetajs/blob/main/LICENSE)
+
 [ONLYOFFICE 许可证](https://github.com/ONLYOFFICE/DocumentServer/blob/master/LICENSE) · [LibreOffice 许可证](https://www.libreoffice.org/about-us/licenses/) · [Pandoc 分发](https://pandoc.org/installing.html) · [Tesseract 项目](https://github.com/tesseract-ocr/tesseract)

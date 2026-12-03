@@ -14,3 +14,9 @@ GoDocs 面向一个可信工作区。站点密码授予整个工作区权限。�
 - A browser draft can contain unpublished text on the device that created it. Do not rely on a shared workstation to retain private draft text.
 
 Office Docs receives the document for the duration of the editing session and may keep its own engine cache. Its disk, service network, reverse proxy logs, and upstream security updates are part of the operator’s trust boundary.
+
+## Browser processing boundaries
+
+Embedded workers receive a same-origin script, worker and connection policy with `wasm-unsafe-eval` for WebAssembly. Document responses keep their existing download CSP. OCR models and PDF worker resources are local. The optional Pandoc worker has a WASI virtual file map, a fixed option set and HTML allowlisting. Browser tasks read authenticated immutable versions and keep results in the client. The normal upload gate applies if users upload results for storage.
+
+Local jobs limit inputs, text, archive contents, raster dimensions, pages, total output and execution time. Worker termination stops compute on cancellation. The browser's canvas and native decoders have no hard per-job memory quota. Device history is stored in the tab session. An orderly tab close may leave a bounded interruption record without document identifiers or results.

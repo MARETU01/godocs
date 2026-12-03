@@ -11,6 +11,9 @@ on:
 permissions:
   contents: read
 
+env:
+  GODOCS_EXPERIMENTAL_PANDOC: '0'
+
 concurrency:
   group: release-${{ github.ref }}
   cancel-in-progress: false

@@ -51,3 +51,7 @@ Before sharing the workspace beyond loopback, configure a strong site password, 
 [Documentation index](docs/README.md) · [Development](docs/DEVELOPMENT.md) · [Releases and verification](docs/RELEASE.md) · [Troubleshooting](docs/TROUBLESHOOTING.md)
 
 GoDocs is distributed under the [MIT license](LICENSE). Dependencies and external engines retain their own terms. [Third-party licenses](docs/LICENSES.md)
+
+## Process documents on this device
+
+The embedded release serves its own PDF.js resources, Tesseract.js 7 worker and English and Simplified Chinese OCR models. The browser can export PDF text, page images and editable DOCX, and recognize images or scanned PDFs while the local GoDocs server is reachable. Settings and Tools show where a conversion runs and let you select an available engine. [Format matrix](docs/FORMATS.md)

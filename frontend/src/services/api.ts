@@ -6,9 +6,16 @@ export interface Format { extension: string; mime: string; category: string; pre
 export interface Operation {
   id: string; inputs: string[]; output: string; engine: string; available: boolean;
   multiple?: boolean; batch?: boolean; parameters?: string[]; limitation?: string
+  providers: Provider[]
 }
-export interface Capabilities { formats: Format[]; operations: Operation[]; ocrLanguages: string[]; office: boolean; uploadBytes: number; maxTextBytes: number }
-export interface TaskRequest { operation: string; documents: string[]; pages?: string; rotation?: number; dpi?: number; language?: string; filename?: string; text?: string; password?: string }
+export type ExecutionTarget = 'native-go' | 'browser-js' | 'browser-wasm' | 'server-wasm' | 'external-cli' | 'external-service'
+export interface Provider {
+  id: string; engine: string; executionTarget: ExecutionTarget; available: boolean; builtin: boolean;
+  experimental?: boolean; unavailableReason?: string; version?: string; inputs?: string[];
+  parameters?: string[]; limitation?: string
+}
+export interface Capabilities { formats: Format[]; operations: Operation[]; ocrLanguages: string[]; office: boolean; editorProvider?: Provider; uploadBytes: number; maxTextBytes: number }
+export interface TaskRequest { operation: string; documents: string[]; providerId?: string; pages?: string; rotation?: number; dpi?: number; language?: string; filename?: string; text?: string; password?: string }
 export interface Task {
   id: string; operation: string; status: string; stage: string; error?: string; name?: string; expires?: string;
   created: string; updated: string; size?: number; inputs: { document: string; version: string; format: string; name: string }[];
@@ -31,6 +38,32 @@ export function errorCode(error: unknown) {
 
 export async function documents(params: Record<string, unknown> = {}, signal?: AbortSignal) {
   return (await http.get<Page<Document>>('/documents', { params, signal })).data
+}
+
+export async function revisionBytes(input: { document: string; version: string; size: number }, signal: AbortSignal) {
+  const path = '/documents/' + encodeURIComponent(input.document) + '/versions/' + encodeURIComponent(input.version) + '/download'
+  const response = await fetch(base + path, { signal, credentials: 'same-origin', redirect: 'error', cache: 'no-store' })
+  if (!response.ok || response.headers.get('etag') !== '"' + input.version + '"' || !response.body) {
+    await response.body?.cancel()
+    throw new Error('revisionUnavailable')
+  }
+  const data = new Uint8Array(input.size)
+  const reader = response.body.getReader()
+  let offset = 0
+  try {
+    for (;;) {
+      const part = await reader.read()
+      if (part.done) break
+      if (part.value.byteLength > data.byteLength - offset) throw new Error('limit')
+      data.set(part.value, offset)
+      offset += part.value.byteLength
+    }
+    if (offset !== input.size) throw new Error('revisionUnavailable')
+    return data
+  } finally {
+    await reader.cancel().catch(() => {})
+    reader.releaseLock()
+  }
 }
 
 export async function uploadFile(file: File, folder: string, signal: AbortSignal, progress: (loaded: number) => void) {

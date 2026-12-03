@@ -1,14 +1,30 @@
-import { useEffect, useEffectEvent, useRef, useState } from 'react'
+import { useEffect, useEffectEvent, useMemo, useRef, useState, useSyncExternalStore } from 'react'
 import type { ReactNode } from 'react'
 import { useTranslation } from 'react-i18next'
 import { active, base, errorCode, http, uploadFile } from '../services/api'
 import type { Capabilities, Page, Task } from '../services/api'
 import { WorkspaceContext } from './workspace'
 import type { UploadItem } from './workspace'
+import { BrowserJobs } from '../features/processing/jobs'
+import { detectProviders, mergeProviders, strategies } from '../features/processing/providers'
+import type { Strategy } from '../features/processing/providers'
+
+function initialStrategy(): Strategy {
+  try {
+    const preferred = localStorage.getItem('godocs.engine.strategy')
+    if (preferred && strategies.includes(preferred as Strategy)) return preferred as Strategy
+  } catch { /* storage is optional */ }
+  return 'builtin'
+}
 
 export function WorkspaceProvider({ children }: { children: ReactNode }) {
   const { t } = useTranslation()
-  const [caps, setCaps] = useState<Capabilities>()
+  const [serverCaps, setCaps] = useState<Capabilities>()
+  const [detected, setDetected] = useState<Awaited<ReturnType<typeof detectProviders>>>()
+  const [deviceJobs] = useState(() => new BrowserJobs())
+  const deviceTasks = useSyncExternalStore(deviceJobs.subscribe,deviceJobs.snapshot)
+  const [strategy,setPreference] = useState(initialStrategy)
+  const caps = useMemo(()=>serverCaps ? mergeProviders(serverCaps,detected) : undefined,[serverCaps,detected])
   const [capError, setCapError] = useState<string>()
   const [taskError, setTaskError] = useState<string>()
   const [tasks, setTasks] = useState<Task[]>([])
@@ -22,6 +38,24 @@ export function WorkspaceProvider({ children }: { children: ReactNode }) {
   const changed = () => setRevision(x => x + 1)
   const notice = (key: string) => setToast({key, time: Date.now()})
   const refreshTasks = () => setTick(x => x + 1)
+
+  function setStrategy(value: Strategy) {
+    setPreference(value)
+    try { localStorage.setItem('godocs.engine.strategy',value) } catch { /* storage is optional */ }
+  }
+
+  useEffect(() => {
+    const controller = new AbortController()
+    void detectProviders(AbortSignal.any([controller.signal, AbortSignal.timeout(10000)])).then(state=>{
+      if (!controller.signal.aborted) setDetected(state)
+    })
+    window.addEventListener('pagehide',deviceJobs.leave)
+    return () => {
+      controller.abort()
+      window.removeEventListener('pagehide',deviceJobs.leave)
+      deviceJobs.leave()
+    }
+  },[deviceJobs])
 
   useEffect(() => {
     const controller = new AbortController()
@@ -130,7 +164,7 @@ export function WorkspaceProvider({ children }: { children: ReactNode }) {
     setUploads(all => all.map(x => x.id === id ? {...x, status: 'queued', loaded: 0, error: undefined} : x))
   }
 
-  return <WorkspaceContext.Provider value={{ caps, capError, tasks, taskError, uploads, revision, addFiles, cancelUpload, retryUpload, refreshTasks, notice, changed }}>
+  return <WorkspaceContext.Provider value={{ caps, capError, tasks, deviceTasks, deviceJobs, strategy, setStrategy, taskError, uploads, revision, addFiles, cancelUpload, retryUpload, refreshTasks, notice, changed }}>
     {children}
     {toast && <div className="toast" role="status">{t(toast.key)}</div>}
   </WorkspaceContext.Provider>

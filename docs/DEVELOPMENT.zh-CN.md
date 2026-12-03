@@ -25,3 +25,9 @@ make -j2 build check
 按[配置指南](CONFIGURATION.zh-CN.md)设置引擎路径，然后运行 `GODOCS_TEST_EXTERNAL=1 go test ./internal/router -run TestExternalConversions -v -count=1`。样例包括带表格、图片和中文的 DOCX、含公式的 XLSX、多页 PPTX 和扫描 PDF。用 `uv run testdata/generate.py` 可重新生成。排查保真度时，使用相同字体与引擎版本，并比较页数、提取文本、OOXML 部件、公式和渲染页。
 
 依赖扫描运行 `go run golang.org/x/vuln/cmd/govulncheck@v1.10.0 ./...` 与 `npm --prefix frontend audit`。PowerShell 用 `$env:NAME = 'value'` 设置环境变量。[前端指南](../frontend/README.zh-CN.md) · [发布指南](RELEASE.zh-CN.md)
+
+## 浏览器处理测试
+
+默认构建后执行 `npm --prefix frontend run test:e2e -- processing.spec.ts`，使用真实的合成 PDF、PNG 和 DOCX。测试可拒绝非 GoDocs Origin 的浏览器请求。重新生成混合识别图片时，将 `GODOCS_TEST_CJK_FONT` 设为已安装 CJK 字体后运行样例生成器。
+
+用 `GODOCS_EXPERIMENTAL_PANDOC=1 make build OUT_DIR=release/pandoc` 创建本地实验构建。设置 `GODOCS_E2E_PANDOC=1` 并用 `GODOCS_E2E_BINARY` 指向实验可执行文件，再运行 `npm --prefix frontend run test:e2e -- processing.spec.ts --grep 'round trips Pandoc'`。实验归档不用于发布流程。[许可证](LICENSES.zh-CN.md)

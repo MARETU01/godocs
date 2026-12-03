@@ -14,6 +14,7 @@ import (
 	"github.com/MARETU01/godocs/internal/engine"
 	"github.com/MARETU01/godocs/internal/engine/onlyoffice"
 	"github.com/MARETU01/godocs/internal/format"
+	"github.com/MARETU01/godocs/internal/model"
 	"github.com/MARETU01/godocs/internal/service"
 	"github.com/gin-gonic/gin"
 )
@@ -99,5 +100,9 @@ func pagination(c *gin.Context) (int, int, bool) {
 
 func (h Handler) Capabilities(c *gin.Context) {
 	office := h.Office.Available(c.Request.Context())
-	c.JSON(200, gin.H{"formats": format.List(office), "operations": h.Registry.Operations(), "ocrLanguages": h.Registry.Languages(), "office": office, "uploadBytes": h.UploadBytes, "maxTextBytes": service.MaxTextBytes})
+	editor := model.Provider{ID: "onlyoffice", Engine: "ONLYOFFICE Docs", Target: "external-service", Available: office}
+	if !office {
+		editor.Unavailable = "engineRequired"
+	}
+	c.JSON(200, gin.H{"formats": format.List(office), "operations": h.Registry.Operations(), "ocrLanguages": h.Registry.Languages(), "office": office, "editorProvider": editor, "uploadBytes": h.UploadBytes, "maxTextBytes": service.MaxTextBytes})
 }

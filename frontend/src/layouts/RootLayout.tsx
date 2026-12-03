@@ -9,10 +9,10 @@ import { active } from '../services/api'
 export function RootLayout({ logout }: { logout?: () => void }) {
   const { t, i18n } = useTranslation()
   const { pathname } = useLocation()
-  const { tasks, uploads } = useWorkspace()
+  const { tasks, uploads, deviceTasks } = useWorkspace()
   const [expanded, setExpanded] = useState(false)
   const current = navigation.find(item => item.path === pathname)
-  const working = tasks.filter(active).length + uploads.filter(x => x.status === 'queued' || x.status === 'running').length
+  const working = tasks.filter(active).length + deviceTasks.filter(active).length + uploads.filter(x => x.status === 'queued' || x.status === 'running').length
   const editor = pathname.startsWith('/editor/')
   return <div className={'app-shell' + (editor ? ' editor-shell' : '')}>
     {!editor && <aside className={'sidebar' + (expanded ? ' menu-open' : '')}>

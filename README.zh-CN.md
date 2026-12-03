@@ -51,3 +51,7 @@ docker compose up -d --build --wait
 [文档索引](docs/README.zh-CN.md) · [开发](docs/DEVELOPMENT.zh-CN.md) · [发布与验证](docs/RELEASE.zh-CN.md) · [故障排查](docs/TROUBLESHOOTING.zh-CN.md)
 
 GoDocs 采用 [MIT 许可证](LICENSE)。依赖和外部引擎适用各自的条款。[第三方许可证](docs/LICENSES.zh-CN.md)
+
+## 在当前设备处理文档
+
+嵌入式发行包提供本地 PDF.js 资源、Tesseract.js 7 Worker 和英文、简体中文模型。只要浏览器能访问本地 GoDocs，即可导出 PDF 文本、页面图片及可编辑 DOCX，并识别图片和扫描 PDF。设置和工具页面显示执行位置，并可选择可用引擎。[格式矩阵](docs/FORMATS.zh-CN.md)

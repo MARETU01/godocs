@@ -11,17 +11,19 @@
 | CSV, TSV | Text | | XLSX via Excelize |
 | PPTX | ONLYOFFICE editor | ONLYOFFICE | PDF, PPT, ODP via LibreOffice. PNG/JPG ZIP via LibreOffice and Poppler. |
 | PPT, ODP | Download | | PPTX via LibreOffice |
-| PDF | PDF.js | ONLYOFFICE PDF editor | PDF pages and document tools via pdfcpu. DOCX, TXT, Markdown, PNG/JPG via Poppler. OCR via Tesseract and Poppler. |
+| PDF | PDF.js | ONLYOFFICE PDF editor | Server PDF tools via pdfcpu. Browser TXT, Markdown, DOCX and PNG/JPG ZIP via PDF.js, with Tesseract.js for scans. CLI options via Poppler and Tesseract. |
 | MD | Live Markdown | CodeMirror | Safe HTML via Goldmark, PDF via LibreOffice, DOCX and EPUB via Pandoc. |
-| TXT | Text | CodeMirror | DOCX via LibreOffice |
+| TXT | Text | CodeMirror | Editable DOCX in the browser or via LibreOffice |
 | HTML, HTM | Source text | | PDF via LibreOffice. HTML to DOCX via Pandoc. |
 | EPUB | Download | | Markdown via Pandoc |
-| PNG, JPG, JPEG, TIFF, TIF | PNG and JPEG in browser | | PDF via pdfcpu. TXT and DOCX via Tesseract. |
-| WEBP | Browser image | | TXT and DOCX via Tesseract |
+| PNG, JPG, JPEG, TIFF, TIF | PNG and JPEG in browser | | PDF via pdfcpu. PNG and JPEG OCR in the browser, with PNG, JPEG and TIFF OCR via Tesseract CLI. |
+| WEBP | Browser image | | TXT and DOCX via browser OCR or Tesseract CLI |
 
 The UI reads the live registry for engine availability. Use its output options, page selection and OCR language list when the adapter supports them. Batches run the same transformation on each source and return a ZIP. PDF merge and image import consume the selection in order and output one PDF.
 
-**PDF to DOCX** uses Poppler’s layout-style text extraction and generates editable Word paragraphs. Blank PDF text pages can use Tesseract when the rasterizer and OCR engine are configured. Scanned and mixed documents depend on OCR quality. Complex tables, graphics, styling and multicolumn reading order can be lost. Use the original PDF for layout-sensitive work.
+**PDF to DOCX** yields editable Word paragraphs. The browser uses the PDF.js text layer, OCR for scanned pages and explicit Word page breaks. The server option uses Poppler and can recognize scans with its configured OCR engine. Complex tables, graphics, styles and multicolumn reading order can be lost.
+
+Local OCR offers English, Simplified Chinese or both. PDF raster export accepts page ranges and 72–250 DPI. Device jobs accept up to 8 files, 32 MiB each, 64 MiB combined input and output, 50 selected PDF pages and 16 million pixels per canvas. The optional Pandoc WASM adapter handles Markdown, DOCX, EPUB and HTML pairs. Converted links and images may require separate handling, and sanitized HTML removes active elements, attributes and image references. [Development](DEVELOPMENT.md)
 
 **Office, HTML and Markdown export** depends on installed fonts and the destination’s expressiveness. The HTML sanitizer removes executable elements, attributes and external resources. Markdown preview handles GFM, math, syntax highlighting and Mermaid. The native export renders GFM with Goldmark. Math and Mermaid in the browser have a wider rendering scope than the native HTML/PDF export. Browser preview accepts workspace image references of the form `/api/v1/documents/<id>/preview`.
 

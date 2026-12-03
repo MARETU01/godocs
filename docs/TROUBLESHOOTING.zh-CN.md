@@ -18,3 +18,7 @@
 ## 容器排查
 
 先查看 `docker compose ps` 和 `docker compose logs --tail 100 godocs`。确认 `GODOCS_PORT` 与容器映射一致。应用直接终止 TLS 时检查 SAN 以及文件读取权限。确认配置挂载源已存在、Office profile 使用独立环境文件并设置强密钥和三个 Origin。[Docker](DOCKER.zh-CN.md) · [日志](LOGGING.zh-CN.md)
+
+## 设备内处理排查
+
+如果设置显示资源缺失，检查同源 `/assets/` 的 HEAD 响应和 WASM MIME 类型，并确认反向代理提供当前二进制对应的资源。设备任务限制体积、页数和像素，可拆分大文件，或选择可用的服务器引擎。刷新或关闭标签页会中断任务。原输入版本仍保留时可重试，结果应在本地 URL 到期前下载。

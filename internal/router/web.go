@@ -47,6 +47,8 @@ func web(assets fs.FS) gin.HandlerFunc {
 		switch path.Ext(name) {
 		case ".js", ".mjs":
 			c.Header("Content-Type", "text/javascript; charset=utf-8")
+			// A same-origin worker gets its policy from its own response.
+			c.Header("Content-Security-Policy", "default-src 'none'; script-src 'self' 'wasm-unsafe-eval'; connect-src 'self'; worker-src 'self'")
 		case ".wasm":
 			c.Header("Content-Type", "application/wasm")
 		default:

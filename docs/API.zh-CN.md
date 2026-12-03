@@ -33,3 +33,9 @@
 转换参数由注册表提供。相应工具会接受 `filename`、`pages`、`rotation`、`dpi`、`language`、`text` 或 `password`。图片渲染支持一个页码或一个连续范围，其余页面工具接受逗号分隔的页码和范围。SSE 会传送当前快照，断线后连接会获取最新状态，也可轮询任务资源。任务状态包括 `queued`、`running`、`succeeded`、`failed`、`cancelled`、`interrupted`。
 
 可通过响应的 `X-Request-ID` 对照调试日志中的路由模板。`/api/v1/health` 成功响应表示应用就绪；上传、保存、下载和转换需分别做冒烟测试。[日志](LOGGING.zh-CN.md)
+
+## 处理引擎
+
+操作顶层的 `available` 和 `engine` 继续描述服务器转换器。`providers` 中的条目包含 `id`、`executionTarget`、引擎和状态，以及可选版本、约束和参数。`editorProvider` 单独描述 ONLYOFFICE。在前端执行检测前，浏览器条目返回 `available:false` 和 `browserCheck`。服务器任务可传 `providerId` 指定服务器转换器，注册表拒绝浏览器 ID。
+
+本地任务经认证的历史版本下载端点读取数据并核对 ETag。可用 SubtleCrypto 时同时核对 SHA-256。结果从设备任务列表下载。GoDocs 没有浏览器结果提交端点。需要纳入工作区时，使用已有的受验证上传入口。
