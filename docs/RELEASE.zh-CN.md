@@ -17,7 +17,7 @@ Python 命令在源码目录运行，最后一个参数是下载的制品目录�
 
 ## 授权发布
 
-获得仓库所有者授权后，选择已有版本 Tag 手动运行并启用 `publish`。工作流在该提交运行标准 CI 和真实 Office 集成，重新校验制品，创建或更新 GitHub Release 草稿，并将 Linux amd64 和 arm64 的 Lightweight 镜像推送到 Docker Hub。镜像使用所选版本标签，附带 OCI SBOM 与 provenance。GitHub Release 草稿由所有者另行审核和发布。Full 镜像公开分发需单独取得所有者授权并审核许可证。[许可证](LICENSES.zh-CN.md)
+推送经仓库所有者授权、属于 main 历史的 `vMAJOR.MINOR.PATCH` 或预发布 Tag 后自动触发发布。补发或重试已有 Tag 时，可选择该 Tag 手动运行 **Build release artifacts** 并启用 `publish`。该提交必须通过标准 CI 和真实 Office 集成。release-draft 任务重新校验制品并创建或更新 GitHub Release 草稿；独立的 docker-publish 任务无需等待归档打包，即可将 Linux amd64 和 arm64 的 Lightweight 镜像推送到 Docker Hub。镜像使用版本标签与 `sha-<commit>` 别名，附带 OCI SBOM 与 provenance。只有已获取 Tag 中数值最大的稳定 SemVer 版本才更新 `latest`，预发布版本及旧版本均不更新。PR、版本发布和手动 CI 执行 Docker 冒烟，普通 main Push 仅运行非 Docker CI 检查。GitHub Release 草稿由所有者另行审核和发布。Full 镜像公开分发需单独取得所有者授权并审核许可证。[许可证](LICENSES.zh-CN.md)
 
 打开 GitHub 仓库的 **Settings → Secrets and variables → Actions → Secrets → New repository secret**，添加以下两项。[GitHub Actions Secrets](https://docs.github.com/en/actions/how-tos/write-workflows/choose-what-workflows-do/use-secrets)
 
@@ -28,7 +28,7 @@ Python 命令在源码目录运行，最后一个参数是下载的制品目录�
 
 GoDocs 默认推送到 `docker.io/<Docker Hub 用户名>/godocs:<版本>`。如需使用组织命名空间或其他镜像名，在 Actions 的 **Variables** 标签添加可选仓库变量 `DOCKERHUB_REPOSITORY`，值填写 `命名空间/仓库名`。令牌须有权向该仓库推送。[Docker Hub 个人访问令牌](https://docs.docker.com/security/access-tokens/personal-access-tokens/)
 
-检测到同版本已公开时，工作流会在更新草稿前失败。镜像推送失败时，Release 保持草稿且工作流失败。解决原因后可对同一 Tag 重试。草稿制品可更新，已有镜像则逐架构核对提交与版本元数据，完全匹配时复用。镜像冲突或状态无法确认时，工作流失败，由所有者检查。公开草稿前确认制品校验清单、镜像架构和证明。[发布工作流](../.github/workflows/release.yml)
+检测到同版本 GitHub Release 已公开时，禁止更新草稿，但不阻止独立的 Docker 任务。镜像推送失败时，即使草稿创建成功，工作流仍失败。解决原因后可对同一 Tag 重试。草稿制品可更新，已有版本镜像则逐架构核对提交与版本元数据，完全匹配时复用。版本镜像冲突或状态无法确认时，工作流失败，由所有者检查。Docker 发布串行执行，从版本镜像清单更新别名，重试也会更新别名；多个版本共用同一提交时，SHA 别名可指向最近一次发布的版本。公开草稿前确认制品校验清单、镜像架构和证明。[发布工作流](../.github/workflows/release.yml)
 
 ## 浏览器资源来源
 
