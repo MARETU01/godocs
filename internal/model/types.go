@@ -32,19 +32,36 @@ const (
 )
 
 type Operation struct {
-	ID         string   `json:"id"`
-	Inputs     []string `json:"inputs"`
-	Output     string   `json:"output"`
-	Engine     string   `json:"engine"`
-	Available  bool     `json:"available"`
-	Multiple   bool     `json:"multiple,omitempty"`
-	Batch      bool     `json:"batch,omitempty"`
-	Parameters []string `json:"parameters,omitempty"`
-	Limitation string   `json:"limitation,omitempty"`
+	ID         string     `json:"id"`
+	Inputs     []string   `json:"inputs"`
+	Output     string     `json:"output"`
+	Engine     string     `json:"engine"`
+	Available  bool       `json:"available"`
+	Multiple   bool       `json:"multiple,omitempty"`
+	Batch      bool       `json:"batch,omitempty"`
+	Parameters []string   `json:"parameters,omitempty"`
+	Limitation string     `json:"limitation,omitempty"`
+	Providers  []Provider `json:"providers"`
+}
+
+// Provider describes an execution option. Browser availability is determined on the device.
+type Provider struct {
+	ID           string   `json:"id"`
+	Engine       string   `json:"engine"`
+	Target       string   `json:"executionTarget"`
+	Version      string   `json:"version,omitempty"`
+	Available    bool     `json:"available"`
+	Builtin      bool     `json:"builtin"`
+	Experimental bool     `json:"experimental,omitempty"`
+	Unavailable  string   `json:"unavailableReason,omitempty"`
+	Inputs       []string `json:"inputs,omitempty"`
+	Parameters   []string `json:"parameters,omitempty"`
+	Limitation   string   `json:"limitation,omitempty"`
 }
 
 type TaskRequest struct {
 	Operation string   `json:"operation"`
+	Provider  string   `json:"providerId,omitempty"`
 	Documents []string `json:"documents"`
 	Pages     string   `json:"pages,omitempty"`
 	Rotation  int      `json:"rotation,omitempty"`

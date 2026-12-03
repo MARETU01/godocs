@@ -25,3 +25,7 @@ Windows amd64（Go 1.27.4、Node 26.14.0）曾以 LibreOffice 26.8.3.1 验证 DO
 - 扩大 OCR、多语言扫描和字体保真语料，验证可搜索 PDF 导出、PDF/A、版式、工作表选择及文档缩略图。
 - 评估可续传上传、汇总配额、主动完整性检查、工作区元数据导入导出以及多用户隔离。
 - 按发布工作流验证 Linux 与 macOS 原生归档，公开分发 Full 前完成所有者授权和许可审查。[发布](RELEASE.zh-CN.md)
+
+## 浏览器文档引擎
+
+默认嵌入构建提供设备内 PDF 提取与导出、图片和 PDF OCR、文本转 DOCX。可选本地 Pandoc 适配器、LibreOffice 和后端 WASI 实验分别设有验收和分发边界。[引擎决策与实测](adr/0003-browser-processing.zh-CN.md)

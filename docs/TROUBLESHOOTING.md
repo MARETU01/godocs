@@ -18,3 +18,7 @@
 ## Container diagnostics
 
 Start with `docker compose ps` and `docker compose logs --tail 100 godocs`. Match `GODOCS_PORT` to the container mapping. For direct TLS confirm the SAN and readable files. Verify the config mount source exists and the Office profile has its env file, strong shared secret and three origins. [Docker](DOCKER.md) · [Logging](LOGGING.md)
+
+## Device processing
+
+If Settings reports a missing resource, check the same-origin `/assets/` HEAD responses and WASM MIME type, and confirm the reverse proxy serves the current binary’s assets. Device jobs set limits on size, pages and pixels. Split a large file or select an available server provider. Refreshing or closing the tab interrupts the job. Retry while the exact revision remains in the workspace, and download the result before the local URL expires.

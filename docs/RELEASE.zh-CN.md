@@ -20,3 +20,7 @@ Python 命令在源码目录运行，最后一个参数是下载的制品目录�
 获得仓库所有者授权后，选择已有版本 Tag 手动运行并启用 `publish`。工作流在该提交运行标准 CI 和真实 Office 集成，重新校验制品，创建或更新 GitHub Release 草稿，再构建带有供应链证明的多架构 Lightweight 镜像。GHCR 只写入对应版本标签，附带 OCI SBOM 与 provenance。所有者审核后才将 GitHub Release 设为公开。Full 镜像用于本地和 CI 验证，公开分发需单独取得所有者授权并审核许可证。[许可证](LICENSES.zh-CN.md)
 
 检测到同版本已公开时，工作流会在更新草稿前失败。镜像推送失败时，Release 保持草稿且工作流失败。解决原因后可对同一 Tag 重试。草稿制品可更新，已有镜像则逐架构核对提交与版本元数据，完全匹配时复用。镜像冲突或状态无法确认时，工作流失败，由所有者检查。公开草稿前确认制品校验清单、镜像架构和证明。[发布工作流](../.github/workflows/release.yml)
+
+## 浏览器资源来源
+
+默认前端构建由 npm 锁定树提供 OCR 模型、LSTM Core、Worker 和 PDF.js 资源并随程序嵌入。请求来自 GoDocs Origin，通过包版本路径或 Vite 哈希缓存。发布工作流固定 `GODOCS_EXPERIMENTAL_PANDOC=0`。默认 SBOM 覆盖随包分发的生产依赖。[许可证](LICENSES.zh-CN.md)

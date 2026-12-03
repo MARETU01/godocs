@@ -11,17 +11,19 @@
 | CSV、TSV | 纯文本 | | Excelize 转 XLSX |
 | PPTX | Office 编辑器 | ONLYOFFICE | LibreOffice 转 PDF、PPT、ODP。LibreOffice 与 Poppler 转 PNG/JPG ZIP。 |
 | PPT、ODP | 下载打开 | | LibreOffice 转 PPTX |
-| PDF | PDF.js | ONLYOFFICE PDF 编辑器 | pdfcpu 页面与文档工具。Poppler 转 DOCX、TXT、Markdown 或图片。Tesseract 与 Poppler 提供 OCR。 |
+| PDF | PDF.js | ONLYOFFICE PDF 编辑器 | pdfcpu 提供服务器 PDF 工具。浏览器通过 PDF.js 导出 TXT、Markdown、DOCX 和 PNG/JPG ZIP，扫描件使用 Tesseract.js。可选 Poppler 和 Tesseract CLI。 |
 | MD | 实时 Markdown | CodeMirror | Goldmark 转安全 HTML，LibreOffice 转 PDF，Pandoc 转 DOCX、EPUB。 |
-| TXT | 纯文本 | CodeMirror | LibreOffice 转 DOCX |
+| TXT | 纯文本 | CodeMirror | 浏览器或 LibreOffice 导出可编辑 DOCX |
 | HTML、HTM | 源码 | | LibreOffice 转 PDF，HTML 可用 Pandoc 转 DOCX。 |
 | EPUB | 下载打开 | | Pandoc 转 Markdown |
-| PNG、JPG、JPEG、TIFF、TIF | 浏览器预览 PNG 和 JPEG | | pdfcpu 转 PDF，Tesseract 转 TXT、DOCX。 |
-| WEBP | 浏览器图片 | | Tesseract 转 TXT、DOCX |
+| PNG、JPG、JPEG、TIFF、TIF | 浏览器预览 PNG 和 JPEG | | pdfcpu 转 PDF。PNG 和 JPEG 支持浏览器 OCR，CLI OCR 支持 PNG、JPEG 和 TIFF。 |
+| WEBP | 浏览器图片 | | 浏览器 OCR 或 Tesseract CLI 导出 TXT、DOCX |
 
 前端通过实际注册表展示可用引擎和参数。批量转换逐个处理文档，返回一个 ZIP。合并 PDF 和图片转 PDF 按所选顺序生成一个文件。
 
-**PDF 转 DOCX** 使用 Poppler 的布局文本提取，生成可编辑的 Word 段落。没有文本层的页面可由已配置的 Tesseract 识别。扫描和混合文档的结果取决于识别质量。复杂表格、图片、样式和多栏阅读顺序可能丢失。
+**PDF 转 DOCX** 生成可编辑的 Word 段落。浏览器使用 PDF.js 文本层、扫描页 OCR 和明确的 Word 分页。服务器选项使用 Poppler，可调用配置好的 OCR 引擎。复杂表格、图片、样式和多栏阅读顺序可能丢失。
+
+本地 OCR 可选英文、简体中文或混合。PDF 图片导出支持页面范围和 72–250 DPI。设备任务最多 8 个文件，每个 32 MiB，总输入和输出各最多 64 MiB，PDF 最多选 50 页，单画布最多 1600 万像素。可选 Pandoc WASM 适配器处理 Markdown、DOCX、EPUB 和 HTML 间已验证的转换。转换后的链接、图片可能需要另行处理，安全 HTML 会移除活动元素、属性和图片引用。[开发指南](DEVELOPMENT.zh-CN.md)
 
 **Office、HTML 与 Markdown 导出**受已安装字体和目标格式影响。HTML 清理器省略活动元素、属性和外部资源。浏览器 Markdown 预览支持 GFM、数学公式、代码高亮和 Mermaid。原生导出由 Goldmark 渲染 GFM，数学与 Mermaid 的显示效果以浏览器预览为准。可以通过 `/api/v1/documents/<id>/preview` 引用工作区内的图片。
 

@@ -95,6 +95,8 @@ func New(s config.Settings) *Registry {
 	images := []string{"png", "jpg", "jpeg", "webp", "tif", "tiff"}
 	add := func(id string, inputs []string, output, engine string, available, multiple, batch bool, limit string, options []string, run func(context.Context, Run) error) {
 		op := model.Operation{ID: id, Inputs: inputs, Output: output, Engine: engine, Available: available, Multiple: multiple, Batch: batch, Parameters: options, Limitation: limit}
+		local := serverProvider(engine, available)
+		op.Providers = append([]model.Provider{local}, browserProviders(id)...)
 		r.operations = append(r.operations, op)
 		r.converters[id] = adapter{op, run}
 	}
@@ -162,6 +164,9 @@ func (r *Registry) Validate(req model.TaskRequest) (Converter, error) {
 		return nil, ErrOptions
 	}
 	o := c.Operation()
+	if req.Provider != "" && req.Provider != o.Providers[0].ID {
+		return nil, ErrOptions
+	}
 	if !o.Available {
 		return nil, ErrUnavailable
 	}

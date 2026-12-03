@@ -7,11 +7,12 @@ import { quickTools } from '../config/features'
 import { useWorkspace } from '../contexts/workspace'
 import { documents } from '../services/api'
 import type { Document } from '../services/api'
+import { defaultProvider } from '../features/processing/providers'
 
 export default function Home() {
   const { t, i18n } = useTranslation()
   const label = useOperationLabel()
-  const { caps, capError, revision } = useWorkspace()
+  const { caps, capError, revision, strategy } = useWorkspace()
   const [recent, setRecent] = useState<Document[]>([])
   const [recentFailure, setRecentFailure] = useState(false)
 
@@ -49,7 +50,7 @@ export default function Home() {
             <div className="tool-top"><span className={'tool-icon ' + tool.color}><FileIcon format={tool.from} /></span><ArrowUpRight size={17} className="tool-arrow" /></div>
             <h3>{label(operation)}</h3>
             <p className="muted">{t('toolHint.' + tool.id)}</p>
-            {!operation.available && <span className="status muted-status">{t('tools.engineRequired')}</span>}
+            {!defaultProvider(operation,strategy)?.available && <span className="status muted-status">{t('tools.engineRequired')}</span>}
           </Link>
         })}
       </div>}

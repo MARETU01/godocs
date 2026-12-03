@@ -21,4 +21,8 @@ The full image aggregates Debian packages, with license notices under `/usr/shar
 
 Archives include available license and notice files shipped with the Go toolchain, locked Go modules and installed production npm dependencies. Container images place the collected texts under `/usr/share/doc/godocs` and Full adds the pinned Pandoc release’s license there.
 
+Browser distribution adds Tesseract.js and its Core under Apache-2.0. The npm model wrappers declare MIT, and the trained model notice is bundled from Tesseract's Apache-2.0 model source. PDF.js is Apache-2.0 and its shipped decoder, character map and font notices are included. The project source retains MIT. [Tesseract model license](https://github.com/tesseract-ocr/tessdata_best/blob/4.1.0/LICENSE) · [PDF.js license](https://github.com/mozilla/pdf.js/blob/master/LICENSE)
+
+The optional Pandoc npm package contains a GPL-2.0-or-later WASM binary and stays outside default releases. A Web Worker or a separate asset does not discharge corresponding-source obligations. LibreOffice and its runtime require a separate review from the MIT ZetaJS glue. PDFium and MuPDF are outside the dependency tree. [Pandoc package licensing](https://github.com/pandoc/pandoc-wasm#license) · [ZetaJS license](https://github.com/allotropia/zetajs/blob/main/LICENSE)
+
 [ONLYOFFICE upstream license](https://github.com/ONLYOFFICE/DocumentServer/blob/master/LICENSE) · [LibreOffice licenses](https://www.libreoffice.org/about-us/licenses/) · [Pandoc distribution](https://pandoc.org/installing.html) · [Tesseract project](https://github.com/tesseract-ocr/tesseract)

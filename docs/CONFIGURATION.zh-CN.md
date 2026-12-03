@@ -28,3 +28,7 @@ Linux CLI 使用 amd64 或 arm64、Landlock ABI 3 以上和 seccomp。Windows �
 ## 部署优先级
 
 从解包目录启动原生归档。显式指定的 `-config` 必须存在。Compose 插值选择镜像与端口映射，只有传入容器的设置影响应用。其他设置使用只读 YAML。由反向代理终止 TLS 时，将 `public_origin` 设为浏览器可见的 HTTPS Origin，并限制上游访问。应用直接启用 HTTP/3 需要 TLS，UDP 和 TCP 使用同一端口。[Docker](DOCKER.zh-CN.md) · [日志](LOGGING.zh-CN.md)
+
+## 浏览器引擎
+
+设备内处理无需新增 YAML 配置。引擎偏好保存在浏览器，每次转换均可覆盖。随包提供的两个 OCR 模型独立于服务器的 `OCR_LANGUAGES` 和 `TESSDATA_PREFIX`。可选 Pandoc 适配器通过构建环境变量 `GODOCS_EXPERIMENTAL_PANDOC=1` 启用。[开发](DEVELOPMENT.zh-CN.md)

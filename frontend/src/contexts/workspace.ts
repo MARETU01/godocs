@@ -1,11 +1,17 @@
 import { createContext, useContext } from 'react'
 import type { Capabilities, Task } from '../services/api'
+import type { BrowserJobs, BrowserTask } from '../features/processing/jobs'
+import type { Strategy } from '../features/processing/providers'
 
 export interface UploadItem { id: number; file: File; folder: string; status: 'queued' | 'running' | 'done' | 'failed' | 'cancelled'; loaded: number; error?: string }
 export interface Workspace {
   caps?: Capabilities;
   capError?: string;
   tasks: Task[];
+  deviceTasks: BrowserTask[];
+  deviceJobs: BrowserJobs;
+  strategy: Strategy;
+  setStrategy(value: Strategy): void;
   taskError?: string;
   uploads: UploadItem[];
   revision: number;

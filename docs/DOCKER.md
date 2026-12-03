@@ -46,3 +46,7 @@ The profile uses ONLYOFFICE Docs 10.0.0 on an internal network. Nginx publishes 
 Keep the Compose project name stable to reuse the named volumes. The default app runs as UID 10001, with a read-only root, bounded tmpfs and CPU, memory and PID limits. Compose grants GoDocs 40 seconds to stop and rotates logs. Monitor the persistent volume separately or enforce a filesystem quota. [Logging](LOGGING.md)
 
 Stop the workspace and Office services before taking a filesystem-consistent copy of the volumes. Preserve `godocs-data`, any `office-data` required by your deployment, deployment config and the secret separately. Back up the current build/tag and tested config before upgrading. For a restore, keep the services stopped, restore into the matching empty volumes with the original ownership, restore config and start. Check document downloads and history before admitting users. `docker compose down` preserves volumes, while `down -v` removes them. CI uses `down -v` only for its disposable project. [Troubleshooting](TROUBLESHOOTING.md)
+
+## Offline processing
+
+Lightweight and Full both include the same browser OCR and PDF assets. An offline client still needs access to its GoDocs origin. Choose Full when you want the server to process jobs in the background or to use its CLI conversions. The Office profile connects the independent editor service. [Formats and engines](FORMATS.md)

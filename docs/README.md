@@ -11,6 +11,7 @@
 
 - [Architecture](ARCHITECTURE.md), [Development and testing](DEVELOPMENT.md), [API](API.md), [Frontend](../frontend/README.md)
 - [Local storage and engine boundaries](adr/0001-local-store-and-engines.md), [Engineering and release decisions](adr/0002-build-and-release.md)
+- [On-device processing, engine studies and measurements](adr/0003-browser-processing.md)
 
 ## Maintain and release
 

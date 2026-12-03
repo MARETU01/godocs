@@ -6,7 +6,8 @@ WORKDIR /src/frontend
 COPY frontend/package*.json frontend/.npmrc ./
 RUN --mount=type=cache,target=/root/.npm npm ci
 COPY scripts/notices.sh /src/notices.sh
-RUN sh /src/notices.sh npm . > /src/npm-notices.txt && test -s /src/npm-notices.txt
+COPY deploy/tessdata.LICENSE /src/tessdata.LICENSE
+RUN sh /src/notices.sh npm . /src/tessdata.LICENSE > /src/npm-notices.txt && test -s /src/npm-notices.txt
 COPY .nvmrc ./
 RUN test "$(node -p process.versions.node)" = "$(cat .nvmrc)" \
     && test "npm@$(npm --version)" = "$(node -p "require('./package.json').packageManager")"

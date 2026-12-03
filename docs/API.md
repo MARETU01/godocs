@@ -36,3 +36,9 @@ Operations enumerate supported fields in `GET /capabilities`. Available options 
 Task states include `queued`, `running`, `succeeded`, `failed`, `cancelled`, and `interrupted`. An SSE connection ends on a terminal state or an idle connection deadline. On reconnect the server sends the latest snapshot. The HTTP task resource is the polling fallback. The queue exposes stages when percentages cannot be obtained.
 
 Use the response’s `X-Request-ID` to correlate failures with the route template in debug logs. A successful `/api/v1/health` response verifies readiness. Run upload, save, download and conversion smoke checks separately. [Logging](LOGGING.md)
+
+## Processing providers
+
+The operation’s top-level `available` and `engine` still describe its server converter. Each `providers` item carries `id`, `executionTarget`, engine and status plus optional versions, constraints and alternate options. `editorProvider` describes ONLYOFFICE separately. Browser descriptors report `available:false` and `browserCheck` until the frontend checks its environment. Server task submissions may include `providerId` for the selected server converter. Browser IDs are rejected by the server registry.
+
+Device jobs read the authenticated historical download route and check its version ETag. The browser checks SHA-256 where SubtleCrypto is available. Browser outputs are downloadable in the device task list. GoDocs has no browser result-submission route. Use the existing validated upload path to keep a local result in the workspace.

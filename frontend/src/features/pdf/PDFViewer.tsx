@@ -1,14 +1,12 @@
 import { ChevronLeft, ChevronRight, Minus, Plus, Search } from 'lucide-react'
-import { getDocument, GlobalWorkerOptions, TextLayer } from 'pdfjs-dist'
+import { TextLayer } from 'pdfjs-dist'
 import type { PDFDocumentProxy } from 'pdfjs-dist'
-import worker from 'pdfjs-dist/build/pdf.worker.min.mjs?url'
 import { useEffect, useRef, useState } from 'react'
 import type { FormEvent } from 'react'
 import { useTranslation } from 'react-i18next'
 import { Alert, Loading } from '../../components/common'
 import 'pdfjs-dist/web/pdf_viewer.css'
-
-GlobalWorkerOptions.workerSrc = worker
+import { loadPDF } from './document'
 
 function PageCanvas({ pdf, page, zoom, thumbnail = false }: {pdf: PDFDocumentProxy; page: number; zoom: number; thumbnail?: boolean}) {
   const canvas = useRef<HTMLCanvasElement>(null)
@@ -64,7 +62,7 @@ export default function PDFViewer({url}: {url: string}) {
 
   useEffect(() => {
     let cancelled = false
-    const loading = getDocument({url, enableXfa:false, disableAutoFetch:true, disableStream:true, useSystemFonts:true, maxImageSize:40_000_000})
+    const loading = loadPDF({url, maxImageSize:40_000_000, canvasMaxAreaInBytes:-1})
     void loading.promise.then(doc => {if(!cancelled)setPDF(doc)}).catch(() => {if(!cancelled)setError('pdfRead')})
     return () => {cancelled=true;searchSerial.current++;void loading.destroy()}
   },[url])
