@@ -62,7 +62,7 @@ export default function PDFViewer({url}: {url: string}) {
 
   useEffect(() => {
     let cancelled = false
-    const loading = loadPDF({url})
+    const loading = loadPDF({url, maxImageSize:40_000_000, canvasMaxAreaInBytes:-1})
     void loading.promise.then(doc => {if(!cancelled)setPDF(doc)}).catch(() => {if(!cancelled)setError('pdfRead')})
     return () => {cancelled=true;searchSerial.current++;void loading.destroy()}
   },[url])

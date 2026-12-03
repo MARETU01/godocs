@@ -20,7 +20,7 @@ There is no measured WASM peak memory in browsers. Browser-visible JavaScript he
 
 ## Windows amd64 measurements
 
-The embedded executable rebuilt from the base commit was 42,792,448 bytes. The default build is 62,270,976 bytes, including 16,484,671 bytes of OCR resources and 2,893,960 bytes of PDF.js supporting assets. The local Pandoc build is 121,047,040 bytes. Its WASM module is 58,580,800 bytes.
+The embedded executable rebuilt from the base commit was 42,792,448 bytes. The default build is 62,271,488 bytes, including 16,484,671 bytes of OCR resources and 2,893,960 bytes of PDF.js supporting assets. The local Pandoc build is 121,047,552 bytes. Its WASM module is 58,580,800 bytes.
 
 One Playwright run measured English OCR initialization and computation at 404 and 207 ms in Chromium and 342 and 180 ms in WebKit. For the optional Markdown-to-DOCX workflow the corresponding times were 504 and 444 ms in Chromium and 1,507 and 509 ms in WebKit. These are observed UI phase durations on synthetic fixtures. Chromium exposed a coarse 10,000,000-byte main-thread JS heap sample.
 
