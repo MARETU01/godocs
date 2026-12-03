@@ -227,17 +227,28 @@ test('pins input revisions and keeps browser jobs available across route changes
   expect(word).not.toContain('A later revision')
 })
 
-test('marks local jobs interrupted on reload and does not accept result uploads',async({page,request,browserName})=>{
-  const source=await upload(request,'Interrupted-'+browserName+'.txt','Interruption fixture')
-  await page.goto('/convert?op=txt-docx&document='+source.id)
-  // Keep the fixed-revision read pending while the tab reloads.
-  await page.route('**/versions/'+source.version.id+'/download',()=>{})
+test('marks local jobs interrupted on reload and does not accept result uploads',async({page,request,browserName},testInfo)=>{
+  const source=await upload(request,`Interrupted-${browserName}-${testInfo.repeatEachIndex}-${testInfo.retry}.txt`,'Interruption fixture')
+  let announce!:()=>void
+  const started=new Promise<void>(resolve=>{announce=resolve})
+  let release!:()=>void
+  const blocked=new Promise<void>(resolve=>{release=resolve})
+  await page.route('**/versions/'+source.version.id+'/download',async route=>{
+    announce()
+    await blocked
+    await route.abort().catch(()=>{})
+  })
   try {
-    await page.getByRole('button',{name:'Start task'}).click()
-    await expect(page.getByText('Reading fixed document revisions')).toBeVisible()
+    const row=await localTask(page,'txt-docx',source.id)
+    await started
+    await expect(page).toHaveURL(/\/tasks\?highlight=device-/)
+    await expect(row.getByText('Reading fixed document revisions')).toBeVisible()
     await page.reload()
     await expect(page.locator('.task-row.highlighted').getByText('Interrupted',{exact:true})).toBeVisible()
-  } finally {await page.unrouteAll({behavior:'ignoreErrors'})}
+  } finally {
+    release()
+    await page.unrouteAll({behavior:'ignoreErrors'})
+  }
   const fabricated=await request.post('/api/v1/tasks/device-fake/result',{data:'untrusted result'})
   expect(fabricated.status()).toBe(404)
 })

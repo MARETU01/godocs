@@ -49,9 +49,11 @@ export function WorkspaceProvider({ children }: { children: ReactNode }) {
     void detectProviders(AbortSignal.any([controller.signal, AbortSignal.timeout(10000)])).then(state=>{
       if (!controller.signal.aborted) setDetected(state)
     })
+    window.addEventListener('beforeunload',deviceJobs.checkpoint)
     window.addEventListener('pagehide',deviceJobs.leave)
     return () => {
       controller.abort()
+      window.removeEventListener('beforeunload',deviceJobs.checkpoint)
       window.removeEventListener('pagehide',deviceJobs.leave)
       deviceJobs.leave()
     }

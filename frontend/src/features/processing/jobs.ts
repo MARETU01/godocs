@@ -12,6 +12,7 @@ export interface BrowserTask extends Task {
 
 const historyKey = 'godocs.device.tasks.v1'
 const closedKey = 'godocs.device.interrupted.v1'
+const navigationKey = 'godocs.device.navigation.v1'
 const errorCodes = new Set(['format','invalid','processing','limit','noText','localTimeout','revisionUnavailable','unavailable'])
 const interrupted = (task: BrowserTask): BrowserTask => {
   const status = task.status === 'running' || task.status === 'queued' ? 'interrupted' : task.status
@@ -32,11 +33,15 @@ export class BrowserJobs {
   private listeners = new Set<() => void>()
   private running?: {id:string; controller:AbortController}
   private downloads = new Map<string,{url:string; timer:number}>()
+  private navigating = new Set<string>()
 
   constructor() {
     let list: BrowserTask[] = []
     try {
-      const prior = read(sessionStorage, historyKey)
+      const navigating = new Set(read(sessionStorage, navigationKey).map(task=>task.id))
+      const prior = read(sessionStorage, historyKey).map(task=>
+        navigating.has(task.id) && task.status === 'failed' ? {...task,status:'interrupted',error:undefined} : task,
+      )
       const closed = read(localStorage, closedKey)
       list = [...prior,...closed.filter(entry=>!prior.some(task=>task.id===entry.id))].slice(0,12)
     } catch { /* storage may be disabled */ }
@@ -135,16 +140,33 @@ export class BrowserJobs {
     })
   }
 
-  leave = () => {
+  // WebKit can reject a navigation-aborted fetch before pagehide. Save only
+  // the identity of active jobs ahead of that rejection. A cancelled browser
+  // navigation leaves the live queue and its workers running.
+  checkpoint = () => {
     const pending = this.tasks.filter(task=>task.status==='queued'||task.status==='running')
+    this.navigating = new Set(pending.map(task=>task.id))
+    try {
+      sessionStorage.setItem(navigationKey,JSON.stringify(pending.map(
+        ({id,operation})=>({id,operation,device:true,inputs:[]}),
+      )))
+    } catch { /* storage may be disabled */ }
+  }
+
+  leave = () => {
+    const pending = this.tasks.filter(task=>task.status==='queued'||task.status==='running' ||
+      task.status==='failed' && this.navigating.has(task.id))
+    const pendingIds = new Set(pending.map(task=>task.id))
     if (pending.length) {
       try {
-        const marker = pending.map(task=>({...interrupted(task),inputs:[],replay:undefined}))
+        const marker = pending.map(({id,operation,created,updated})=>({
+          id,operation,created,updated,device:true,status:'interrupted',stage:'queued',inputs:[],
+        }))
         const previous = read(localStorage,closedKey)
         localStorage.setItem(closedKey,JSON.stringify([...marker,...previous.filter(task=>!marker.some(item=>item.id===task.id))].slice(0,12)))
       } catch { /* storage may be disabled */ }
     }
-    this.publish(this.tasks.map(task=>task.status==='queued'||task.status==='running' ? interrupted(task) : task))
+    this.publish(this.tasks.map(task=>pendingIds.has(task.id) ? {...task,status:'interrupted',error:undefined} : task))
     this.running?.controller.abort(new Error('interrupted'))
     for (const id of this.downloads.keys()) this.expend(id)
   }

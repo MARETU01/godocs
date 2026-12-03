@@ -54,6 +54,22 @@ describe('device queue',()=>{
     expect(new BrowserJobs().snapshot()[0]).toMatchObject({status:'interrupted',inputs:[]})
   })
 
+  it('restores interruption when navigation rejects the active download before pagehide',async()=>{
+    let reject!: (error: Error)=>void
+    run.mockImplementationOnce(()=>new Promise((_resolve,fail)=>{reject=fail}))
+    const jobs = new BrowserJobs()
+    jobs.add(request)
+    await vi.waitFor(()=>expect(run).toHaveBeenCalledTimes(1))
+    jobs.checkpoint()
+    expect(jobs.snapshot()[0]?.status).toBe('running')
+    reject(new Error('revisionUnavailable'))
+    await vi.waitFor(()=>expect(jobs.snapshot()[0]?.status).toBe('failed'))
+    expect(new BrowserJobs().snapshot()[0]).toMatchObject({status:'interrupted',error:undefined})
+    jobs.leave()
+    sessionStorage.clear()
+    expect(new BrowserJobs().snapshot()[0]).toMatchObject({status:'interrupted',inputs:[]})
+  })
+
   it('rejects oversized inputs before calling the download or engine',()=>{
     const jobs = new BrowserJobs()
     const input = {...request.inputs[0]!,size:33*1024*1024}

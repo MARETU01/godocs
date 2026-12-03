@@ -42,7 +42,14 @@ export async function documents(params: Record<string, unknown> = {}, signal?: A
 
 export async function revisionBytes(input: { document: string; version: string; size: number }, signal: AbortSignal) {
   const path = '/documents/' + encodeURIComponent(input.document) + '/versions/' + encodeURIComponent(input.version) + '/download'
-  const response = await fetch(base + path, { signal, credentials: 'same-origin', redirect: 'error', cache: 'no-store' })
+  async function transfer<T>(result: Promise<T>) {
+    try { return await result }
+    catch {
+      signal.throwIfAborted()
+      throw new Error('interrupted')
+    }
+  }
+  const response = await transfer(fetch(base + path, { signal, credentials: 'same-origin', redirect: 'error', cache: 'no-store' }))
   if (!response.ok || response.headers.get('etag') !== '"' + input.version + '"' || !response.body) {
     await response.body?.cancel()
     throw new Error('revisionUnavailable')
@@ -52,7 +59,7 @@ export async function revisionBytes(input: { document: string; version: string; 
   let offset = 0
   try {
     for (;;) {
-      const part = await reader.read()
+      const part = await transfer(reader.read())
       if (part.done) break
       if (part.value.byteLength > data.byteLength - offset) throw new Error('limit')
       data.set(part.value, offset)
