@@ -4,10 +4,12 @@ import (
 	"io"
 	"mime"
 	"net/http"
+	"net/url"
 	"os"
 	"path"
 	"strings"
 
+	"github.com/MARETU01/godocs/internal/engine/onlyoffice"
 	"github.com/MARETU01/godocs/internal/format"
 	"github.com/MARETU01/godocs/internal/model"
 	"github.com/MARETU01/godocs/internal/service"
@@ -246,15 +248,16 @@ func sendFile(c *gin.Context, f *os.File, name, kind string, v model.Version, in
 	http.ServeContent(c.Writer, c.Request, path.Base(name), v.Created, f)
 }
 
-func (h Handler) EditorSession(c *gin.Context) {
+func (h Handler) EditorSession(c *gin.Context, origin *url.URL) {
 	var req struct {
 		Document string `json:"document"`
 		Language string `json:"language"`
+		Mode     string `json:"mode"`
 	}
 	if !decode(c, &req) {
 		return
 	}
-	settings, err := h.Office.Create(c.Request.Context(), req.Document, req.Language)
+	settings, err := h.Office.Create(c.Request.Context(), req.Document, req.Language, onlyoffice.SessionOptions{Mode: req.Mode, Origin: origin})
 	if err != nil {
 		h.fail(c, err)
 		return
@@ -271,6 +274,15 @@ func (h Handler) EditorFile(c *gin.Context) {
 	defer f.Close()
 	entry, _ := format.Lookup(doc.Format)
 	sendFile(c, f, doc.Name, entry.MIME, v, false)
+}
+
+func (h Handler) EditorStatus(c *gin.Context) {
+	status, err := h.Office.Status(c.Param("session"))
+	if err != nil {
+		h.fail(c, err)
+		return
+	}
+	c.JSON(200, status)
 }
 
 func taskMIME(name string) string {

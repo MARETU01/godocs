@@ -8,7 +8,7 @@
 | --- | --- |
 | `GET /health`、`GET /auth` | 存活状态、是否需要密码及认证状态 |
 | `POST /auth/login`、`POST /auth/logout` | 登录请求为 `{"password":"…"}` |
-| `GET /capabilities`、`GET /settings` | 格式、操作、参数、OCR 语言及限制 |
+| `GET /capabilities`、`GET /settings` | 格式能力、引擎运行状态、操作、OCR 语言、限制及可公开的运行配置 |
 | `GET /documents` | `folder`、`q`、`format`、`sort`、`recent`、`recursive`、`offset`、`limit`，返回 `{items,total}` |
 | `POST /documents` | `{name,folder,kind}`，`kind` 为 `file` 或 `folder` |
 | `POST /uploads?name=…&folder=…&parents=true` | 文件原始请求体，可自动创建父目录 |
@@ -21,8 +21,9 @@
 | `GET /documents/:id/versions` | 版本历史，最新在前 |
 | `GET /documents/:id/versions/:version/download` | 下载历史版本 |
 | `POST /documents/:id/versions/:version/restore` | 使用当前 `If-Match` 恢复 |
-| `POST /editors/sessions` | `{document,language}`，返回签名编辑器配置和脚本地址 |
-| `GET /editors/onlyoffice/files/:session`、`POST /editors/onlyoffice/callback/:session` | 引擎短期文件令牌与签名回调 |
+| `POST /editors/sessions` | `{document,language,mode}`，`mode` 支持 `view`、`edit`。省略时沿用 `edit`。返回 `script`、`config`、`session` 与 `revision`。 |
+| `GET /editors/sessions/:session` | 当前会话已发布的 GoDocs 版本，以及保存被拒绝时的 `failed` 状态。 |
+| `GET /editors/onlyoffice/files/:session`、`POST /editors/onlyoffice/callback/:session` | 引擎短期文件令牌与签名回调。托管 Compose 仅在内部监听提供这两条路径。 |
 | `POST /conversions`、`POST /pdf`、`POST /ocr` | `{operation,documents,...参数}`，`documents` 是有序 ID 数组，返回 HTTP 202 |
 | `GET /tasks`、`GET /tasks/:id` | 任务分页列表或单项状态 |
 | `GET /tasks/:id/events`、`GET /tasks/:id/result` | SSE 任务事件和结果下载 |

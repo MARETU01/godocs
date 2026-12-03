@@ -39,7 +39,7 @@ GitHub Actions 的轻量与完整 Compose 冒烟均通过。完整模式验证�
 - Exercise OCR accuracy, multilingual scans and font fidelity on a larger corpus. Add searchable PDF export when a verified implementation is integrated.
 - Expand engine options to validated PDF/A, page layout and selected sheet controls, and improve Office preview and workbench thumbnails.
 - Evaluate resumable uploads, aggregate file quotas, proactive corruption checks, import/export of workspace metadata and optional multi-user isolation.
-- Validate release archives on native macOS and Linux, and complete owner-approved third-party distribution review.
+- Validate the versioned Compose bundle and complete the owner's third-party distribution review before image publication.
 
 ## Browser document engines
 

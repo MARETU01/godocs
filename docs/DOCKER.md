@@ -2,51 +2,70 @@
 
 [简体中文](DOCKER.zh-CN.md)
 
-## Build locally
+## Start GoDocs
 
-From the repository root, use Docker with Buildx and Compose v2.24.4 or later for the merge overrides. The default deployment builds `godocs-local:lightweight` and listens on [127.0.0.1:9816](http://127.0.0.1:9816).
+Run from the repository root with Docker, Buildx and Compose v2.24.4 or later.
 
-```sh
+~~~sh
 docker compose up -d --build --wait
-docker compose logs --tail 100 godocs
-```
+~~~
 
-For native CLI processing, build Full with `GODOCS_IMAGE_TARGET=full docker compose up -d --build --wait`. In PowerShell set `$env:GODOCS_IMAGE_TARGET = 'full'` first. Full adds LibreOffice, Pandoc, Poppler, Tesseract, CJK fonts and English and Simplified Chinese models. The Linux host kernel must support seccomp and Landlock ABI 3+ for CLI processing. Both GoDocs image targets build for linux/amd64 and linux/arm64.
+Open [http://localhost:9816](http://localhost:9816). The first boot waits for the pinned official ONLYOFFICE Docs service to initialize. Browser assets, editing traffic and WebSockets go through `/office/` on the GoDocs port. The Office container joins an internal network. The app also contains LibreOffice, Pandoc, Poppler, Tesseract, CJK fonts and browser processing assets.
 
-## Configuration and existing images
+An unpacked GitHub Release Compose archive uses its versioned image and can be started with `docker compose up -d --wait`. From a repository checkout use the prebuilt override. Choose a version that includes this stack.
 
-Copy [the app environment example](../.env.example) to `.env` for local settings. `GODOCS_HOST_PORT` is the published port. `GODOCS_PORT` changes both the container's mapped port and the GoDocs listener. Set the port through Compose even if a mounted YAML file sets it. For custom YAML, copy [the template](../config/config.yaml), set `GODOCS_CONFIG_PATH` to the file and run:
+~~~sh
+GODOCS_IMAGE=maretu01/godocs:vX.Y.Z docker compose -f compose.yaml -f compose.image.yaml up -d --wait
+~~~
 
-```sh
-docker compose -f compose.yaml -f compose.config.yaml up -d --build --wait
-```
+For PowerShell, set `$env:GODOCS_IMAGE = 'maretu01/godocs:vX.Y.Z'` before running Compose. Omitting the image in the override uses the Docker Hub stable alias.
 
-Compose mounts it read-only at `/app/config/config.yaml` and fails if the source path is absent. Keep `host: 0.0.0.0` and `data_dir: /app/data` for this deployment. If TLS terminates at GoDocs, mount readable certificate/key files separately and configure their container paths. The binary health probe follows the configured listener and verifies TLS against the configured certificate and its SAN. The base Compose file publishes TCP only. Explicitly map UDP on the same port to expose application HTTP/3, or terminate HTTP/3 at the proxy. [Configuration](CONFIGURATION.md)
+## Configure ports, storage and resources
 
-For a published GoDocs image on Docker Hub, set `GODOCS_IMAGE` to its confirmed tag or digest, then start Compose. The default image name is `docker.io/<Docker Hub username>/godocs:<version>`.
+The default host binding is IPv4 loopback. For a different local port, or to publish on a specific LAN address, set these optional Compose variables in your environment or `.env`. The example expects the host to own the specified IP and assumes HTTPS terminates upstream for remote use.
 
-```sh
-docker compose -f compose.yaml -f compose.image.yaml up -d --wait
-```
+~~~dotenv
+GODOCS_BIND_ADDRESS=192.168.1.20
+GODOCS_HOST_PORT=9826
+GODOCS_PASSWORD=replace-with-a-unique-password
+GODOCS_PUBLIC_ORIGIN=https://docs.example.net
+~~~
 
-The image override removes the source build and pulls the selected image. If you use both overrides, supply both files after `compose.yaml`. Only Lightweight is eligible for release workflow publication. [Release guide](RELEASE.md)
+Keep `GODOCS_PORT=9816` and `GODOCS_HOST=0.0.0.0` for the container listener unless internal routing requires a change. Use `::1` for a host with IPv6 loopback enabled. The YAML override accepts a mounted configuration file via `GODOCS_CONFIG_PATH`. Its Compose invocation is `docker compose -f compose.yaml -f compose.config.yaml up -d --build --wait`. The image and config overrides can be used together.
 
-## Office profile
+For a bind mount, set `GODOCS_DATA_MOUNT=/srv/godocs/data`. Prepare the directory for UID/GID 10001 with read, write and search permissions. A named volume initially uses the image directory permissions. Start with at least 6 GiB of memory available to Docker and 40 GB of disk for the stack and workspace. For regular use, allow 8 GiB or more and four CPU cores. These are planning estimates based on the [upstream Docs requirements](https://helpcenter.onlyoffice.com/docs/installation/community/docker/sys-reqs) and Compose limits. Resource limits can be changed with the memory and CPU variables in [.env.example](../.env.example). The official pinned Docs image includes linux/amd64 and linux/arm64. CLI sandboxing requires seccomp and Landlock ABI 3 or newer on the Docker host.
 
-Copy [.env.office.example](../.env.office.example) to `.env.office`; replace the blank secret with a strong, unique secret of at least 32 bytes. Supply both environment files if you keep common settings separately.
+## Use HTTPS
 
-```sh
-docker compose --env-file .env.office --profile office up -d --build --wait
-```
+Set the full browser origin and terminate TLS at a reverse proxy. Keep the container mapping on loopback if the proxy runs on the same host. For a containerized proxy, restrict what can reach the GoDocs listener. Example Caddy configuration on the Docker host:
 
-The profile uses ONLYOFFICE Docs 10.0.0 on an internal network. Nginx publishes the browser endpoint at loopback port 9817 and starts after Docs is healthy. GoDocs reaches Docs at `http://onlyoffice`. Docs calls `http://godocs:9816`. If the ports or public endpoints change, update the relevant origins too and check image availability for the deployment architecture. Use trusted HTTPS proxies for remote access. [Editor integration](EDITORS.md)
+~~~caddyfile
+docs.example.net {
+    reverse_proxy 127.0.0.1:9816
+}
+~~~
 
-## Upgrade, backup and restore
+The proxy must preserve the browser Host and support WebSocket upgrades. A trusted proxy CIDR is optional if you configure the public origin. If you rely on forwarded host and scheme, configure only the directly connected proxy addresses and ensure the proxy overwrites the headers. Direct application TLS is available with mounted certificates. For direct HTTP/3, add a UDP mapping via a Compose override. [Configuration](CONFIGURATION.md) · [Security](SECURITY.md)
 
-Keep the Compose project name stable to reuse the named volumes. The default app runs as UID 10001, with a read-only root, bounded tmpfs and CPU, memory and PID limits. Compose grants GoDocs 40 seconds to stop and rotates logs. Monitor the persistent volume separately or enforce a filesystem quota. [Logging](LOGGING.md)
+## Backup, upgrade and restore
 
-Stop the workspace and Office services before taking a filesystem-consistent copy of the volumes. Preserve `godocs-data`, any `office-data` required by your deployment, deployment config and the secret separately. Back up the current build/tag and tested config before upgrading. For a restore, keep the services stopped, restore into the matching empty volumes with the original ownership, restore config and start. Check document downloads and history before admitting users. `docker compose down` preserves volumes, while `down -v` removes them. CI uses `down -v` only for its disposable project. [Troubleshooting](TROUBLESHOOTING.md)
+Use the same Compose project name during upgrade to retain `godocs-data` and `office-data`. Run `docker compose ls` and `docker volume ls` to identify the current project and volumes. Close active editors and wait until GoDocs shows the new saved versions. Stop the stack before making a consistent backup of the app data, the protected `office-key` volume and the Docs volumes `office-data`, `office-runtime` and `office-database`. Back up config, mount definitions and external secrets separately. Protect backup files and their keys.
 
-## Offline processing
+For instance, from a POSIX shell, back up a stopped named data volume by replacing the source name with the one from inspection and using a private backup directory.
 
-Lightweight and Full both include the browser builds of Pandoc and LibreOffice, OCR models and PDF assets. A client can convert without internet access when it can reach its GoDocs origin. Choose Full for background server jobs and additional CLI formats. The Office profile connects the independent editor service. [Formats and engines](FORMATS.md)
+~~~sh
+docker run --rm --mount type=volume,src=godocs_godocs-data,dst=/data,readonly \
+  --mount "type=bind,src=$PWD/backup,dst=/backup" alpine:3.22 \
+  tar -czf /backup/godocs-data.tar.gz -C /data .
+~~~
+
+To restore, unpack each archive into its own empty volume while services are stopped, preserving ownership and permissions. Keep app data and its key from the same backup. Validate downloads, history and editor access before changing production traffic. For rollback, use the old Compose files and image tags with a pre-upgrade backup if the restored service expects an older data format. Use `docker compose down` without volume deletion during an upgrade.
+
+### Migrate an existing deployment
+
+1. Keep the project name and existing app volume or bind mount. The document catalog, IDs, versions, folders and tasks use their current paths.
+2. Remove the old target selector, Office profile flag and second host port. Remove the old browser, internal and callback origins for a Compose-managed Office service. Keep port, password, TLS, upload, worker and storage settings that still apply. Consolidate the settings you need from the previous Office environment file.
+3. If the old deployment used a JWT key, supply that key to GoDocs for the first managed start via `GODOCS_ONLYOFFICE_SECRET_FILE` or the existing `GODOCS_ONLYOFFICE_SECRET` variable. The managed service stores the existing value and uses it across recreation. Later starts can omit the supplied key. For an external Office operator keep the existing external origins and JWT sharing in that deployment's configuration.
+4. Start the new stack and verify all services, then remove the obsolete Office proxy container with `docker compose up -d --wait --remove-orphans` after confirming the project name. Backups and named volumes stay separate from orphaned containers.
+
+If a key file is damaged or permissions become too broad, restore the known-good key and its private permissions. To rotate intentionally, close active editors, stop both services, back up the present Office key, replace the shared file with a newly generated key owned by UID/GID 10001 and mode `0600`, update any external copy, then recreate both services. Existing session tokens expire or must be reopened after rotation. [Editor integration](EDITORS.md) · [Troubleshooting](TROUBLESHOOTING.md)

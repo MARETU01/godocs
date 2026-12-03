@@ -49,7 +49,7 @@ function PageCanvas({ pdf, page, zoom, thumbnail = false }: {pdf: PDFDocumentPro
   return <>{error ? <Alert code="processing" /> : null}<div className="pdf-page" aria-hidden={thumbnail || undefined}><canvas ref={canvas} />{!thumbnail && <div ref={text} className="textLayer" />}</div></>
 }
 
-export default function PDFViewer({url}: {url: string}) {
+export default function PDFViewer({source}: {source: string | Blob}) {
   const {t} = useTranslation()
   const [pdf,setPDF] = useState<PDFDocumentProxy>()
   const [page,setPage] = useState(1)
@@ -62,10 +62,18 @@ export default function PDFViewer({url}: {url: string}) {
 
   useEffect(() => {
     let cancelled = false
-    const loading = loadPDF({url, maxImageSize:40_000_000, canvasMaxAreaInBytes:-1})
-    void loading.promise.then(doc => {if(!cancelled)setPDF(doc)}).catch(() => {if(!cancelled)setError('pdfRead')})
-    return () => {cancelled=true;searchSerial.current++;void loading.destroy()}
-  },[url])
+    let loading: ReturnType<typeof loadPDF> | undefined
+    setPDF(undefined)
+    setError(undefined)
+    void (async () => {
+      const input = typeof source === 'string' ? {url:source} : {data:await source.arrayBuffer()}
+      if (cancelled) return
+      loading = loadPDF({...input,maxImageSize:40_000_000,canvasMaxAreaInBytes:-1})
+      const doc = await loading.promise
+      if (!cancelled) setPDF(doc)
+    })().catch(() => {if (!cancelled) setError('pdfRead')})
+    return () => {cancelled=true;searchSerial.current++;void loading?.destroy()}
+  },[source])
 
   async function search(event: FormEvent) {
     event.preventDefault()

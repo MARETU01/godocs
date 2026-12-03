@@ -7,7 +7,6 @@ import (
 	"io"
 	"net"
 	"net/http"
-	"net/url"
 	"strings"
 	"sync"
 	"time"
@@ -28,14 +27,14 @@ type attempts struct {
 type auth struct {
 	enabled  bool
 	hash     [32]byte
-	origin   *url.URL
+	origin   workspaceOrigin
 	mu       sync.Mutex
 	sessions map[string]time.Time
 	attempts map[string]attempts
 	global   attempts
 }
 
-func makeAuth(password string, origin *url.URL) *auth {
+func makeAuth(password string, origin workspaceOrigin) *auth {
 	return &auth{enabled: password != "", hash: sha256.Sum256([]byte(password)), origin: origin, sessions: map[string]time.Time{}, attempts: map[string]attempts{}}
 }
 
@@ -72,17 +71,7 @@ func (a *auth) sameOrigin(c *gin.Context) {
 	if origin == "" {
 		return
 	}
-	expected := a.origin
-	if expected == nil {
-		scheme := "http"
-		if c.Request.TLS != nil {
-			scheme = "https"
-		}
-		expected = &url.URL{Scheme: scheme, Host: c.Request.Host}
-	}
-	u, err := url.Parse(origin)
-	if err != nil || u.User != nil || u.Path != "" || u.RawQuery != "" || u.ForceQuery || u.Fragment != "" ||
-		u.Scheme != expected.Scheme || !strings.EqualFold(u.Host, expected.Host) {
+	if !matchesOrigin(origin, a.origin.forRequest(c.Request)) {
 		handler.Error(c, 403, "forbidden", "Cross-origin request blocked.")
 	}
 }
@@ -156,7 +145,8 @@ func (a *auth) login(c *gin.Context) {
 	c.JSON(200, gin.H{"required": true, "authenticated": true})
 }
 func (a *auth) cookie(c *gin.Context, id string, age int) {
-	http.SetCookie(c.Writer, &http.Cookie{Name: cookieName, Value: id, Path: "/", HttpOnly: true, Secure: c.Request.TLS != nil || a.origin != nil && a.origin.Scheme == "https", SameSite: http.SameSiteStrictMode, MaxAge: age})
+	origin := a.origin.forRequest(c.Request)
+	http.SetCookie(c.Writer, &http.Cookie{Name: cookieName, Value: id, Path: "/", HttpOnly: true, Secure: c.Request.TLS != nil || origin != nil && origin.Scheme == "https", SameSite: http.SameSiteStrictMode, MaxAge: age})
 }
 func (a *auth) logout(c *gin.Context) {
 	if id, err := c.Cookie(cookieName); err == nil {

@@ -1,58 +1,94 @@
 name: GoDocs Docker smoke
-description: Exercise an isolated Compose deployment and verify its saved data across recreation
-inputs:
-  target:
-    description: Docker build target
-    required: true
+description: Exercise a disposable default stack, live editors and persistence across recreation
 runs:
   using: composite
   steps:
     - shell: bash
       run: echo "COMPOSE_PROJECT_NAME=godocs-smoke-${GITHUB_RUN_ID}-${GITHUB_RUN_ATTEMPT}" >> "$GITHUB_ENV"
-    - name: Start and exercise Compose
+    - if: runner.arch == 'X64'
       shell: bash
-      env:
-        GODOCS_IMAGE_TARGET: ${{ inputs.target }}
-        GODOCS_PORT: '9826'
-        GODOCS_SMOKE_FULL: ${{ inputs.target == 'full' && '1' || '0' }}
+      run: |
+        node scripts/build.mjs deps
+        npm --prefix frontend exec -- playwright install --with-deps --only-shell chromium
+    - name: Verify first boot, native conversions and default port
+      shell: bash
       run: |
         set -euo pipefail
-        state=$(mktemp)
-        trap 'rm -f "$state"' EXIT
-        rm -f "$state"
+        state="$RUNNER_TEMP/godocs-smoke-$GITHUB_RUN_ATTEMPT.json"
+        test ! -e .env
         docker compose config --quiet
-        docker compose up --no-build -d --wait --wait-timeout 120
+        docker compose -f compose.yaml -f compose.image.yaml config --quiet
+        docker compose up --no-build -d --wait --wait-timeout 420
+        test "$(docker compose port godocs 9816)" = "127.0.0.1:9816"
+        docker inspect "$(docker compose ps -q onlyoffice)" --format '{{range .HostConfig.PortBindings}}{{.}}{{end}}' | grep -qx ''
+        curl -fsS http://localhost:9816/office/web-apps/apps/api/documents/api.js -o /dev/null
         node scripts/smoke.mjs seed "$state"
-        docker compose restart godocs
-        docker compose up --no-build -d --wait --wait-timeout 120
-        node scripts/smoke.mjs verify "$state"
-        docker compose up --no-build --force-recreate -d --wait --wait-timeout 120
-        node scripts/smoke.mjs verify "$state"
-    - name: Verify non-default HTTPS health check
-      if: inputs.target == 'lightweight'
+    - name: Edit, save, download and reopen Office formats at the default endpoint
+      if: runner.arch == 'X64'
       shell: bash
+      env:
+        GODOCS_E2E_BASE_URL: http://localhost:9816
+      run: |
+        export GODOCS_E2E_SAVED_OFFICE="$RUNNER_TEMP/godocs-office-$GITHUB_RUN_ATTEMPT.jsonl"
+        npm --prefix frontend run test:e2e -- --project=chromium office.spec.ts --trace=off
+    - name: Restart both services, recreate at a different address, and verify persistence
+      shell: bash
+      run: |
+        set -euo pipefail
+        state="$RUNNER_TEMP/godocs-smoke-$GITHUB_RUN_ATTEMPT.json"
+        keyDigest() {
+          docker compose exec -T godocs sha256sum /run/godocs-office/jwt | cut -d ' ' -f 1
+        }
+        initial=$(keyDigest)
+        test ${#initial} = 64
+        docker compose restart
+        docker compose up --no-build -d --wait --wait-timeout 420
+        test "$(keyDigest)" = "$initial"
+        node scripts/smoke.mjs verify "$state"
+        export GODOCS_BIND_ADDRESS=127.0.0.2 GODOCS_HOST_PORT=9826 GODOCS_PORT=9827
+        docker compose up --no-build --force-recreate -d --wait --wait-timeout 420
+        test "$(keyDigest)" = "$initial"
+        test "$(docker compose port godocs 9827)" = "127.0.0.2:9826"
+        curl -fsS http://127.0.0.2:9826/office/web-apps/apps/api/documents/api.js -o /dev/null
+        GODOCS_SMOKE_URL=http://127.0.0.2:9826 node scripts/smoke.mjs verify "$state"
+        if [[ "$RUNNER_ARCH" == X64 ]]; then
+          GODOCS_SMOKE_URL=http://127.0.0.2:9826 node scripts/smoke.mjs verify-office "$RUNNER_TEMP/godocs-office-$GITHUB_RUN_ATTEMPT.jsonl"
+        fi
+    - name: Verify real Office callbacks and assets at the custom address
+      if: runner.arch == 'X64'
+      shell: bash
+      env:
+        GODOCS_E2E_BASE_URL: http://127.0.0.2:9826
+      run: npm --prefix frontend run test:e2e -- --project=chromium office.spec.ts --trace=off
+    - name: Verify the editor through a custom HTTPS origin
+      if: runner.arch == 'X64'
+      shell: bash
+      env:
+        GODOCS_BIND_ADDRESS: 127.0.0.2
+        GODOCS_HOST_PORT: '9826'
+        GODOCS_PORT: '9827'
+        GODOCS_PUBLIC_ORIGIN: https://docs.godocs.test:9443
+        GODOCS_E2E_BASE_URL: https://docs.godocs.test:9443
+        GODOCS_E2E_TEST_CERT: '1'
       run: |
         set -euo pipefail
         certs=$(mktemp -d)
-        name="$COMPOSE_PROJECT_NAME-tls"
-        trap 'docker rm -f "$name" >/dev/null 2>&1 || true; rm -f "$certs/cert.pem" "$certs/key.pem"; rmdir "$certs"' EXIT
-        openssl req -x509 -newkey rsa:2048 -noenc -days 1 -subj /CN=smoke.invalid \
-          -addext subjectAltName=DNS:smoke.invalid -keyout "$certs/key.pem" -out "$certs/cert.pem"
-        chmod 755 "$certs"
-        chmod 644 "$certs/cert.pem" "$certs/key.pem"
-        docker run --name "$name" --read-only --cap-drop ALL --security-opt no-new-privileges \
-          --tmpfs /app/data:uid=10001,gid=10001,mode=0700 --mount "type=bind,src=$certs,dst=/certs,readonly" \
-          -e GODOCS_PORT=9829 -e GODOCS_TLS_CERT=/certs/cert.pem -e GODOCS_TLS_KEY=/certs/key.pem \
-          -d godocs-local:lightweight
-        for i in {1..25}; do
-          if [[ $(docker inspect -f '{{.State.Health.Status}}' "$name") == healthy ]]; then exit 0; fi
-          sleep 2
-        done
-        docker logs "$name"
-        exit 1
+        proxy="$COMPOSE_PROJECT_NAME-https"
+        trap 'docker rm -f "$proxy" >/dev/null 2>&1 || true; rm -f "$certs/key.pem" "$certs/cert.pem" "$certs/Caddyfile"; rmdir "$certs"' EXIT
+        printf '127.0.0.1 docs.godocs.test\n' | sudo tee -a /etc/hosts >/dev/null
+        openssl req -x509 -newkey rsa:2048 -noenc -days 1 -subj /CN=docs.godocs.test \
+          -addext subjectAltName=DNS:docs.godocs.test -keyout "$certs/key.pem" -out "$certs/cert.pem" 2>/dev/null
+        printf '%s\n' 'https://docs.godocs.test:9443 {' '  tls /certs/cert.pem /certs/key.pem' '  reverse_proxy 127.0.0.2:9826' '}' > "$certs/Caddyfile"
+        docker compose up --no-build -d --wait --wait-timeout 420
+        docker run -d --name "$proxy" --network host --mount "type=bind,src=$certs,dst=/certs,readonly" \
+          caddy:2.10.2-alpine caddy run --config /certs/Caddyfile --adapter caddyfile
+        curl -fsS --retry 10 --retry-connrefused --cacert "$certs/cert.pem" "$GODOCS_PUBLIC_ORIGIN/office/web-apps/apps/api/documents/api.js" -o /dev/null
+        npm --prefix frontend run test:e2e -- --project=chromium office.spec.ts --grep DOCX --trace=off
     - if: failure()
       shell: bash
-      run: docker compose logs --tail 120 godocs
+      run: |
+        docker compose ps
+        docker compose logs --tail 80 godocs
     - if: always()
       shell: bash
       run: |

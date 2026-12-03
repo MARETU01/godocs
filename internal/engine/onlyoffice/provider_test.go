@@ -53,11 +53,22 @@ func TestSignedCallbackPublishesOnceAndRejectsStaleSessions(t *testing.T) {
 		}
 	}))
 	defer server.Close()
-	s := config.Settings{OnlyOfficeURL: server.URL, OnlyOfficeInternalURL: server.URL, OnlyOfficeCallbackBase: "http://localhost:9816", OnlyOfficeSecret: strings.Repeat("example", 6)}
+	s := config.Settings{OfficeManaged: true, OnlyOfficeInternalURL: server.URL, OnlyOfficeCallbackBase: "http://godocs:9818", OnlyOfficeSecret: strings.Repeat("example", 6)}
 	p := New(s, root, documents)
+	origin, _ := url.Parse("https://docs.example.test:9443")
+	view, err := p.Create(t.Context(), doc.ID, "en", SessionOptions{Mode: "view", Origin: origin})
+	if err != nil {
+		t.Fatal(err)
+	}
+	settings := view["config"].(map[string]any)
+	editor := settings["editorConfig"].(map[string]any)
+	permissions := settings["document"].(map[string]any)["permissions"].(map[string]bool)
+	if editor["mode"] != "view" || editor["callbackUrl"] != nil || permissions["edit"] || view["script"] != "/office/web-apps/apps/api/documents/api.js" {
+		t.Fatal("read-only preview received editor privileges or a separate origin")
+	}
 	open := func() (sessionID, token string) {
 		t.Helper()
-		response, err := p.Create(t.Context(), doc.ID, "en")
+		response, err := p.Create(t.Context(), doc.ID, "en", SessionOptions{Mode: "edit", Origin: origin})
 		if err != nil {
 			t.Fatal(err)
 		}
@@ -66,6 +77,9 @@ func TestSignedCallbackPublishesOnceAndRejectsStaleSessions(t *testing.T) {
 		endpoint, err := url.Parse(editor["callbackUrl"].(string))
 		if err != nil {
 			t.Fatal(err)
+		}
+		if endpoint.Host != "godocs:9818" {
+			t.Fatal("callback escaped the internal listener")
 		}
 		sessionID = strings.TrimPrefix(endpoint.Path, "/api/v1/editors/onlyoffice/callback/")
 		return sessionID, endpoint.Query().Get("token")
@@ -80,11 +94,12 @@ func TestSignedCallbackPublishesOnceAndRejectsStaleSessions(t *testing.T) {
 		}
 		return "Bearer " + token
 	}
-	in := Callback{Key: first, Status: 2, URL: server.URL + "/cache/files/saved.docx"}
+	in := Callback{Key: first, Status: 6, URL: origin.String() + "/office/cache/files/saved.docx"}
 	if err := p.Handle(t.Context(), first, token, "Bearer forged", in); !errors.Is(err, ErrToken) {
 		t.Fatalf("forged callback: %v", err)
 	}
-	for range 2 {
+	for _, status := range []int{6, 2} {
+		in.Status = status
 		if err := p.Handle(t.Context(), first, token, sign(in), in); err != nil {
 			t.Fatal(err)
 		}
@@ -96,11 +111,14 @@ func TestSignedCallbackPublishesOnceAndRejectsStaleSessions(t *testing.T) {
 	if err != nil || len(updated.Versions) != 2 {
 		t.Fatalf("expected one published revision: %v", err)
 	}
+	if state, err := p.Status(first); err != nil || state.Failed || state.Revision != updated.Version.ID {
+		t.Fatalf("callback revision was not visible to the session: %v", err)
+	}
 	in.Key = stale
 	if err := p.Handle(t.Context(), stale, staleToken, sign(in), in); !errors.Is(err, service.ErrConflict) {
 		t.Fatalf("stale callback: %v", err)
 	}
-	if _, err := p.pull(context.Background(), "http://127.0.0.1:1/cache/files/saved.docx"); !errors.Is(err, ErrToken) {
+	if _, err := p.pull(context.Background(), "http://127.0.0.1:1/cache/files/saved.docx", ""); !errors.Is(err, ErrToken) {
 		t.Fatalf("unexpected host policy: %v", err)
 	}
 }

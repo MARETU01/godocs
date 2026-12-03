@@ -54,12 +54,17 @@ jobs:
       - run: make -j2 build check
       - run: make test-race
       - run: bash .github/scripts/test-image-tags.sh
+      - name: Validate the standalone release bundle
+        run: |
+          python3 scripts/release.py stack v0.0.0-dev docker.io/maretu01/godocs:v0.0.0-dev "$RUNNER_TEMP/godocs-package"
+          python3 -m zipfile -e "$RUNNER_TEMP/godocs-package/godocs-v0.0.0-dev-compose.zip" "$RUNNER_TEMP/godocs-stack"
+          docker compose -f "$RUNNER_TEMP/godocs-stack/compose.yaml" config --quiet
       # actionlint v1.7.12 does not recognize GitHub Actions concurrency.queue yet.
       # Keep all other lint checks; remove this exception once the linter supports queue.
       - run: >-
           go run github.com/rhysd/actionlint/cmd/actionlint@v1.7.12
           -shellcheck=
-          -ignore 'unexpected key "queue" for "concurrency" section\. expected one of "cancel-in-progress", "group"'
+          -ignore 'unexpected key.*queue.*for.*concurrency.*expected one of'
       - run: tar -czf browser-binary.tar.gz -C release godocs
       - uses: actions/upload-artifact@v7
         with:
@@ -116,14 +121,13 @@ jobs:
 
   compose:
     if: github.event_name == 'pull_request' || github.ref_type == 'tag' || github.event_name == 'workflow_dispatch'
-    timeout-minutes: 20
+    timeout-minutes: 40
     strategy:
       fail-fast: false
       matrix:
         platform:
           - { arch: amd64, runner: ubuntu-latest }
           - { arch: arm64, runner: ubuntu-24.04-arm }
-        target: [lightweight, full]
     runs-on: ${{ matrix.platform.runner }}
     steps:
       - uses: actions/checkout@v7
@@ -136,13 +140,10 @@ jobs:
       - uses: docker/build-push-action@v7
         with:
           context: .
-          target: ${{ matrix.target }}
           platforms: linux/${{ matrix.platform.arch }}
-          tags: godocs-local:${{ matrix.target }}
-          cache-from: type=gha,scope=godocs-${{ matrix.target }}-${{ matrix.platform.arch }}
-          cache-to: type=gha,mode=max,scope=godocs-${{ matrix.target }}-${{ matrix.platform.arch }}
+          tags: godocs-local:dev
+          cache-from: type=gha,scope=godocs-${{ matrix.platform.arch }}
+          cache-to: type=gha,mode=max,scope=godocs-${{ matrix.platform.arch }}
           load: true
           push: false
       - uses: ./.github/actions/docker-smoke
-        with:
-          target: ${{ matrix.target }}

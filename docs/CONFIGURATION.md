@@ -2,7 +2,7 @@
 
 [简体中文](CONFIGURATION.zh-CN.md)
 
-GoDocs loads `config/config.yaml` in the current working directory. Built-in defaults apply when that file is absent. Set `-config /path/to/settings.yaml` to require another file. Environment variables override YAML, including empty string overrides. Run with the same working directory and data location after upgrades.
+The order is built-in defaults, YAML, then `GODOCS_*` environment variables. GoDocs loads `config/config.yaml` from the working directory if it exists. `-config /path/to/settings.yaml` selects a different required file. Restart the process for YAML changes and recreate the affected Compose services for environment or mount changes. Settings shows the internal port, resource limits and authentication state without secrets or internal origins.
 
 | YAML | Environment suffix after `GODOCS_` | Default or range |
 | --- | --- | --- |
@@ -14,14 +14,17 @@ GoDocs loads `config/config.yaml` in the current working directory. Built-in def
 | `keep_versions` | `KEEP_VERSIONS` | 30 per document, range 2–500 |
 | `password` | `PASSWORD` | Off by default. Set a strong site password for shared deployments. |
 | `public_origin` | `PUBLIC_ORIGIN` | Full browser origin without a path. Set it for reverse-proxied HTTPS. |
+| `trusted_proxies` | `TRUSTED_PROXIES` | Empty by default. A comma-separated list of directly connected trusted IP addresses or CIDRs. |
 | `tls_cert`, `tls_key`, `http3` | `TLS_CERT`, `TLS_KEY`, `HTTP3` | Pair of PEM paths. HTTP/3 also binds the same UDP port. |
 | `open_browser` | `OPEN_BROWSER` | False. Applies to embedded builds. |
-| `auto_engines` | `AUTO_ENGINES` | False. When enabled, finds unconfigured CLI engines on `PATH`. |
+| `auto_engines` | `AUTO_ENGINES` | False for a native developer build and enabled in the image template. Discovers unconfigured CLI engines on `PATH`. |
 | `libreoffice`, `pandoc` | `LIBREOFFICE`, `PANDOC` | Executable name or absolute path |
 | `pdftotext`, `pdftoppm`, `tesseract` | `PDFTOTEXT`, `PDFTOPPM`, `TESSERACT` | Executable name or absolute path |
-| `ocr_languages` | `OCR_LANGUAGES` | `eng`. Separate installed codes with `+` to offer a list. |
-| `onlyoffice_url`, `onlyoffice_internal_url` | `ONLYOFFICE_URL`, `ONLYOFFICE_INTERNAL_URL` | Browser and server-facing engine origins |
-| `onlyoffice_callback_base`, `onlyoffice_secret` | `ONLYOFFICE_CALLBACK_BASE`, `ONLYOFFICE_SECRET` | GoDocs origin reachable by Docs and a unique secret of at least 32 bytes |
+| `ocr_languages` | `OCR_LANGUAGES` | `eng` for the native developer executable and `eng+chi_sim` in the image. Separate language codes with `+`. |
+| `office_timeout_seconds` | `OFFICE_TIMEOUT_SECONDS` | 40 seconds for Office callback result downloads, range 5–180. |
+| `onlyoffice_secret_file`, `onlyoffice_secret` | `ONLYOFFICE_SECRET_FILE`, `ONLYOFFICE_SECRET` | Optional protected secret file or legacy secret. Supply one source. The managed stack imports it on first start and checks continuity on later starts. |
+| `onlyoffice_internal_url`, `onlyoffice_callback_base` | `ONLYOFFICE_INTERNAL_URL`, `ONLYOFFICE_CALLBACK_BASE` | Managed defaults use the internal Compose service names. Changes involve the corresponding Office egress restriction. |
+| `onlyoffice_url` | `ONLYOFFICE_URL` | Browser-facing origin for an externally configured unmanaged Office provider. |
 
 The file system must support hard links and exclusive locking. Temporary files live under `data/temp` so result publication stays on the same volume. Additional limits include 4 MiB text editing, 16 sources per job and 256 MiB per job output or combined input. Install fonts in the engine environment for CJK PDF export. Set `TESSDATA_PREFIX` to an absolute, trusted model directory if Tesseract needs it.
 
@@ -29,8 +32,10 @@ On Linux, CLI processing requires amd64 or arm64 with Landlock ABI 3 or newer an
 
 ## Deployment precedence
 
-Start native archives from the unpacked directory. An explicit `-config` must exist. Compose interpolation selects images and port mappings, and only passed-through settings affect the app. Use the read-only YAML override for other settings. When TLS terminates at a reverse proxy, set `public_origin` to the browser-visible HTTPS origin and keep the upstream private. Direct HTTP/3 requires TLS and the same UDP and TCP port. [Docker](DOCKER.md) · [Logging](LOGGING.md)
+Compose uses `GODOCS_BIND_ADDRESS` (127.0.0.1) and `GODOCS_HOST_PORT` (9816) for host publishing. `GODOCS_HOST` (0.0.0.0) and `GODOCS_PORT` (9816) configure the container listener and take precedence over mounted YAML. `GODOCS_DATA_MOUNT` maps persistent storage to `/app/data`. `TZ` defaults to `UTC`. The image supplies default resource limits and rotates container logs at 10 MiB with three files. Keep `auto_engines: true` and `ocr_languages: eng+chi_sim` in a mounted template if you use the bundled CLI engines. [Docker](DOCKER.md) · [Logging](LOGGING.md)
+
+The stack owns the internal callback listener, key path and proxy prefix. A managed secret file uses mode `0600` and must contain 32–1024 printable ASCII bytes without whitespace, quotes used by shell substitution or backslashes. Reference a mounted secret path or import the old key through the environment during migration. For HTTP behind a TLS-terminating proxy, configure `public_origin` or a narrow trusted proxy list. The security settings continue to apply when Office is down.
 
 ## Browser engines
 
-Device processing needs no additional application YAML. Engine preference is stored in the browser and can be overridden per conversion. Pandoc and LibreOffice WebAssembly are included in the standalone build and both container targets. The two bundled OCR models are independent of the server’s `OCR_LANGUAGES` and `TESSDATA_PREFIX`. [Formats](FORMATS.md)
+Device processing needs no additional application YAML. Engine preference is stored in the browser and can be overridden per conversion. Pandoc and LibreOffice WebAssembly are included in the image and embedded developer builds. The two bundled OCR models are independent of the server’s `OCR_LANGUAGES` and `TESSDATA_PREFIX`. [Formats](FORMATS.md)

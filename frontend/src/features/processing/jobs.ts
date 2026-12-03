@@ -32,7 +32,7 @@ export class BrowserJobs {
   private tasks: BrowserTask[]
   private listeners = new Set<() => void>()
   private running?: {id:string; controller:AbortController}
-  private downloads = new Map<string,{url:string; timer:number}>()
+  private downloads = new Map<string,{url:string; blob:Blob; timer:number}>()
   private navigating = new Set<string>()
 
   constructor() {
@@ -49,6 +49,7 @@ export class BrowserJobs {
   }
 
   snapshot = () => this.tasks
+  resultBlob(id: string) { return this.downloads.get(id)?.blob }
   subscribe = (listener: () => void) => {
     this.listeners.add(listener)
     return () => { this.listeners.delete(listener) }
@@ -126,7 +127,7 @@ export class BrowserJobs {
       controller.signal.throwIfAborted()
       if (this.downloads.size >= 2) this.expend(this.downloads.keys().next().value!)
       const url = URL.createObjectURL(result.blob)
-      this.downloads.set(id,{url,timer:window.setTimeout(()=>this.expend(id),15*60*1000)})
+      this.downloads.set(id,{url,blob:result.blob,timer:window.setTimeout(()=>this.expend(id),15*60*1000)})
       this.update(id,{status:'succeeded',stage:'done',download:url,name:result.name,size:result.blob.size,progress:undefined})
     }).catch((cause:unknown)=>{
       const reason: unknown = controller.signal.aborted ? controller.signal.reason : cause

@@ -76,6 +76,18 @@ func run(ctx context.Context, file string) error {
 		return err
 	}
 	defer listener.Close()
+	var officeListener net.Listener
+	if s.OfficeManaged {
+		s.OnlyOfficeSecret, err = config.InitializeOfficeKey(s.OfficeKeyPath, s.OnlyOfficeSecret)
+		if err != nil {
+			return fmt.Errorf("initialize ONLYOFFICE key: %w", err)
+		}
+		officeListener, err = net.Listen("tcp", s.OfficeCallbackListen)
+		if err != nil {
+			return fmt.Errorf("listen for ONLYOFFICE callbacks: %w", err)
+		}
+		defer officeListener.Close()
+	}
 	var udp net.PacketConn
 	if s.HTTP3 {
 		udp, err = net.ListenPacket("udp", s.Address())
@@ -100,7 +112,7 @@ func run(ctx context.Context, file string) error {
 		return err
 	}
 	defer tasks.Close()
-	h := handler.Handler{Documents: documents, Tasks: tasks, Registry: registry, Office: onlyoffice.New(s, root, documents), UploadBytes: s.UploadBytes(), Log: log}
+	h := handler.Handler{Documents: documents, Tasks: tasks, Registry: registry, Office: onlyoffice.New(s, root, documents), UploadBytes: s.UploadBytes(), Log: log, Settings: s.Status()}
 	assets := webassets.Assets()
 	r := router.Setup(h, s, assets)
 	server := &http.Server{Handler: r, ReadHeaderTimeout: 5 * time.Second, ReadTimeout: 3 * time.Minute, WriteTimeout: 5 * time.Minute, IdleTimeout: 60 * time.Second, MaxHeaderBytes: 32 << 10}
@@ -110,7 +122,12 @@ func run(ctx context.Context, file string) error {
 	if ip := net.ParseIP(s.Host); s.Password == "" && s.Host != "localhost" && (ip == nil || !ip.IsLoopback()) {
 		log.Warn("password is disabled on a non-loopback listener")
 	}
-	finished := make(chan error, 2)
+	finished := make(chan error, 3)
+	var officeServer *http.Server
+	if officeListener != nil {
+		officeServer = &http.Server{Handler: router.OfficeCallbacks(h), ReadHeaderTimeout: 5 * time.Second, ReadTimeout: 30 * time.Second, WriteTimeout: 4 * time.Minute, IdleTimeout: 30 * time.Second, MaxHeaderBytes: 32 << 10}
+		go func() { finished <- officeServer.Serve(officeListener) }()
+	}
 	var quic *http3.Server
 	if udp != nil {
 		quic = &http3.Server{Addr: s.Address(), TLSConfig: http3.ConfigureTLSConfig(server.TLSConfig), Handler: r, MaxHeaderBytes: 32 << 10, IdleTimeout: 60 * time.Second}
@@ -139,6 +156,16 @@ func run(ctx context.Context, file string) error {
 	}
 	shutdown, cancel := context.WithTimeout(context.Background(), 12*time.Second)
 	defer cancel()
+	if officeServer != nil {
+		done := make(chan struct{})
+		go func() {
+			defer close(done)
+			if officeServer.Shutdown(shutdown) != nil {
+				_ = officeServer.Close()
+			}
+		}()
+		defer func() { <-done }()
+	}
 	if quic != nil {
 		done := make(chan struct{})
 		go func() {

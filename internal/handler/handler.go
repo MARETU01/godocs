@@ -11,6 +11,7 @@ import (
 	"net/http"
 	"strconv"
 
+	"github.com/MARETU01/godocs/internal/config"
 	"github.com/MARETU01/godocs/internal/engine"
 	"github.com/MARETU01/godocs/internal/engine/onlyoffice"
 	"github.com/MARETU01/godocs/internal/format"
@@ -26,6 +27,7 @@ type Handler struct {
 	Office      *onlyoffice.Provider
 	UploadBytes int64
 	Log         *slog.Logger
+	Settings    config.Status
 }
 
 func Error(c *gin.Context, status int, code, message string) {
@@ -103,6 +105,9 @@ func (h Handler) Capabilities(c *gin.Context) {
 	editor := model.Provider{ID: "onlyoffice", Engine: "ONLYOFFICE Docs", Target: "external-service", Available: office}
 	if !office {
 		editor.Unavailable = "engineRequired"
+		if h.Office != nil {
+			editor.Unavailable = "serviceUnavailable"
+		}
 	}
-	c.JSON(200, gin.H{"formats": format.List(office), "operations": h.Registry.Operations(), "ocrLanguages": h.Registry.Languages(), "office": office, "editorProvider": editor, "uploadBytes": h.UploadBytes, "maxTextBytes": service.MaxTextBytes})
+	c.JSON(200, gin.H{"formats": format.List(), "operations": h.Registry.Operations(), "ocrLanguages": h.Registry.Languages(), "office": office, "editorProvider": editor, "uploadBytes": h.UploadBytes, "maxTextBytes": service.MaxTextBytes, "runtime": h.Settings})
 }

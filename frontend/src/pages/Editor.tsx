@@ -1,5 +1,5 @@
 import { ArrowDownToLine, ArrowLeftRight, History, PencilLine } from 'lucide-react'
-import { lazy, Suspense, useEffect, useState } from 'react'
+import { lazy, Suspense, useEffect, useEffectEvent, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import { Link, useParams } from 'react-router'
 import { Alert, CloseableDialog, FileIcon, Loading } from '../components/common'
@@ -9,6 +9,7 @@ import type { Document, Version } from '../services/api'
 
 const TextEditor = lazy(() => import('../features/editors/TextEditor'))
 const OfficeEditor = lazy(() => import('../features/editors/OfficeEditor'))
+const OfficePreviewFallback = lazy(() => import('../features/editors/OfficePreviewFallback'))
 const PDFViewer = lazy(() => import('../features/pdf/PDFViewer'))
 
 export default function Editor() {
@@ -29,6 +30,7 @@ function WorkspaceEditor({id}: {id: string}) {
   const [office,setOffice] = useState(false)
   const [busy,setBusy] = useState(false)
   const [dirty,setDirty] = useState(false)
+  const confirmLeave = useEffectEvent(() => window.confirm(t('editor.officeLeave')))
 
   useEffect(() => {
     const control = new AbortController()
@@ -38,6 +40,26 @@ function WorkspaceEditor({id}: {id: string}) {
     }).catch((cause: unknown) => {if (!control.signal.aborted) setError(errorCode(cause))})
     return () => control.abort()
   }, [id])
+
+  useEffect(() => {
+    if (!office || !dirty) return
+    const before = (event: BeforeUnloadEvent) => {event.preventDefault();event.returnValue = ''}
+    const navigate = (event: MouseEvent) => {
+      if (event.defaultPrevented || event.ctrlKey || event.metaKey || event.shiftKey) return
+      const link = event.target instanceof Element ? event.target.closest('a[href]') : null
+      if (link instanceof HTMLAnchorElement && link.origin === location.origin && !link.pathname.startsWith('/api/') && link.pathname !== location.pathname && !confirmLeave()) {
+        event.preventDefault()
+        event.stopPropagation()
+      }
+    }
+    window.addEventListener('beforeunload',before)
+    document.addEventListener('click',navigate,true)
+    return () => {window.removeEventListener('beforeunload',before);document.removeEventListener('click',navigate,true)}
+  },[office,dirty])
+
+  function refreshSaved() {
+    void http.get<Document>('/documents/'+id).then(({data})=> {setDoc(data);changed()}).catch(()=>undefined)
+  }
 
   async function showHistory() {
     setHistory([])
@@ -66,20 +88,23 @@ function WorkspaceEditor({id}: {id: string}) {
   if (!doc || !caps) return <Loading />
   const ft = caps.formats.find(item => item.extension === doc.format)
   const canOffice = ft?.edit === 'office'
-  const openOffice = canOffice && (office || ft.preview !== 'pdf')
+  const showOffice = canOffice && (office || ft.preview === 'office')
   const preview = ft?.preview
   return <>
     <div className="page-heading editor-heading">
       <div className="document-title"><span className="tool-icon green"><FileIcon format={doc.format} /></span><div><h1>{doc.name}</h1><p className="muted">{doc.format?.toUpperCase()} · {bytes(doc.version.size)}</p></div></div>
       <div className="button-row">
-        {canOffice && preview === 'pdf' && <button onClick={() => setOffice(!office)}><PencilLine size={17} />{t(office ? 'editor.preview' : 'editor.office')}</button>}
+        {canOffice && <button onClick={() => {
+          if (!office || !dirty || window.confirm(t('editor.officeLeave'))) {setOffice(!office);setDirty(false);if (office) refreshSaved()}
+        }}><PencilLine size={17} />{t(office ? 'editor.preview' : preview === 'pdf' ? 'editor.office' : 'editor.editOffice')}</button>}
         <Link className="button" to={'/convert?document=' + id}><ArrowLeftRight size={17} />{t('nav.convert')}</Link>
-        <button onClick={() => {void showHistory()}} disabled={openOffice}><History size={17} />{t('editor.versions')}</button>
+        <button onClick={() => {void showHistory()}} disabled={office}><History size={17} />{t('editor.versions')}</button>
         <a className="button" href={documentURL(id)}><ArrowDownToLine size={17} />{t('download')}</a>
       </div>
     </div>
     <Suspense fallback={<Loading />}>
-      {openOffice ? <OfficeEditor id={id} /> : preview === 'pdf' ? <PDFViewer url={documentURL(id,'preview')} /> : preview === 'image' ?
+      {showOffice ? <OfficeEditor key={office ? 'edit' : doc.version.id} id={id} mode={office ? 'edit' : 'view'} onSaved={refreshSaved} onPending={setDirty}
+        fallback={preview === 'office' ? <OfficePreviewFallback source={doc} /> : undefined} /> : preview === 'pdf' ? <PDFViewer source={documentURL(id,'preview')} /> : preview === 'image' ?
         <div className="panel image-preview"><img alt={doc.name} src={documentURL(id,'preview')} /></div> : preview === 'text' || preview === 'markdown' ?
         <TextEditor key={versionEpoch} document={doc} readOnly={ft?.edit !== 'text'} markdown={preview === 'markdown'} update={setDoc} onDirty={setDirty} maxBytes={caps.maxTextBytes} /> :
         <div className="panel empty"><span className="tool-icon neutral"><FileIcon format={doc.format} /></span><div><strong>{t('editor.unavailable')}</strong><p>{t('editor.unavailableDescription')}</p></div></div>}

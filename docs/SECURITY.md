@@ -2,6 +2,8 @@
 
 [简体中文](SECURITY.zh-CN.md) · [Logging and redaction](LOGGING.md)
 
+The default Compose deployment publishes one loopback port. GoDocs proxies a limited set of browser routes to the official Docs container, rejects unknown browser hostnames and only trusts forwarding headers from configured peers. Office source and callback routes are served by an unpublished listener and require scoped signatures. The pinned Docs service can make outbound requests to the GoDocs file and callback prefixes, with private-network allowances otherwise disabled. The shared signing key lives in a protected volume and is mounted read-only for Docs. [Deployment](DOCKER.md) · [Editor integration](EDITORS.md)
+
 GoDocs targets one trusted workspace. A configured site password shares access to all documents and results within that workspace. Public multi-tenant hosting requires an identity and isolation design beyond the current workspace model. Use TLS and a strong password when exposing the service beyond loopback. Configure the real public origin when using an HTTPS reverse proxy.
 
 GoDocs 面向一个可信工作区。站点密码授予整个工作区权限。公网多租户部署需要额外的身份与隔离设计。跨主机访问应配置 TLS、强密码及实际浏览器源。

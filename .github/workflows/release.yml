@@ -1,4 +1,4 @@
-name: Build release artifacts
+name: Build and release GoDocs
 
 on:
   push:
@@ -6,7 +6,7 @@ on:
   workflow_dispatch:
     inputs:
       publish:
-        description: Update a draft for an existing version tag and publish its Lightweight image to Docker Hub
+        description: Update a draft for an existing version tag and publish its image to Docker Hub
         type: boolean
         default: false
 
@@ -48,161 +48,31 @@ jobs:
             version="v0.0.0-dev.sha-${revision:0:12}"
           fi
           printf 'version=%s\nrevision=%s\n' "$version" "$revision" >> "$GITHUB_OUTPUT"
-      - uses: actions/setup-node@v7
-        with:
-          node-version-file: .nvmrc
-          cache: npm
-          cache-dependency-path: frontend/package-lock.json
-      - uses: actions/setup-go@v7
-        with:
-          go-version-file: .go-version
-      - run: node scripts/build.mjs deps && node scripts/build.mjs assets
-      - run: npm --prefix frontend sbom --sbom-format cyclonedx --omit dev | node frontend/engine-sbom.mjs > frontend.cdx.json
-      - name: Collect dependency license texts and notices
-        run: |
-          go mod download all
-          sh scripts/notices.sh go > THIRD-PARTY-NOTICES.txt
-          sh scripts/notices.sh npm >> THIRD-PARTY-NOTICES.txt
-          test -s THIRD-PARTY-NOTICES.txt
-      - run: tar -czf web-assets.tar.gz -C internal/webassets/dist .
-      - uses: actions/upload-artifact@v7
-        with:
-          name: release-web
-          path: |
-            web-assets.tar.gz
-            frontend.cdx.json
-            THIRD-PARTY-NOTICES.txt
-          if-no-files-found: error
-          overwrite: true
-          compression-level: 0
-          retention-days: 5
-
-  build:
-    needs: prepare
-    timeout-minutes: 20
-    runs-on: ${{ matrix.runner }}
-    strategy:
-      fail-fast: false
-      matrix:
-        include:
-          - { system: windows, arch: amd64, runner: windows-latest, smoke: true }
-          - { system: windows, arch: arm64, runner: windows-latest, smoke: false }
-          - { system: linux, arch: amd64, runner: ubuntu-latest, smoke: true }
-          - { system: linux, arch: arm64, runner: ubuntu-24.04-arm, smoke: true }
-          - { system: darwin, arch: amd64, runner: macos-15-intel, smoke: true }
-          - { system: darwin, arch: arm64, runner: macos-latest, smoke: true }
-    steps:
-      - uses: actions/checkout@v7
-        with:
-          persist-credentials: false
-      - uses: actions/setup-go@v7
-        with:
-          go-version-file: .go-version
-      - uses: actions/setup-node@v7
-        with:
-          node-version-file: .nvmrc
-      - uses: actions/download-artifact@v7
-        with:
-          name: release-web
-      - name: Restore the shared assets and package the binary
-        shell: bash
-        env:
-          GOOS: ${{ matrix.system }}
-          GOARCH: ${{ matrix.arch }}
-          CGO_ENABLED: '0'
-          VERSION: ${{ needs.prepare.outputs.version }}
-        run: |
-          set -euo pipefail
-          mkdir -p internal/webassets/dist
-          tar -xzf web-assets.tar.gz -C internal/webassets/dist
-          test -s internal/webassets/dist/index.html
-          binary=release/godocs
-          if [[ "$GOOS" == windows ]]; then binary+=.exe; fi
-          GODOCS_BUILD_OUTPUT="$binary" node scripts/build.mjs binary
-          python3 scripts/release.py package "$VERSION" "$GOOS" "$GOARCH" "$binary" frontend.cdx.json THIRD-PARTY-NOTICES.txt artifacts
-      - name: Run the unpacked executable on the native runner
-        if: matrix.smoke
-        shell: bash
-        env:
-          VERSION: ${{ needs.prepare.outputs.version }}
-          SYSTEM: ${{ matrix.system }}
-          ARCH: ${{ matrix.arch }}
-        run: python3 scripts/release.py smoke "$VERSION" "$SYSTEM" "$ARCH" artifacts
-      - uses: actions/upload-artifact@v7
-        with:
-          name: bundle-${{ matrix.system }}-${{ matrix.arch }}
-          path: artifacts/
-          if-no-files-found: error
-          overwrite: true
-          compression-level: 0
-          retention-days: 7
-
-  verify:
-    needs: [prepare, build]
-    runs-on: ubuntu-latest
-    timeout-minutes: 12
-    steps:
-      - uses: actions/checkout@v7
-        with:
-          persist-credentials: false
-      - uses: actions/download-artifact@v7
-        with:
-          pattern: bundle-*
-          merge-multiple: true
-          path: artifacts
-      - name: Verify every archive and the unified manifest
-        env:
-          VERSION: ${{ needs.prepare.outputs.version }}
-        run: |
-          python3 scripts/release.py checksums "$VERSION" artifacts
-          python3 scripts/release.py verify "$VERSION" artifacts
-      - uses: actions/upload-artifact@v7
-        with:
-          name: verified-release-${{ needs.prepare.outputs.version }}
-          path: artifacts
-          if-no-files-found: error
-          overwrite: true
-          compression-level: 0
-          retention-days: 7
 
   ci-gate:
-    if: github.event_name == 'push' || inputs.publish
     needs: prepare
     uses: ./.github/workflows/ci.yml
 
-  office-gate:
-    if: github.event_name == 'push' || inputs.publish
-    needs: prepare
-    uses: ./.github/workflows/office.yml
-
   release-draft:
     if: github.ref_type == 'tag' && (github.event_name == 'push' || inputs.publish)
-    needs: [prepare, verify, ci-gate, office-gate]
+    needs: [prepare, docker-publish]
     runs-on: ubuntu-latest
     timeout-minutes: 10
     permissions:
       contents: write
     env:
       VERSION: ${{ needs.prepare.outputs.version }}
+      IMAGE: ${{ needs.docker-publish.outputs.image }}
       GH_REPO: ${{ github.repository }}
     steps:
       - uses: actions/checkout@v7
         with:
-          fetch-depth: 0
           persist-credentials: false
-      - name: Recheck release source
-        env:
-          REVISION: ${{ needs.prepare.outputs.revision }}
+      - name: Package the versioned Compose deployment
         run: |
-          set -euo pipefail
-          test "$(git rev-parse HEAD)" = "$REVISION"
-          test "$(git rev-parse "refs/tags/$VERSION^{commit}")" = "$REVISION"
-          git merge-base --is-ancestor "$REVISION" origin/main
-      - uses: actions/download-artifact@v7
-        with:
-          name: verified-release-${{ needs.prepare.outputs.version }}
-          path: artifacts
-      - run: python3 scripts/release.py verify "$VERSION" artifacts
+          python3 scripts/release.py stack "$VERSION" "$IMAGE" artifacts
+          cd artifacts
+          sha256sum "godocs-$VERSION-compose.zip" > SHA256SUMS.txt
       - name: Create or refresh the GitHub Release draft
         env:
           GH_TOKEN: ${{ github.token }}
@@ -223,15 +93,17 @@ jobs:
           gh release upload "$VERSION" artifacts/* --clobber
 
   docker-publish:
-    name: Publish Lightweight Docker Hub image
+    name: Publish GoDocs to Docker Hub
     if: github.ref_type == 'tag' && (github.event_name == 'push' || inputs.publish)
-    needs: [prepare, ci-gate, office-gate]
+    needs: [prepare, ci-gate]
     runs-on: ubuntu-latest
-    timeout-minutes: 40
+    timeout-minutes: 60
     concurrency:
       group: docker-hub-publish
       cancel-in-progress: false
       queue: max
+    outputs:
+      image: ${{ steps.image.outputs.image }}
     env:
       VERSION: ${{ needs.prepare.outputs.version }}
       REVISION: ${{ needs.prepare.outputs.revision }}
@@ -240,6 +112,14 @@ jobs:
         with:
           fetch-depth: 0
           persist-credentials: false
+      - name: Check distribution approval
+        env:
+          APPROVED: ${{ vars.DOCKERHUB_DISTRIBUTION_APPROVED }}
+        run: |
+          if [[ "$APPROVED" != true ]]; then
+            echo 'Complete the corresponding-source and notices review in docs/LICENSES.md before setting DOCKERHUB_DISTRIBUTION_APPROVED=true.' >&2
+            exit 1
+          fi
       - id: image
         name: Recheck the version tag and prepare image tags
         env:
@@ -284,7 +164,6 @@ jobs:
         if: steps.existing.outputs.publish == 'true'
         with:
           context: .
-          target: lightweight
           platforms: linux/amd64,linux/arm64
           tags: ${{ steps.image.outputs.image }}
           build-args: |
@@ -294,8 +173,8 @@ jobs:
           sbom: true
           provenance: true
           cache-from: |
-            type=gha,scope=godocs-lightweight-amd64
-            type=gha,scope=godocs-lightweight-arm64
+            type=gha,scope=godocs-amd64
+            type=gha,scope=godocs-arm64
             type=gha,scope=godocs-docker-release
           cache-to: type=gha,mode=max,scope=godocs-docker-release
       - name: Publish aliases from the verified version image
@@ -310,4 +189,4 @@ jobs:
             args+=(--tag "$LATEST_IMAGE")
           fi
           docker buildx imagetools create "${args[@]}" "$IMAGE"
-          printf 'Published Lightweight image: %s\n' "$IMAGE" >> "$GITHUB_STEP_SUMMARY"
+          printf 'Published GoDocs image: %s\n' "$IMAGE" >> "$GITHUB_STEP_SUMMARY"
