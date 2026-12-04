@@ -46,6 +46,10 @@
     started = true
     if (!formats.has(job.format) || !(job.input instanceof ArrayBuffer)) return finish('format')
     if (job.input.byteLength > maxInput) return finish('limit')
+    const font = job.presentationFont
+    if (job.format === 'pptx' && (!(font instanceof ArrayBuffer) || !font.byteLength || font.byteLength > maxInput)) {
+      return finish('unavailable')
+    }
 
     const input = '/tmp/in/document.' + job.format
     let converting = false
@@ -70,6 +74,11 @@
         FS.mkdirTree('/tmp/out')
         FS.mkdirTree('/tmp/profile/user')
         FS.writeFile('/tmp/profile/user/registrymodifications.xcu', profile)
+        if (job.format === 'pptx') {
+          // Install the font before Impress measures and lays out slide text.
+          FS.mkdirTree('/usr/share/fonts')
+          FS.writeFile('/usr/share/fonts/NotoSansCJKsc-Regular.otf', new Uint8Array(font))
+        }
         FS.writeFile(input, new Uint8Array(job.input))
       }],
       onExit: code => finish(code ? 'processing' : undefined),

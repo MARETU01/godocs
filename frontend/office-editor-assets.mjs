@@ -14,8 +14,9 @@ export const editorAssets = [
 
 export const notoRevision = '523d033d6cb47f4a80c58a35753646f5c3608a78'
 const notoSource = 'https://raw.githubusercontent.com/notofonts/noto-cjk/' + notoRevision + '/'
+export const cjkFontName = 'NotoSansCJKsc-Regular.otf'
 export const editorFonts = [
-  ['NotoSansCJKsc-Regular.otf', notoSource + 'Sans/OTF/SimplifiedChinese/NotoSansCJKsc-Regular.otf',
+  [cjkFontName, notoSource + 'Sans/OTF/SimplifiedChinese/' + cjkFontName,
     '2c76254f6fc379fddfce0a7e84fb5385bb135d3e399294f6eeb6680d0365b74b'],
   ['noto-cjk-license.txt', notoSource + 'LICENSE',
     '6a73f9541c2de74158c0e7cf6b0a58ef774f5a780bf191f2d7ec9cc53efe2bf2'],
