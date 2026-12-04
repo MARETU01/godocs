@@ -5,6 +5,11 @@ import {createHash} from 'node:crypto'
 import {strFromU8, unzipSync} from 'fflate'
 
 const marker = 'GoDocs live save verification'
+const imeMarker = '中文输入测试，'
+const supplementary = '𠮷'
+const directText = '直接输入'
+const suffix = ' after '
+const replacedText = '选区'
 const fixture = (name:string) => readFile(new URL('../../testdata/'+name,import.meta.url))
 
 test.use({ignoreHTTPSErrors: process.env.GODOCS_E2E_TEST_CERT === '1'})
@@ -15,11 +20,38 @@ const formats = [
     async edit(page:Page,canvas:Locator) {
       const bounds = await canvas.boundingBox()
       await canvas.click({position:{x:Math.floor(bounds!.width/2),y:220}})
-      await page.keyboard.press('Control+End')
-      await page.keyboard.press('Enter')
-      await page.keyboard.type(marker)
+      const input = page.frameLocator('.office-frame iframe').locator('#writer-input')
+      await expect(input).toBeFocused()
+      const ime = await page.context().newCDPSession(page)
+      try {
+        await page.keyboard.type(marker+' ')
+        await ime.send('Input.imeSetComposition',{text:'zhongwen',selectionStart:8,selectionEnd:8})
+        await expect(input).toHaveValue('zhongwen')
+        await ime.send('Input.imeSetComposition',{text:imeMarker,selectionStart:imeMarker.length,selectionEnd:imeMarker.length})
+        await ime.send('Input.insertText',{text:imeMarker})
+        await ime.send('Input.imeSetComposition',{text:'cancelled draft',selectionStart:15,selectionEnd:15})
+        await ime.send('Input.imeSetComposition',{text:'',selectionStart:0,selectionEnd:0})
+        await ime.send('Input.insertText',{text:directText+supplementary})
+        await page.keyboard.type(suffix+'XX')
+        await page.keyboard.press('Shift+ArrowLeft')
+        await page.keyboard.press('Shift+ArrowLeft')
+        await ime.send('Input.imeSetComposition',{text:replacedText,selectionStart:2,selectionEnd:2})
+        await ime.send('Input.insertText',{text:replacedText})
+      } finally {
+        await ime.detach()
+      }
     },
-    verify(xml:string) {expect(xml).toContain(marker)},
+    verify(xml:string) {
+      const paragraphs = (xml.match(/<w:p\b[^>]*>[\s\S]*?<\/w:p>/g) ?? []).map(paragraph =>
+        [...paragraph.matchAll(/<w:t\b[^>]*>([^<]*)<\/w:t>/g)].map(run=>run[1]).join(''))
+      expect(paragraphs.some(text=>text.includes(marker+' '+imeMarker+directText+supplementary+suffix+replacedText))).toBe(true)
+      expect(paragraphs.join('')).not.toContain('XX')
+      expect(xml.split(imeMarker)).toHaveLength(2)
+      expect(xml.split(supplementary)).toHaveLength(2)
+      expect(xml.split(directText)).toHaveLength(2)
+      expect(xml).not.toContain('zhongwen')
+      expect(xml).not.toContain('cancelled draft')
+    },
   },
   {
     ext:'xlsx', file:'workbook.xlsx', part:'xl/worksheets/sheet1.xml',

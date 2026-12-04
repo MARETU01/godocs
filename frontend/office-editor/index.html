@@ -7,5 +7,9 @@
   <link rel="stylesheet" href="editor.css">
   <script defer src="editor.js"></script>
 </head>
-<body><canvas id="qtcanvas" contenteditable="true" aria-label="Office document"></canvas></body>
+<body>
+  <canvas id="qtcanvas" contenteditable="true" aria-label="Office document"></canvas>
+  <textarea id="writer-input" aria-label="Word document input" tabindex="-1"
+    autocomplete="off" autocapitalize="off" spellcheck="false" hidden></textarea>
+</body>
 </html>

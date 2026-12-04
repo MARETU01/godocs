@@ -21,6 +21,8 @@
 
 The UI reads the live registry for engine availability. Use its output options, page selection and OCR language list when the adapter supports them. Batches run the same transformation on each source and return a ZIP. PDF merge and image import consume the selection in order and output one PDF.
 
+PPTX uploads support Transitional and Strict presentations with XLSX chart data embedded in the package. GoDocs validates the embedded workbook and applies the presentation's archive limits to it.
+
 **PDF to DOCX** offers three modes in the built-in browser provider.
 
 - **Smart layout** is the default. It rebuilds editable runs, paragraphs, headings, simple tables and supported columns. It restores detected font names, sizes, alignment, indents and spacing and places pictures and localized graphics in the document. Original line breaks stay within editable paragraphs. When adjacent pages have compatible single-column geometry and the text shows clear continuity, a Word page break preserves the pagination inside the joined paragraph. Scanned regions use word-level OCR with duplicate suppression against the existing text layer. Check low-confidence OCR against the source.
