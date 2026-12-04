@@ -8,6 +8,8 @@ Use **Save** above the editor, the editor's Save command, or **Ctrl+S** (**⌘S*
 
 The editor requires WebAssembly threads and OffscreenCanvas transfer to a worker. Chromium is covered by the live edit tests. Click in a DOCX document to use the system input method. Writer inserts the confirmed text at the current selection. The editor limits inputs and outputs to 64 MiB or the configured upload limit, whichever is lower. The renderer uses a bundled Simplified Chinese fallback font. OOXML layout and feature round trips depend on LibreOffice's format filters and available fonts. A browser that cannot run the editor can still use the document's PDF preview when a conversion provider is available. PDF files open in PDF.js, with page operations available in **PDF tools**. [Format matrix](FORMATS.md)
 
+Before laying out a PPTX for PDF preview, the bundled LibreOffice browser engine loads GoDocs' Noto Sans CJK SC font. This provides a fallback for Chinese fonts missing from the engine. A configured server-side LibreOffice uses the fonts installed on its host.
+
 The live tests launch an embedded GoDocs executable by default, edit three synthetic files, check the saved OOXML, and reopen the committed revisions. To test a running disposable deployment, set `GODOCS_E2E_BASE_URL` to its origin.
 
 ~~~sh

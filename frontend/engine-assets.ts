@@ -3,7 +3,7 @@ import { fileURLToPath } from 'node:url'
 import type { Plugin } from 'vite'
 import { assets as libreOfficeAssets, assetCache, enginePolicy, release, root as libreOfficeRoot } from './libreoffice-assets.mjs'
 import { pandocNotices, pandocNoticeCache } from './pandoc-assets.mjs'
-import { editorAssets, editorCache, editorFonts, editorNotices, editorPolicy, editorRoot, editorVersion } from './office-editor-assets.mjs'
+import { cjkFontName, editorAssets, editorCache, editorFonts, editorNotices, editorPolicy, editorRoot, editorVersion } from './office-editor-assets.mjs'
 
 const path = (relative: string) => fileURLToPath(new URL(relative, import.meta.url))
 const npm = (relative: string) => path('./node_modules/' + relative)
@@ -73,6 +73,7 @@ export function engineAssets(): Plugin {
   files.set(editorRoot + '/zeta.js',npm('zetajs/source/zeta.js'))
   files.set(editorRoot + '/zetajs-LICENSE.txt',npm('zetajs/LICENSE'))
   const officeEditorFrame = editorRoot + '/index.html'
+  const officeCjkFont = editorRoot + '/' + cjkFontName
   const encoding = (url: string, source: string) => {
     if (url.startsWith(libreOfficeRoot + '/bin/') && source.endsWith('.gz')) return 'gzip'
     if (url.startsWith(editorRoot + '/') && source.endsWith('.br')) return 'br'
@@ -86,7 +87,7 @@ export function engineAssets(): Plugin {
         __GODOCS_ENGINES__: JSON.stringify({
           ocrRoot, pdfRoot, ocrVersion, coreVersion, pdfVersion, pandocPath,
           pandocVersion: readFileSync(npm('pandoc-wasm/pandoc-version.txt'), 'utf8').trim(),
-          libreOfficeFrame, libreOfficeVersion: release, officeEditorFrame, editorVersion,
+          libreOfficeFrame, libreOfficeVersion: release, officeEditorFrame, editorVersion, officeCjkFont,
           libreOfficeFiles: [...files.keys()].filter(url => url.startsWith(libreOfficeRoot + '/bin/') ||
             url === libreOfficeRoot + '/coop.js' || url === libreOfficeRoot + '/engine.js'),
           ocrFiles: [...files.keys()].filter(url => url.startsWith(ocrRoot + '/')),

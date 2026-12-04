@@ -8,6 +8,8 @@
 
 编辑器要求浏览器支持 WebAssembly 线程和将 OffscreenCanvas 转移到 Worker。真实编辑测试覆盖 Chromium。点击 DOCX 正文即可使用系统输入法，确认后的文字会写入当前光标位置或替换选区。编辑器的输入和输出上限取 64 MiB 与配置的上传上限中的较小值。引擎内置简体中文回退字体。OOXML 的版式和功能保真度取决于 LibreOffice 格式过滤器和可用字体。浏览器无法运行编辑器时，仍可通过可用的转换引擎查看 PDF 预览。PDF 文件由 PDF.js 打开，页面操作在 **PDF 工具**中提供。[格式矩阵](FORMATS.zh-CN.md)
 
+内置 LibreOffice 浏览器引擎会先加载 GoDocs 随附的 Noto Sans CJK SC，再为 PPTX 预览进行排版。当引擎缺少原中文字体时会使用这个回退字体。配置的服务端 LibreOffice 使用宿主机安装的字体。
+
 编辑测试默认启动内嵌前端的 GoDocs 可执行文件，编辑三个合成文档，检查保存的 OOXML，并重新打开已提交版本。测试正在运行的临时部署时，将 `GODOCS_E2E_BASE_URL` 设为该部署的访问源。
 
 ~~~sh

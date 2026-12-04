@@ -12,6 +12,13 @@ export async function convertLibreOffice(format: string, input: Uint8Array<Array
   const part = parts[format]
   if (!part || !zipEntries(input).has(part)) throw new Error('format')
   signal.throwIfAborted()
+  let presentationFont: ArrayBuffer | undefined
+  if (format === 'pptx') {
+    const response = await fetch(__GODOCS_ENGINES__.officeCjkFont,{credentials:'same-origin',redirect:'error',signal})
+    if (!response.ok) throw new Error('unavailable')
+    presentationFont = await response.arrayBuffer()
+    signal.throwIfAborted()
+  }
   const frame = document.createElement('iframe')
   frame.hidden = true
   frame.title = 'LibreOffice'
@@ -32,7 +39,8 @@ export async function convertLibreOffice(format: string, input: Uint8Array<Array
       if (!sent && data?.type === 'libreoffice:ready') {
         sent = true
         try {
-          frame.contentWindow?.postMessage({ type: 'libreoffice:convert', format, input: input.buffer }, location.origin, [input.buffer])
+          const transfer = presentationFont ? [input.buffer,presentationFont] : [input.buffer]
+          frame.contentWindow?.postMessage({ type: 'libreoffice:convert', format, input: input.buffer, presentationFont }, location.origin, transfer)
         } catch {
           finish(new Error('processing'))
         }

@@ -12,6 +12,9 @@ from docx import Document
 from docx.shared import Inches
 from openpyxl import Workbook
 from pptx import Presentation
+from pptx.enum.text import MSO_ANCHOR, MSO_AUTO_SIZE, PP_ALIGN
+from pptx.oxml.xmlchemy import OxmlElement
+from pptx.util import Pt
 
 directory = Path(__file__).resolve().parent
 
@@ -66,6 +69,29 @@ for i, title in enumerate(("GoDocs slides", "Second page / 第二页")):
     if i == 0:
         slide.shapes.add_picture(str(directory / "sample.png"), Inches(1.1), Inches(2), width=Inches(5))
 slides.save(directory / "slides.pptx")
+
+cjk = Presentation()
+cjk.slide_width = Inches(10)
+cjk.slide_height = Inches(5.625)
+slide = cjk.slides.add_slide(cjk.slide_layouts[6])
+for top, family, text in [(1, "Microsoft YaHei", "项目进度"), (3, "SimSun", "交付计划")]:
+    frame = slide.shapes.add_textbox(Inches(2.75), Inches(top), Inches(4.5), Inches(0.8)).text_frame
+    frame.word_wrap = True
+    frame.auto_size = MSO_AUTO_SIZE.NONE
+    frame.vertical_anchor = MSO_ANCHOR.MIDDLE
+    frame.margin_left = frame.margin_right = frame.margin_top = frame.margin_bottom = 0
+    paragraph = frame.paragraphs[0]
+    paragraph.alignment = PP_ALIGN.CENTER
+    run = paragraph.add_run()
+    run.text = "Q4 " + text + " 2026"
+    run.font.name = "Arial"
+    run.font.size = Pt(24)
+    properties = run._r.get_or_add_rPr()
+    properties.set("lang", "zh-CN")
+    east_asian = OxmlElement("a:ea")
+    east_asian.set("typeface", family)
+    properties.append(east_asian)
+cjk.save(directory / "slides-cjk.pptx")
 
 blank = Presentation()
 blank.slides.add_slide(blank.slide_layouts[6])
