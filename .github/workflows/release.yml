@@ -62,14 +62,18 @@ jobs:
       contents: write
     env:
       VERSION: ${{ needs.prepare.outputs.version }}
-      IMAGE: ${{ needs.docker-publish.outputs.image }}
       GH_REPO: ${{ github.repository }}
     steps:
       - uses: actions/checkout@v7
         with:
           persist-credentials: false
       - name: Package the versioned Compose deployment
+        env:
+          REPOSITORY: ${{ vars.DOCKERHUB_REPOSITORY || format('{0}/{1}', secrets.DOCKERHUB_USERNAME, github.event.repository.name) }}
         run: |
+          set -euo pipefail
+          # Reconstruct locally: job outputs containing a masked username are dropped.
+          IMAGE="docker.io/${REPOSITORY,,}:${VERSION}"
           python3 scripts/release.py stack "$VERSION" "$IMAGE" artifacts
           cd artifacts
           sha256sum "godocs-$VERSION-compose.zip" > SHA256SUMS.txt
@@ -102,8 +106,6 @@ jobs:
       group: docker-hub-publish
       cancel-in-progress: false
       queue: max
-    outputs:
-      image: ${{ steps.image.outputs.image }}
     env:
       VERSION: ${{ needs.prepare.outputs.version }}
       REVISION: ${{ needs.prepare.outputs.revision }}
