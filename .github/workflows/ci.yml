@@ -6,6 +6,10 @@ on:
   pull_request:
   workflow_dispatch:
   workflow_call:
+    inputs:
+      native_packages:
+        type: boolean
+        default: false
 
 permissions:
   contents: read
@@ -74,6 +78,25 @@ jobs:
           overwrite: true
           compression-level: 0
           retention-days: 5
+      - name: Stage validated frontend and notices for native release packages
+        if: inputs.native_packages
+        run: |
+          set -euo pipefail
+          go mod download all
+          mkdir -p "$RUNNER_TEMP/godocs-native-notices"
+          sh scripts/notices.sh go > "$RUNNER_TEMP/godocs-native-notices/go-notices.txt"
+          sh scripts/notices.sh npm > "$RUNNER_TEMP/godocs-native-notices/npm-notices.txt"
+          tar -czf "$RUNNER_TEMP/native-build-inputs.tar.gz" internal/webassets/dist \
+            -C "$RUNNER_TEMP" godocs-native-notices
+      - uses: actions/upload-artifact@v7
+        if: inputs.native_packages
+        with:
+          name: native-build-inputs
+          path: ${{ runner.temp }}/native-build-inputs.tar.gz
+          if-no-files-found: error
+          overwrite: true
+          compression-level: 0
+          retention-days: 7
 
   browser:
     needs: embedded

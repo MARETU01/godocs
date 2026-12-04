@@ -10,7 +10,9 @@
 docker compose up -d --build --wait
 ~~~
 
-打开 [http://localhost:9816](http://localhost:9816)。GoDocs 容器提供工作台和 ZetaOffice WebAssembly 资源，也包含 CLI 版 LibreOffice、Pandoc、Poppler、Tesseract 与 OCR 模型。
+打开 [http://localhost:9816](http://localhost:9816)。GoDocs 镜像打包与 `make build` 相同的内嵌可执行文件和配置模板。可执行文件包含 Go 原生工具、ZetaOffice 编辑器、LibreOffice 与 Pandoc WebAssembly，以及中英文浏览器 OCR。Debian 运行环境提供系统证书和时区数据。
+
+旧版 Office 格式转换、Markdown 转 PDF 等依赖 CLI 的操作，需要在自定义镜像中安装并配置对应引擎。[格式矩阵](FORMATS.zh-CN.md)
 
 从 GitHub Releases 解压 Compose 发布包后运行 `docker compose up -d --wait`，会使用该发布版本的 Docker Hub 镜像。在源码目录也可以使用镜像覆盖文件，应选择已采用此架构的版本。
 
@@ -33,7 +35,7 @@ GODOCS_PUBLIC_ORIGIN=https://docs.example.net
 
 容器监听默认使用 `GODOCS_PORT=9816` 和 `GODOCS_HOST=0.0.0.0`。支持 IPv6 回环的宿主机可绑定 `::1`。需挂载自定义配置时，设置 `GODOCS_CONFIG_PATH` 并运行 `docker compose -f compose.yaml -f compose.config.yaml up -d --build --wait`。镜像覆盖与配置覆盖可以一起使用。
 
-设置 `GODOCS_DATA_MOUNT=/srv/godocs/data` 可挂载自定义目录，使 UID/GID 10001 对其具有读、写和搜索权限。命名卷首次创建时沿用镜像中的目录权限。Office 编辑使用浏览器设备的内存和 CPU。服务器转换的 CPU 和内存限制见 [.env.example](../.env.example)。宿主机需支持 seccomp 和 Landlock ABI 3 或更新版本才能运行 CLI 转换隔离。
+设置 `GODOCS_DATA_MOUNT=/srv/godocs/data` 可挂载自定义目录，使 UID/GID 10001 对其具有读、写和搜索权限。命名卷首次创建时沿用镜像中的目录权限。编辑和浏览器转换使用浏览器设备的内存和 CPU。容器的 CPU 和内存限制见 [.env.example](../.env.example)。
 
 ## 配置 HTTPS
 

@@ -11,7 +11,7 @@
 | Office appears unavailable | Open the site on localhost or HTTPS. Check that the editor page and its assets return COOP and COEP and that the browser supports shared WebAssembly memory. |
 | Editor opens but save fails | If the revision has changed, download the unsaved copy before reopening. For other failures, check the upload limit and browser network response. |
 | PDF-to-Word finds no text | Configure Tesseract and Poppler rendering for a scan or run the dedicated OCR tool. |
-| CJK glyphs are missing | The default image includes CJK fonts. If using a custom engine, install the necessary fonts and the selected OCR language model on the conversion host. |
+| CJK glyphs are missing | Browser Office editing and browser PPTX export use the bundled CJK fallback font. For a custom CLI engine, install the required fonts and OCR models in that engine's runtime environment. |
 | PDF has a password | Use the known-password unlock tool before previewing the resulting file. |
 | Upload folder appears partly populated | Uploads are independent requests. Check the upload queue for failed items and retry them. |
 

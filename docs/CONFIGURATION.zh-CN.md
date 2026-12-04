@@ -18,12 +18,12 @@
 | `public_origin` | `PUBLIC_ORIGIN` | 浏览器完整 Origin，HTTPS 反代时使用 |
 | `trusted_proxies` | `TRUSTED_PROXIES` | 默认空。可填逗号分隔的直接相连的可信 IP 或 CIDR |
 | `tls_cert`, `tls_key`, `http3` | `TLS_CERT`, `TLS_KEY`, `HTTP3` | PEM 文件路径。HTTP/3 绑定同端口 UDP |
-| `open_browser`, `auto_engines` | `OPEN_BROWSER`, `AUTO_ENGINES` | 默认关闭自动打开浏览器。镜像启用 CLI 自动发现 |
+| `open_browser`, `auto_engines` | `OPEN_BROWSER`, `AUTO_ENGINES` | 默认都关闭。可启用 CLI 自动发现以搜索 `PATH` |
 | `libreoffice`, `pandoc` | `LIBREOFFICE`, `PANDOC` | 可执行文件名或绝对路径 |
 | `pdftotext`, `pdftoppm`, `tesseract` | `PDFTOTEXT`, `PDFTOPPM`, `TESSERACT` | 可执行文件名或绝对路径 |
-| `ocr_languages` | `OCR_LANGUAGES` | 原生程序为 `eng`，镜像为 `eng+chi_sim`，多个模型以 `+` 分隔 |
+| `ocr_languages` | `OCR_LANGUAGES` | 已配置的服务端 OCR 默认使用 `eng`，多个语言代码以 `+` 分隔 |
 
-Compose 使用 `GODOCS_BIND_ADDRESS`（127.0.0.1）和 `GODOCS_HOST_PORT`（9816）发布宿主机端口。容器监听由 `GODOCS_HOST` 和 `GODOCS_PORT` 管理，这两个环境变量覆盖挂载 YAML。`GODOCS_DATA_MOUNT` 挂载持久数据，`TZ` 默认是 `UTC`。容器日志默认 JSON 格式，每 10 MiB 轮转，保留 3 个文件。自定义配置文件可设置 `auto_engines: true` 和 `ocr_languages: eng+chi_sim` 使用镜像自带的 CLI 和模型。[Docker](DOCKER.zh-CN.md) · [日志](LOGGING.zh-CN.md)
+Compose 使用 `GODOCS_BIND_ADDRESS`（127.0.0.1）和 `GODOCS_HOST_PORT`（9816）发布宿主机端口。容器监听由 `GODOCS_HOST` 和 `GODOCS_PORT` 管理，这两个环境变量覆盖挂载 YAML。`GODOCS_DATA_MOUNT` 挂载持久数据，`TZ` 默认是 `UTC`。容器日志默认 JSON 格式，每 10 MiB 轮转，保留 3 个文件。需要 CLI 转换时，在自定义镜像安装相应程序，再配置程序路径或启用自动发现。[Docker](DOCKER.zh-CN.md) · [日志](LOGGING.zh-CN.md)
 
 浏览器编辑器使用同源资源，并遵循上传上限配置。远程访问时，将 `public_origin` 设为浏览器访问的 HTTPS 地址，或仅信任直连反向代理。[编辑器指南](EDITORS.zh-CN.md)
 

@@ -20,11 +20,13 @@ docker compose up -d --build --wait
 
 使用发布镜像时，从 [GitHub Releases](https://github.com/MARETU01/godocs/releases) 下载并解压 Compose 部署包，运行 `docker compose up -d --wait`。[Docker 部署指南](docs/DOCKER.zh-CN.md)也介绍了如何从源码目录运行指定版本的 Docker Hub 镜像。
 
+独立运行时，可以下载与系统和芯片架构匹配的 Windows、Linux 或 macOS 压缩包。[独立发布包](docs/RELEASE.zh-CN.md)
+
 ## 功能
 
 - 使用内置浏览器编辑器创建、预览、编辑和保存 DOCX、XLSX、PPTX。用 PDF.js 阅读 PDF，直接编辑 Markdown 和纯文本。
 - 整理文件夹、上传和下载文档、查看和恢复历史版本。
-- 使用内置 LibreOffice、Pandoc、Poppler 等引擎转换文档。支持在浏览器本机运行 PDF 工具和中英文 OCR。
+- Docker 与 `make build` 提供相同的内置引擎。浏览器支持时可在本机使用 LibreOffice 和 Pandoc WebAssembly、PDF 工具和中英文 OCR。
 - PDF 转 Word 支持可编辑版式、整页图片和纯文本三种模式。
 
 可以通过部署配置修改对外端口、绑定地址、数据挂载。远程访问请配置工作区密码和 HTTPS。[Docker 部署](docs/DOCKER.zh-CN.md) · [配置](docs/CONFIGURATION.zh-CN.md) · [格式支持](docs/FORMATS.zh-CN.md) · [安全](docs/SECURITY.zh-CN.md)

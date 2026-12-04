@@ -20,11 +20,13 @@ Open [http://localhost:9816](http://localhost:9816). GoDocs starts in one contai
 
 For a published deployment, unpack the Compose archive from [GitHub Releases](https://github.com/MARETU01/godocs/releases) and run `docker compose up -d --wait`. The [Docker guide](docs/DOCKER.md) also covers deploying a pinned Docker Hub image from a checkout.
 
+For a standalone installation, use the Windows, Linux or macOS archive for your processor architecture. [Native release packages](docs/RELEASE.md)
+
 ## Features
 
 - Create, preview, edit and save DOCX, XLSX and PPTX with the bundled browser editor. Read PDFs with PDF.js and edit Markdown and plain text in the workspace.
 - Organize folders, upload and download documents, and restore earlier versions.
-- Convert with bundled LibreOffice, Pandoc, Poppler and other engines. Run supported workloads locally in the browser, including PDF tools and English and Simplified Chinese OCR.
+- Convert with the same built-in engines in Docker and `make build`. Use LibreOffice and Pandoc WebAssembly, PDF tools, and English and Simplified Chinese OCR in the browser where supported.
 - Convert PDF to Word in editable layout, page image or plain text mode.
 
 Change the host port, bind address and storage mount in optional deployment settings. For remote access, set a workspace password and use HTTPS. [Docker deployment](docs/DOCKER.md) · [Configuration](docs/CONFIGURATION.md) · [Format matrix](docs/FORMATS.md) · [Security](docs/SECURITY.md)

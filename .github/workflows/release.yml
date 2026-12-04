@@ -52,31 +52,88 @@ jobs:
   ci-gate:
     needs: prepare
     uses: ./.github/workflows/ci.yml
+    with:
+      native_packages: true
+
+  native-packages:
+    name: Package ${{ matrix.goos }}/${{ matrix.goarch }}
+    needs: [prepare, ci-gate]
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    strategy:
+      fail-fast: false
+      matrix:
+        goos: [windows, linux, darwin]
+        goarch: [amd64, arm64]
+    env:
+      VERSION: ${{ needs.prepare.outputs.version }}
+      REVISION: ${{ needs.prepare.outputs.revision }}
+      GOOS: ${{ matrix.goos }}
+      GOARCH: ${{ matrix.goarch }}
+      CGO_ENABLED: '0'
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+      - uses: actions/setup-go@v7
+        with:
+          go-version-file: .go-version
+      - uses: actions/download-artifact@v8
+        with:
+          name: native-build-inputs
+          path: ${{ runner.temp }}/native-inputs
+      - name: Build and package the embedded executable
+        run: |
+          set -euo pipefail
+          test "$(git rev-parse HEAD)" = "$REVISION"
+          inputs="$RUNNER_TEMP/native-inputs"
+          tar -xzf "$inputs/native-build-inputs.tar.gz" -C "$inputs"
+          test -f "$inputs/internal/webassets/dist/index.html"
+          mv "$inputs/internal/webassets/dist" internal/webassets/dist
+          go build -tags embedweb -trimpath -ldflags='-s -w' -o "$RUNNER_TEMP/godocs-native" ./cmd
+          python3 scripts/release.py native "$VERSION" "$GOOS" "$GOARCH" "$RUNNER_TEMP/godocs-native" \
+            "$inputs/godocs-native-notices" "$RUNNER_TEMP/native-packages"
+      - uses: actions/upload-artifact@v7
+        with:
+          archive: false
+          path: ${{ runner.temp }}/native-packages/*
+          if-no-files-found: error
+          overwrite: true
+          retention-days: 7
 
   release-draft:
     if: github.ref_type == 'tag' && (github.event_name == 'push' || inputs.publish)
-    needs: [prepare, docker-publish]
+    needs: [prepare, native-packages, docker-publish]
     runs-on: ubuntu-latest
     timeout-minutes: 10
     permissions:
       contents: write
     env:
       VERSION: ${{ needs.prepare.outputs.version }}
+      REVISION: ${{ needs.prepare.outputs.revision }}
       GH_REPO: ${{ github.repository }}
     steps:
       - uses: actions/checkout@v7
         with:
           persist-credentials: false
-      - name: Package the versioned Compose deployment
+      - uses: actions/download-artifact@v8
+        with:
+          pattern: godocs-${{ env.VERSION }}-*-*
+          merge-multiple: true
+          skip-decompress: true
+          path: artifacts
+      - name: Package Compose and verify release checksums
         env:
           REPOSITORY: ${{ vars.DOCKERHUB_REPOSITORY || format('{0}/{1}', secrets.DOCKERHUB_USERNAME, github.event.repository.name) }}
         run: |
           set -euo pipefail
+          test "$(git rev-parse HEAD)" = "$REVISION"
           # Reconstruct locally: job outputs containing a masked username are dropped.
           IMAGE="docker.io/${REPOSITORY,,}:${VERSION}"
           python3 scripts/release.py stack "$VERSION" "$IMAGE" artifacts
+          python3 scripts/release.py checksums "$VERSION" artifacts
           cd artifacts
-          sha256sum "godocs-$VERSION-compose.zip" > SHA256SUMS.txt
+          sha256sum --check SHA256SUMS.txt
       - name: Create or refresh the GitHub Release draft
         env:
           GH_TOKEN: ${{ github.token }}
@@ -94,12 +151,12 @@ jobs:
             gh release create "$VERSION" "${args[@]}"
           fi
           test "$(gh release view "$VERSION" --json isDraft --jq .isDraft)" = true
-          gh release upload "$VERSION" artifacts/* --clobber
+          gh release upload "$VERSION" artifacts/*.zip artifacts/*.tar.gz artifacts/SHA256SUMS.txt --clobber
 
   docker-publish:
     name: Publish GoDocs to Docker Hub
     if: github.ref_type == 'tag' && (github.event_name == 'push' || inputs.publish)
-    needs: [prepare, ci-gate]
+    needs: [prepare, native-packages]
     runs-on: ubuntu-latest
     timeout-minutes: 60
     concurrency:

@@ -39,7 +39,7 @@ async function seed() {
   }
 }
 
-async function verify(state, convert) {
+async function verify(state, {convert = false, embeddedOnly = false} = {}) {
   const path = '/documents/' + state.id
   const entry = await (await request(path)).json()
   assert.equal(entry.name,state.name)
@@ -50,6 +50,11 @@ async function verify(state, convert) {
   assert.equal(await (await request(path + '/versions/' + state.initial + '/download')).text(),original)
   if (!convert) return
   const capabilities = await (await request('/capabilities')).json()
+  if (embeddedOnly) {
+    const activeCLI = capabilities.operations.flatMap(item=>item.providers)
+      .find(provider=>provider.executionTarget === 'external-cli' && provider.available)
+    assert(!activeCLI, 'Default image enabled a CLI engine: ' + activeCLI?.id)
+  }
   async function result(operation) {
     assert(capabilities.operations.some(item => item.id === operation && item.available))
     const task = await (await request('/conversions',{
@@ -67,12 +72,10 @@ async function verify(state, convert) {
   assert.match(await (await result('md-html')).text(),/<strong>Verified content<\/strong>/)
   assert.equal(capabilities.editorProvider.id, 'zetaoffice-wasm')
   assert.equal(capabilities.editorProvider.builtin, true)
-  const pdf = Buffer.from(await (await result('md-pdf')).arrayBuffer())
-  assert.equal(pdf.subarray(0,5).toString(),'%PDF-')
-  assert.match(pdf.subarray(-100).toString(),/%%EOF\s*$/)
-  const docx = Buffer.from(await (await result('md-docx')).arrayBuffer())
-  assert.equal(docx.subarray(0,4).toString('hex'),'504b0304')
-  assert(docx.includes(Buffer.from('word/document.xml')))
+  for (const [operation,id] of [['docx-pdf','libreoffice-wasm'],['md-docx','pandoc-wasm'],['image-txt','tesseract-wasm']]) {
+    const provider = capabilities.operations.find(item=>item.id === operation)?.providers.find(item=>item.id === id)
+    assert(provider?.builtin && provider.executionTarget === 'browser-wasm', operation + ' must offer a bundled browser engine')
+  }
 }
 
 if (phase === 'verify-office' && statePath) {
@@ -88,13 +91,13 @@ if (phase === 'verify-office' && statePath) {
   }
 } else if (phase === 'seed' && statePath) {
   const state = await seed()
-  await verify(state,true)
+  await verify(state,{convert:true,embeddedOnly:true})
   await writeFile(statePath,JSON.stringify(state),{flag:'wx'})
 } else if (phase === 'verify' && statePath) {
-  await verify(JSON.parse(await readFile(statePath,'utf8')),false)
+  await verify(JSON.parse(await readFile(statePath,'utf8')))
 } else if (phase === 'check' && !statePath) {
   const state = await seed()
-  try { await verify(state,true) } finally { await request('/documents/' + state.id,{method:'DELETE'}) }
+  try { await verify(state,{convert:true}) } finally { await request('/documents/' + state.id,{method:'DELETE'}) }
 } else {
   throw new Error('Usage: node scripts/smoke.mjs [seed|verify|verify-office STATE_FILE]')
 }
