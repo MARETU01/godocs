@@ -22,9 +22,3 @@ pdftotext: ""
 pdftoppm: ""
 tesseract: ""
 ocr_languages: eng
-onlyoffice_url: ""
-onlyoffice_internal_url: ""
-onlyoffice_callback_base: ""
-onlyoffice_secret: ""
-onlyoffice_secret_file: ""
-office_timeout_seconds: 40

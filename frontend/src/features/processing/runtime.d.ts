@@ -8,6 +8,8 @@ declare const __GODOCS_ENGINES__: {
   pandocPath: string
   pandocVersion: string
   libreOfficeFrame: string
+  officeEditorFrame: string
+  editorVersion: string
   libreOfficeVersion: string
   libreOfficeFiles: string[]
 }

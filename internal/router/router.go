@@ -4,11 +4,9 @@ import (
 	"io/fs"
 	"log/slog"
 	"net/http"
-	"strings"
 	"time"
 
 	"github.com/MARETU01/godocs/internal/config"
-	"github.com/MARETU01/godocs/internal/engine/onlyoffice"
 	"github.com/MARETU01/godocs/internal/handler"
 	"github.com/MARETU01/godocs/internal/storage"
 	"github.com/gin-gonic/gin"
@@ -22,14 +20,9 @@ func Setup(h handler.Handler, settings config.Settings, assets fs.FS) *gin.Engin
 	r.RedirectFixedPath = false
 	public, _ := config.Origin(settings.PublicOrigin)
 	proxies, _ := settings.ProxyNetworks()
-	origin := workspaceOrigin{public: public, proxies: proxies, managed: settings.OfficeManaged}
+	origin := workspaceOrigin{public: public, proxies: proxies, host: settings.Host}
 	access := makeAuth(settings.Password, origin)
 	policy := "default-src 'self'; object-src 'none'; base-uri 'none'; form-action 'self'; frame-ancestors 'none'; img-src 'self' blob: data:; worker-src 'self' blob:; style-src 'self' 'unsafe-inline'; script-src 'self'; frame-src 'self'; connect-src 'self'"
-	if office := h.Office.Origin(); office != "" {
-		for _, directive := range []string{"script-src", "frame-src", "connect-src"} {
-			policy = strings.Replace(policy, directive+" 'self'", directive+" 'self' "+office, 1)
-		}
-	}
 	r.Use(func(c *gin.Context) {
 		now := time.Now()
 		id := storage.ID()
@@ -42,7 +35,7 @@ func Setup(h handler.Handler, settings config.Settings, assets fs.FS) *gin.Engin
 		c.Header("Permissions-Policy", "camera=(), microphone=(), geolocation=()")
 		c.Header("Content-Security-Policy", policy)
 		effective := origin.forRequest(c.Request)
-		if settings.OfficeManaged && effective == nil && c.FullPath() != "/api/v1/health" {
+		if effective == nil && c.FullPath() != "/api/v1/health" {
 			handler.Error(c, http.StatusBadRequest, "invalid", "The workspace host is not configured.")
 			return
 		}
@@ -61,20 +54,6 @@ func Setup(h handler.Handler, settings config.Settings, assets fs.FS) *gin.Engin
 	api.GET("/auth", access.status)
 	api.POST("/auth/login", access.sameOrigin, access.login)
 	api.POST("/auth/logout", access.sameOrigin, access.logout)
-	if !settings.OfficeManaged {
-		registerCallbacks(api, h)
-	}
-	if settings.OfficeManaged {
-		r.Any(onlyoffice.ProxyPrefix+"/*asset", access.require, func(c *gin.Context) {
-			expected := origin.forRequest(c.Request)
-			provided := c.GetHeader("Origin")
-			if expected == nil || c.GetHeader("Sec-Fetch-Site") == "cross-site" || provided != "" && !matchesOrigin(provided, expected) {
-				handler.Error(c, http.StatusForbidden, "forbidden", "Cross-origin Office request blocked.")
-				return
-			}
-			h.Office.BrowserProxy(expected).ServeHTTP(c.Writer, c.Request)
-		})
-	}
 	p := api.Group("", access.require, access.sameOrigin)
 	p.GET("/tasks/:id/events", admit(make(chan struct{}, 64)), h.Events)
 	p.Use(admit(make(chan struct{}, 64)))
@@ -97,8 +76,7 @@ func Setup(h handler.Handler, settings config.Settings, assets fs.FS) *gin.Engin
 	p.GET("/documents/:id/versions/:version/download", h.Download)
 	p.POST("/documents/:id/versions/:version/restore", h.Restore)
 	p.POST("/uploads", h.Upload)
-	p.POST("/editors/sessions", func(c *gin.Context) { h.EditorSession(c, origin.forRequest(c.Request)) })
-	p.GET("/editors/sessions/:session", h.EditorStatus)
+	p.PUT("/documents/:id/office", h.SaveOffice)
 	p.POST("/conversions", h.Submit)
 	p.POST("/pdf", h.Submit)
 	p.POST("/ocr", h.Submit)
@@ -110,32 +88,6 @@ func Setup(h handler.Handler, settings config.Settings, assets fs.FS) *gin.Engin
 	p.POST("/tasks/:id/retry", h.Retry)
 	r.NoRoute(web(assets))
 	return r
-}
-
-func OfficeCallbacks(h handler.Handler) http.Handler {
-	r := gin.New()
-	r.RedirectTrailingSlash = false
-	r.RedirectFixedPath = false
-	r.Use(func(c *gin.Context) {
-		id := storage.ID()
-		c.Set("requestId", id)
-		c.Header("X-Request-ID", id)
-		c.Header("Cache-Control", "no-store")
-		c.Header("X-Content-Type-Options", "nosniff")
-		c.Next()
-	})
-	r.Use(gin.CustomRecoveryWithWriter(nil, func(c *gin.Context, _ any) {
-		handler.Error(c, 500, "internal", "The service could not complete the request.")
-	}))
-	registerCallbacks(r.Group("/api/v1"), h)
-	return r
-}
-
-func registerCallbacks(group *gin.RouterGroup, h handler.Handler) {
-	limit := admit(make(chan struct{}, 8))
-	group.GET("/editors/onlyoffice/files/:session", limit, h.EditorFile)
-	group.HEAD("/editors/onlyoffice/files/:session", limit, h.EditorFile)
-	group.POST("/editors/onlyoffice/callback/:session", limit, h.OfficeCallback)
 }
 
 func admit(slots chan struct{}) gin.HandlerFunc {

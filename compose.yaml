@@ -30,19 +30,9 @@ services:
       - GODOCS_PDFTOPPM
       - GODOCS_TESSERACT
       - GODOCS_OCR_LANGUAGES
-      - GODOCS_OFFICE_TIMEOUT_SECONDS
-      - GODOCS_ONLYOFFICE_SECRET
-      - GODOCS_ONLYOFFICE_SECRET_FILE
-      - GODOCS_OFFICE_MANAGED=true
-      - GODOCS_OFFICE_KEY_PATH=/run/godocs-office/jwt
-      - GODOCS_OFFICE_CALLBACK_LISTEN=:9818
-      - GODOCS_ONLYOFFICE_INTERNAL_URL=${GODOCS_ONLYOFFICE_INTERNAL_URL:-http://onlyoffice}
-      - GODOCS_ONLYOFFICE_CALLBACK_BASE=${GODOCS_ONLYOFFICE_CALLBACK_BASE:-http://godocs:9818}
       - TZ=${TZ:-UTC}
     volumes:
       - ${GODOCS_DATA_MOUNT:-godocs-data}:/app/data
-      - office-key:/run/godocs-office
-      - office-fonts:/usr/share/fonts/opentype/noto:ro
     tmpfs:
       - /tmp:mode=1777,size=134217728
     read_only: true
@@ -53,83 +43,11 @@ services:
     security_opt: [no-new-privileges:true]
     restart: unless-stopped
     stop_grace_period: 40s
-    logging: &bounded-logs
+    logging:
       driver: json-file
       options:
         max-size: "10m"
         max-file: "3"
-    networks: [frontend, office]
-
-  onlyoffice:
-    image: onlyoffice/documentserver:10.0.0@sha256:ca17889f10b11141cc6441836aebdd2835cf3e1b49681b2fd6e155c94b7850b3
-    depends_on:
-      godocs:
-        condition: service_healthy
-        restart: true
-    entrypoint:
-      - /bin/bash
-      - -ec
-      - |
-        set -o pipefail
-        key=/run/godocs-office/jwt
-        if [ ! -f "$$key" ] || [ -L "$$key" ] || [ "$$(stat -c %a "$$key")" != 600 ]; then
-          echo 'ONLYOFFICE requires the private GoDocs JWT file.' >&2
-          exit 1
-        fi
-        IFS= read -r JWT_SECRET < "$$key"
-        if [ "$${#JWT_SECRET}" -lt 32 ] || [ "$${#JWT_SECRET}" -gt 1024 ] || [[ "$$JWT_SECRET" == *[![:graph:]]* || "$$JWT_SECRET" == *"'"* || "$$JWT_SECRET" == *'\'* ]]; then
-          echo 'Invalid GoDocs JWT file.' >&2
-          exit 1
-        fi
-        SECURE_LINK_SECRET="$$(printf 'GoDocs Office cache\n%s' "$$JWT_SECRET" | sha256sum | cut -c1-40)"
-        export JWT_SECRET SECURE_LINK_SECRET
-        callback=$${GODOCS_ONLYOFFICE_CALLBACK_BASE%/}
-        policy="$$(printf '{"directIfIn":{"jwtToken":false,"allowList":["%s/api/v1/editors/onlyoffice/files/","%s/api/v1/editors/onlyoffice/callback/"]},"action":{"allow":false,"blockPrivateIP":true}}' "$$callback" "$$callback")"
-        GODOCS_OFFICE_REQUEST_POLICY="$$policy" /var/www/onlyoffice/documentserver/npm/json \
-          -q -f /etc/onlyoffice/documentserver/local.json -I -e \
-          'this.externalRequest = JSON.parse(process.env.GODOCS_OFFICE_REQUEST_POLICY); this.services.CoAuthoring["request-filtering-agent"] = {allowPrivateIPAddress: false, allowMetaIPAddress: false}'
-        exec /app/ds/run-document-server.sh "$$@"
-      - --
-    environment:
-      JWT_ENABLED: "true"
-      JWT_HEADER: Authorization
-      ALLOW_PRIVATE_IP_ADDRESS: "false"
-      ALLOW_META_IP_ADDRESS: "false"
-      USE_UNAUTHORIZED_STORAGE: "false"
-      WELCOME_PAGE_ENABLED: "false"
-      PLUGINS_ENABLED: "false"
-      NGINX_ACCESS_LOG: "false"
-      TZ: ${TZ:-UTC}
-      GODOCS_ONLYOFFICE_CALLBACK_BASE: ${GODOCS_ONLYOFFICE_CALLBACK_BASE:-http://godocs:9818}
-    volumes:
-      - office-key:/run/godocs-office:ro
-      - office-fonts:/usr/local/share/fonts/godocs:ro
-      - office-data:/var/www/onlyoffice/Data
-      - office-runtime:/var/lib/onlyoffice
-      - office-database:/var/lib/postgresql
-    mem_limit: ${GODOCS_OFFICE_MEMORY_LIMIT:-5g}
-    cpus: ${GODOCS_OFFICE_CPU_LIMIT:-4}
-    pids_limit: 512
-    healthcheck:
-      test: ["CMD-SHELL", "curl -fsS --max-time 4 http://127.0.0.1/healthcheck | grep -qx true"]
-      interval: 15s
-      start_period: 120s
-      timeout: 5s
-      retries: 12
-    restart: unless-stopped
-    stop_grace_period: 60s
-    logging: *bounded-logs
-    networks: [office]
 
 volumes:
   godocs-data:
-  office-key:
-  office-fonts:
-  office-data:
-  office-runtime:
-  office-database:
-
-networks:
-  frontend:
-  office:
-    internal: true

@@ -65,7 +65,8 @@ async function verify(state, convert) {
     throw new Error(operation + ' timed out')
   }
   assert.match(await (await result('md-html')).text(),/<strong>Verified content<\/strong>/)
-  assert.equal(capabilities.office, true)
+  assert.equal(capabilities.editorProvider.id, 'zetaoffice-wasm')
+  assert.equal(capabilities.editorProvider.builtin, true)
   const pdf = Buffer.from(await (await result('md-pdf')).arrayBuffer())
   assert.equal(pdf.subarray(0,5).toString(),'%PDF-')
   assert.match(pdf.subarray(-100).toString(),/%%EOF\s*$/)
@@ -82,7 +83,7 @@ if (phase === 'verify-office' && statePath) {
     assert.equal(saved.headers.get('etag'),etag)
     assert.equal(createHash('sha256').update(Buffer.from(await saved.arrayBuffer())).digest('hex'),sha256)
     const history = await (await request('/documents/'+id+'/versions')).json()
-    assert(history[0].source.startsWith('office:'))
+    assert.equal(history[0].source,'office')
     assert(history.some(item=>item.id===previous))
   }
 } else if (phase === 'seed' && statePath) {

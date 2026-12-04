@@ -34,7 +34,7 @@ GitHub Actions 的轻量与完整 Compose 冒烟均通过。完整模式验证�
 
 ## Follow-up scope / 后续范围
 
-- Extend live ONLYOFFICE save tests to XLSX, PPTX and PDF and cover edition-specific features and recovery cases.
+- Expand bundled Office coverage with layout round trips, larger workbooks and conflict recovery.
 - Improve PDF-to-Word reconstruction for image-rich content, complex tables and multicolumn documents. Evaluate PDF-to-XLSX and PDF-to-PPTX separately.
 - Exercise OCR accuracy, multilingual scans and font fidelity on a larger corpus. Add searchable PDF export when a verified implementation is integrated.
 - Expand engine options to validated PDF/A, page layout and selected sheet controls, and improve Office preview and workbench thumbnails.

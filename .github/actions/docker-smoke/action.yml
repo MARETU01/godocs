@@ -20,8 +20,8 @@ runs:
         docker compose -f compose.yaml -f compose.image.yaml config --quiet
         docker compose up --no-build -d --wait --wait-timeout 420
         test "$(docker compose port godocs 9816)" = "127.0.0.1:9816"
-        docker inspect "$(docker compose ps -q onlyoffice)" --format '{{range .HostConfig.PortBindings}}{{.}}{{end}}' | grep -qx ''
-        curl -fsS http://localhost:9816/office/web-apps/apps/api/documents/api.js -o /dev/null
+        test "$(docker compose config --services)" = godocs
+        curl -fsSI http://localhost:9816/office-editor/smoke | grep -qi '^Cross-Origin-Embedder-Policy: require-corp'
         node scripts/smoke.mjs seed "$state"
     - name: Edit, save, download and reopen Office formats at the default endpoint
       if: runner.arch == 'X64'
@@ -31,30 +31,23 @@ runs:
       run: |
         export GODOCS_E2E_SAVED_OFFICE="$RUNNER_TEMP/godocs-office-$GITHUB_RUN_ATTEMPT.jsonl"
         npm --prefix frontend run test:e2e -- --project=chromium office.spec.ts --trace=off
-    - name: Restart both services, recreate at a different address, and verify persistence
+    - name: Restart GoDocs, recreate at a different address, and verify persistence
       shell: bash
       run: |
         set -euo pipefail
         state="$RUNNER_TEMP/godocs-smoke-$GITHUB_RUN_ATTEMPT.json"
-        keyDigest() {
-          docker compose exec -T godocs sha256sum /run/godocs-office/jwt | cut -d ' ' -f 1
-        }
-        initial=$(keyDigest)
-        test ${#initial} = 64
         docker compose restart
         docker compose up --no-build -d --wait --wait-timeout 420
-        test "$(keyDigest)" = "$initial"
         node scripts/smoke.mjs verify "$state"
         export GODOCS_BIND_ADDRESS=127.0.0.2 GODOCS_HOST_PORT=9826 GODOCS_PORT=9827
         docker compose up --no-build --force-recreate -d --wait --wait-timeout 420
-        test "$(keyDigest)" = "$initial"
         test "$(docker compose port godocs 9827)" = "127.0.0.2:9826"
-        curl -fsS http://127.0.0.2:9826/office/web-apps/apps/api/documents/api.js -o /dev/null
+        curl -fsSI http://127.0.0.2:9826/office-editor/smoke | grep -qi '^Cross-Origin-Opener-Policy: same-origin'
         GODOCS_SMOKE_URL=http://127.0.0.2:9826 node scripts/smoke.mjs verify "$state"
         if [[ "$RUNNER_ARCH" == X64 ]]; then
           GODOCS_SMOKE_URL=http://127.0.0.2:9826 node scripts/smoke.mjs verify-office "$RUNNER_TEMP/godocs-office-$GITHUB_RUN_ATTEMPT.jsonl"
         fi
-    - name: Verify real Office callbacks and assets at the custom address
+    - name: Verify browser edits at the custom address
       if: runner.arch == 'X64'
       shell: bash
       env:
@@ -82,7 +75,7 @@ runs:
         docker compose up --no-build -d --wait --wait-timeout 420
         docker run -d --name "$proxy" --network host --mount "type=bind,src=$certs,dst=/certs,readonly" \
           caddy:2.10.2-alpine caddy run --config /certs/Caddyfile --adapter caddyfile
-        curl -fsS --retry 10 --retry-connrefused --cacert "$certs/cert.pem" "$GODOCS_PUBLIC_ORIGIN/office/web-apps/apps/api/documents/api.js" -o /dev/null
+        curl -fsSI --retry 10 --retry-connrefused --cacert "$certs/cert.pem" "$GODOCS_PUBLIC_ORIGIN/office-editor/smoke" | grep -qi '^Cross-Origin-Embedder-Policy: require-corp'
         npm --prefix frontend run test:e2e -- --project=chromium office.spec.ts --grep DOCX --trace=off
     - if: failure()
       shell: bash

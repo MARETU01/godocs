@@ -7,12 +7,12 @@ import (
 	"github.com/MARETU01/godocs/internal/config"
 )
 
-func TestManagedBrowserOrigin(t *testing.T) {
+func TestBrowserOrigin(t *testing.T) {
 	networks, err := (config.Settings{TrustedProxies: "192.0.2.11/32"}).ProxyNetworks()
 	if err != nil {
 		t.Fatal(err)
 	}
-	policy := workspaceOrigin{managed: true, proxies: networks}
+	policy := workspaceOrigin{host: "127.0.0.1", proxies: networks}
 	r := httptest.NewRequest("GET", "http://127.0.0.2:9826/office/web-apps/app.js", nil)
 	r.RemoteAddr = "192.0.2.12:12444"
 	r.Header.Set("X-Forwarded-Host", "docs.example.test:9443")

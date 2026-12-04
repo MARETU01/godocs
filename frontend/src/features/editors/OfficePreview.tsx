@@ -6,7 +6,7 @@ import { active, errorCode, http, resultURL, type Document, type Task } from '..
 
 const PDFViewer = lazy(() => import('../pdf/PDFViewer'))
 
-export default function OfficePreviewFallback({source}: {source:Document}) {
+export default function OfficePreview({source}: {source:Document}) {
   const {t} = useTranslation()
   const {caps, deviceJobs, deviceTasks, tasks, refreshTasks} = useWorkspace()
   const [job,setJob] = useState<{id:string; local:boolean}>()

@@ -21,9 +21,7 @@
 | `GET /documents/:id/versions` | 版本历史，最新在前 |
 | `GET /documents/:id/versions/:version/download` | 下载历史版本 |
 | `POST /documents/:id/versions/:version/restore` | 使用当前 `If-Match` 恢复 |
-| `POST /editors/sessions` | `{document,language,mode}`，`mode` 支持 `view`、`edit`。省略时沿用 `edit`。返回 `script`、`config`、`session` 与 `revision`。 |
-| `GET /editors/sessions/:session` | 当前会话已发布的 GoDocs 版本，以及保存被拒绝时的 `failed` 状态。 |
-| `GET /editors/onlyoffice/files/:session`、`POST /editors/onlyoffice/callback/:session` | 引擎短期文件令牌与签名回调。托管 Compose 仅在内部监听提供这两条路径。 |
+| `PUT /documents/:id/office` | DOCX、XLSX 或 PPTX 文件字节，MIME 类型须与文档匹配。要求 `If-Match` 并返回更新后的文档和 ETag。 |
 | `POST /conversions`、`POST /pdf`、`POST /ocr` | `{operation,documents,...参数}`，`documents` 是有序 ID 数组，返回 HTTP 202 |
 | `GET /tasks`、`GET /tasks/:id` | 任务分页列表或单项状态 |
 | `GET /tasks/:id/events`、`GET /tasks/:id/result` | SSE 任务事件和结果下载 |
@@ -37,7 +35,7 @@
 
 ## 处理引擎
 
-操作顶层的 `available` 和 `engine` 继续描述服务器转换器。`providers` 中的条目包含 `id`、`executionTarget`、引擎和状态，以及可选版本、约束和参数。`editorProvider` 单独描述 ONLYOFFICE。在前端执行检测前，浏览器条目返回 `available:false` 和 `browserCheck`。服务器任务可传 `providerId` 指定服务器转换器，注册表拒绝浏览器 ID。
+操作顶层的 `available` 和 `engine` 继续描述服务器转换器。`providers` 中的条目包含 `id`、`executionTarget`、引擎和状态，以及可选版本、约束和参数。`editorProvider` 描述内置的 DOCX、XLSX 和 PPTX ZetaOffice 编辑器。在前端执行检测前，浏览器条目返回 `available:false` 和 `browserCheck`。服务器任务可传 `providerId` 指定服务器转换器，注册表拒绝浏览器 ID。
 
 默认构建在支持的操作中提供 `pandoc-wasm` 和 `libreoffice-wasm`，条目标记为 `builtin: true` 和 `executionTarget: "browser-wasm"`。前端确认内嵌资源及浏览器的 WebAssembly 特性后启用对应的转换。
 

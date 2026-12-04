@@ -20,14 +20,10 @@
 | `libreoffice`, `pandoc` | `LIBREOFFICE`, `PANDOC` | 可执行文件名或绝对路径 |
 | `pdftotext`, `pdftoppm`, `tesseract` | `PDFTOTEXT`, `PDFTOPPM`, `TESSERACT` | 可执行文件名或绝对路径 |
 | `ocr_languages` | `OCR_LANGUAGES` | 原生程序为 `eng`，镜像为 `eng+chi_sim`，多个模型以 `+` 分隔 |
-| `office_timeout_seconds` | `OFFICE_TIMEOUT_SECONDS` | Office 保存件下载超时 40 秒，范围 5–180 |
-| `onlyoffice_secret_file`, `onlyoffice_secret` | `ONLYOFFICE_SECRET_FILE`, `ONLYOFFICE_SECRET` | 可选外部密钥文件或旧密钥，二选一。托管部署首次启动时导入，后续启动检查一致性 |
-| `onlyoffice_internal_url`, `onlyoffice_callback_base` | `ONLYOFFICE_INTERNAL_URL`, `ONLYOFFICE_CALLBACK_BASE` | 默认使用内部服务发现。修改回调地址需配合对应的 Office 出站限制 |
-| `onlyoffice_url` | `ONLYOFFICE_URL` | 自管外部 Office 的浏览器 Origin |
 
 Compose 使用 `GODOCS_BIND_ADDRESS`（127.0.0.1）和 `GODOCS_HOST_PORT`（9816）发布宿主机端口。容器监听由 `GODOCS_HOST` 和 `GODOCS_PORT` 管理，这两个环境变量覆盖挂载 YAML。`GODOCS_DATA_MOUNT` 挂载持久数据，`TZ` 默认是 `UTC`。容器日志默认 JSON 格式，每 10 MiB 轮转，保留 3 个文件。自定义配置文件可设置 `auto_engines: true` 和 `ocr_languages: eng+chi_sim` 使用镜像自带的 CLI 和模型。[Docker](DOCKER.zh-CN.md) · [日志](LOGGING.zh-CN.md)
 
-托管栈自动管理回调监听、密钥路径和代理路由。导入的私有密钥文件权限应为 `0600`，内容为 32–1024 字节的可打印 ASCII，避开空白、单引号和反斜杠。远程访问可使用与浏览器地址一致的 `public_origin`，或仅信任直连反向代理的转发头。
+浏览器编辑器使用同源资源，并遵循上传上限配置。远程访问时，将 `public_origin` 设为浏览器访问的 HTTPS 地址，或仅信任直连反向代理。[编辑器指南](EDITORS.zh-CN.md)
 
 数据卷需支持硬链接和排他锁，临时目录在数据卷下的 `temp`。文本编辑上限 4 MiB，转换任务最多 16 个输入，合计输入和输出各限 256 MiB。Linux CLI 需 seccomp 和 Landlock ABI 3 或更新版本。Windows 可指定包括 `soffice.com` 在内的 CLI 路径并使用 Job Object 资源限制，开发部署的网络和文件系统隔离由运行环境提供。
 

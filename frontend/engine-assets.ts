@@ -3,6 +3,7 @@ import { fileURLToPath } from 'node:url'
 import type { Plugin } from 'vite'
 import { assets as libreOfficeAssets, assetCache, enginePolicy, release, root as libreOfficeRoot } from './libreoffice-assets.mjs'
 import { pandocNotices, pandocNoticeCache } from './pandoc-assets.mjs'
+import { editorAssets, editorCache, editorFonts, editorNotices, editorPolicy, editorRoot, editorVersion } from './office-editor-assets.mjs'
 
 const path = (relative: string) => fileURLToPath(new URL(relative, import.meta.url))
 const npm = (relative: string) => path('./node_modules/' + relative)
@@ -55,7 +56,28 @@ export function engineAssets(): Plugin {
   for (const file of ['engine.html', 'engine.js']) {
     files.set(libreOfficeRoot + '/' + file, path('./libreoffice/' + file))
   }
-  const compressed = (url: string, source: string) => url.startsWith(libreOfficeRoot + '/bin/') && source.endsWith('.gz')
+  for (const [name] of editorAssets) {
+    const file = name === 'soffice.js' ? 'soffice-browser.js' : name
+    files.set(editorRoot + '/' + name.replace(/\.br$/, ''), fileURLToPath(new URL(file, editorCache)))
+  }
+  for (const [name] of editorFonts) {
+    const file = name.endsWith('.otf') ? name + '.br' : name
+    files.set(editorRoot + '/' + name, fileURLToPath(new URL(file, editorCache)))
+  }
+  for (const [name] of editorNotices) {
+    files.set(editorRoot + '/' + name, fileURLToPath(new URL(name, editorCache)))
+  }
+  for (const name of ['index.html','editor.css','editor.js','office-thread.js','runtime-notice.txt']) {
+    files.set(editorRoot + '/' + name,path('./office-editor/' + name))
+  }
+  files.set(editorRoot + '/zeta.js',npm('zetajs/source/zeta.js'))
+  files.set(editorRoot + '/zetajs-LICENSE.txt',npm('zetajs/LICENSE'))
+  const officeEditorFrame = editorRoot + '/index.html'
+  const encoding = (url: string, source: string) => {
+    if (url.startsWith(libreOfficeRoot + '/bin/') && source.endsWith('.gz')) return 'gzip'
+    if (url.startsWith(editorRoot + '/') && source.endsWith('.br')) return 'br'
+    return ''
+  }
 
   return {
     name: 'godocs-engine-assets',
@@ -64,7 +86,7 @@ export function engineAssets(): Plugin {
         __GODOCS_ENGINES__: JSON.stringify({
           ocrRoot, pdfRoot, ocrVersion, coreVersion, pdfVersion, pandocPath,
           pandocVersion: readFileSync(npm('pandoc-wasm/pandoc-version.txt'), 'utf8').trim(),
-          libreOfficeFrame, libreOfficeVersion: release,
+          libreOfficeFrame, libreOfficeVersion: release, officeEditorFrame, editorVersion,
           libreOfficeFiles: [...files.keys()].filter(url => url.startsWith(libreOfficeRoot + '/bin/') ||
             url === libreOfficeRoot + '/coop.js' || url === libreOfficeRoot + '/engine.js'),
           ocrFiles: [...files.keys()].filter(url => url.startsWith(ocrRoot + '/')),
@@ -73,24 +95,35 @@ export function engineAssets(): Plugin {
     }),
     buildStart() {
       for (const [url, source] of files) {
-        this.emitFile({ type: 'asset', fileName: url.slice(1) + (compressed(url, source) ? '.gz' : ''), source: readFileSync(source) })
+        const encoded = encoding(url, source)
+        this.emitFile({ type: 'asset', fileName: url.slice(1) + (encoded === 'gzip' ? '.gz' : encoded === 'br' ? '.br' : ''), source: readFileSync(source) })
       }
     },
     configureServer(server) {
       server.middlewares.use((req, res, next) => {
         const url = req.url?.split('?')[0] ?? ''
+        if (url.startsWith('/office-editor/') || url.startsWith(editorRoot + '/')) {
+          res.setHeader('Cross-Origin-Opener-Policy','same-origin')
+          res.setHeader('Cross-Origin-Embedder-Policy','require-corp')
+        }
         const resource = files.get(url)
         if (!resource || req.method !== 'GET' && req.method !== 'HEAD') return next()
         const type = url.endsWith('.wasm') ? 'application/wasm' :
           url.endsWith('.js') ? 'text/javascript; charset=utf-8' :
-          url.endsWith('.html') ? 'text/html; charset=utf-8' : 'application/octet-stream'
+          url.endsWith('.html') ? 'text/html; charset=utf-8' :
+          url.endsWith('.css') ? 'text/css; charset=utf-8' : 'application/octet-stream'
         if (url === libreOfficeFrame) {
           res.setHeader('Content-Security-Policy', enginePolicy)
           res.setHeader('X-Frame-Options', 'SAMEORIGIN')
         }
+        if (url === officeEditorFrame) {
+          res.setHeader('Content-Security-Policy',editorPolicy)
+          res.setHeader('X-Frame-Options','SAMEORIGIN')
+        }
         res.setHeader('Content-Type', type)
         res.setHeader('Content-Length', statSync(resource).size)
-        if (compressed(url, resource)) res.setHeader('Content-Encoding', 'gzip')
+        const encoded = encoding(url, resource)
+        if (encoded) res.setHeader('Content-Encoding', encoded)
         if (req.method === 'HEAD') res.end()
         else createReadStream(resource).pipe(res)
       })

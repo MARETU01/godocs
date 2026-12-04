@@ -9,16 +9,16 @@ import type { Document, Version } from '../services/api'
 
 const TextEditor = lazy(() => import('../features/editors/TextEditor'))
 const OfficeEditor = lazy(() => import('../features/editors/OfficeEditor'))
-const OfficePreviewFallback = lazy(() => import('../features/editors/OfficePreviewFallback'))
+const OfficePreview = lazy(() => import('../features/editors/OfficePreview'))
 const PDFViewer = lazy(() => import('../features/pdf/PDFViewer'))
 
-export default function Editor() {
+export default function Editor({office = false}: {office?:boolean}) {
   const { id } = useParams()
   if (!id) return null
-  return <WorkspaceEditor key={id} id={id} />
+  return <WorkspaceEditor key={String(office)+id} id={id} office={office} />
 }
 
-function WorkspaceEditor({id}: {id: string}) {
+function WorkspaceEditor({id,office}: {id: string; office:boolean}) {
   const { t, i18n } = useTranslation()
   const {caps, capError, changed, notice} = useWorkspace()
   const [doc,setDoc] = useState<Document>()
@@ -27,7 +27,6 @@ function WorkspaceEditor({id}: {id: string}) {
   const [historyError,setHistoryError] = useState<string>()
   const [restore,setRestore] = useState<Version>()
   const [versionEpoch,setVersionEpoch] = useState(0)
-  const [office,setOffice] = useState(false)
   const [busy,setBusy] = useState(false)
   const [dirty,setDirty] = useState(false)
   const confirmLeave = useEffectEvent(() => window.confirm(t('editor.officeLeave')))
@@ -57,10 +56,6 @@ function WorkspaceEditor({id}: {id: string}) {
     return () => {window.removeEventListener('beforeunload',before);document.removeEventListener('click',navigate,true)}
   },[office,dirty])
 
-  function refreshSaved() {
-    void http.get<Document>('/documents/'+id).then(({data})=> {setDoc(data);changed()}).catch(()=>undefined)
-  }
-
   async function showHistory() {
     setHistory([])
     setHistoryError(undefined)
@@ -88,23 +83,22 @@ function WorkspaceEditor({id}: {id: string}) {
   if (!doc || !caps) return <Loading />
   const ft = caps.formats.find(item => item.extension === doc.format)
   const canOffice = ft?.edit === 'office'
-  const showOffice = canOffice && (office || ft.preview === 'office')
   const preview = ft?.preview
   return <>
     <div className="page-heading editor-heading">
       <div className="document-title"><span className="tool-icon green"><FileIcon format={doc.format} /></span><div><h1>{doc.name}</h1><p className="muted">{doc.format?.toUpperCase()} · {bytes(doc.version.size)}</p></div></div>
       <div className="button-row">
-        {canOffice && <button onClick={() => {
-          if (!office || !dirty || window.confirm(t('editor.officeLeave'))) {setOffice(!office);setDirty(false);if (office) refreshSaved()}
-        }}><PencilLine size={17} />{t(office ? 'editor.preview' : preview === 'pdf' ? 'editor.office' : 'editor.editOffice')}</button>}
+        {canOffice && (office ? <Link className="button" to={'/editor/'+id}>
+          <PencilLine size={17} />{t('editor.preview')}</Link> : <a className="button" href={'/office-editor/'+id}>
+          <PencilLine size={17} />{t('editor.editOffice')}</a>)}
         <Link className="button" to={'/convert?document=' + id}><ArrowLeftRight size={17} />{t('nav.convert')}</Link>
-        <button onClick={() => {void showHistory()}} disabled={office}><History size={17} />{t('editor.versions')}</button>
+        <button onClick={() => {void showHistory()}}><History size={17} />{t('editor.versions')}</button>
         <a className="button" href={documentURL(id)}><ArrowDownToLine size={17} />{t('download')}</a>
       </div>
     </div>
     <Suspense fallback={<Loading />}>
-      {showOffice ? <OfficeEditor key={office ? 'edit' : doc.version.id} id={id} mode={office ? 'edit' : 'view'} onSaved={refreshSaved} onPending={setDirty}
-        fallback={preview === 'office' ? <OfficePreviewFallback source={doc} /> : undefined} /> : preview === 'pdf' ? <PDFViewer source={documentURL(id,'preview')} /> : preview === 'image' ?
+      {office && canOffice ? <OfficeEditor key={versionEpoch} source={doc} mime={ft.mime} maxBytes={caps.uploadBytes} onSaved={saved=>{setDoc(saved);changed()}} onPending={setDirty} /> :
+        preview === 'office' ? <OfficePreview key={doc.version.id} source={doc} /> : preview === 'pdf' ? <PDFViewer source={documentURL(id,'preview')} /> : preview === 'image' ?
         <div className="panel image-preview"><img alt={doc.name} src={documentURL(id,'preview')} /></div> : preview === 'text' || preview === 'markdown' ?
         <TextEditor key={versionEpoch} document={doc} readOnly={ft?.edit !== 'text'} markdown={preview === 'markdown'} update={setDoc} onDirty={setDirty} maxBytes={caps.maxTextBytes} /> :
         <div className="panel empty"><span className="tool-icon neutral"><FileIcon format={doc.format} /></span><div><strong>{t('editor.unavailable')}</strong><p>{t('editor.unavailableDescription')}</p></div></div>}

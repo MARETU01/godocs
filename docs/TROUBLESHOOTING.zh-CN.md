@@ -8,8 +8,8 @@
 | 引擎不可用 | 检查路径、执行 `--version` 并重启 GoDocs。Linux 额外检查 Landlock 与 seccomp。 |
 | 数据目录被锁定 | 停止另一个实例或使用不同的数据目录，保留锁文件。 |
 | HTTPS 反向代理后无法登录 | `GODOCS_PUBLIC_ORIGIN` 要与浏览器访问的协议和主机一致。 |
-| Office 不可用 | 从 GoDocs 网络访问内部 Docs 的 `/healthcheck`。 |
-| Office 能打开但不能保存 | 检查三组源、WebSocket 代理、Docs 到 GoDocs 回调的网络和签名密钥。 |
+| Office 不可用 | 用 localhost 或 HTTPS 访问。检查编辑页及资源的 COOP、COEP 响应头，以及浏览器是否支持共享 WebAssembly 内存。 |
+| Office 能打开但不能保存 | 版本变化时先下载未保存副本再重开。其他失败请查看上传上限与浏览器网络响应。 |
 | PDF 转 Word 找不到文本 | 扫描件需要 Tesseract 与 Poppler 栅格化，也可以使用专用 OCR。 |
 | 中文导出乱码 | 在转换环境安装 CJK 字体，应用镜像自带字体。OCR 还需安装选定的语言模型。 |
 | PDF 有密码 | 使用已知密码解锁后打开结果。 |
@@ -17,7 +17,7 @@
 
 ## 容器排查
 
-先查看 `docker compose ps` 和 `docker compose logs --tail 100 godocs`。确认 `GODOCS_PORT` 与容器映射一致。应用直接终止 TLS 时检查 SAN 以及文件读取权限。确认配置挂载源、ONLYOFFICE 服务状态和私有密钥卷。如果 HTTPS 代理后的 Office 拒绝连接，请检查 Host 与 WebSocket 转发。[Docker](DOCKER.zh-CN.md) · [日志](LOGGING.zh-CN.md)
+先查看 `docker compose ps` 和 `docker compose logs --tail 100 godocs`。确认 `GODOCS_PORT` 与容器映射一致。应用直接终止 TLS 时检查 SAN 以及文件读取权限。检查配置挂载、代理 Host 与 Office 编辑器的隔离响应头。[Docker](DOCKER.zh-CN.md) · [日志](LOGGING.zh-CN.md)
 
 ## 设备内处理排查
 

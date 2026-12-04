@@ -1,108 +1,169 @@
-import { useEffect, useEffectEvent, useId, useState, type ReactNode } from 'react'
-import { useTranslation } from 'react-i18next'
-import { Alert, Loading } from '../../components/common'
-import { errorCode, officeStatus, openOffice, type OfficeMode } from '../../services/api'
+import {useEffect, useEffectEvent, useRef, useState, type ReactNode} from 'react'
+import {useTranslation} from 'react-i18next'
+import {Alert, Loading} from '../../components/common'
+import {errorCode, revisionBytes, saveOffice, type Document} from '../../services/api'
+import {canStartOffice} from '../processing/providers'
 
-type OfficeInstance = { destroyEditor(): void }
-type OfficeAPI = { DocEditor: new (target: string, config: Record<string,unknown>) => OfficeInstance }
-type OfficeWindow = Window & { DocsAPI?: OfficeAPI }
+const browserLimit = 64 * 1024 * 1024
+const wait = 90_000
 
-const scripts = new Map<string, Promise<OfficeAPI>>()
-
-function loadOffice(url: string): Promise<OfficeAPI> {
-  const existing = scripts.get(url)
-  if (existing) return existing
-  const result = new Promise<OfficeAPI>((resolve,reject) => {
-    const script = document.createElement('script')
-    script.src = url
-    script.referrerPolicy = 'no-referrer'
-    const failed = () => {script.remove();reject(new Error('Document editor load failed'))}
-    const timeout = window.setTimeout(failed,20000)
-    script.onload = () => {
-      window.clearTimeout(timeout)
-      const api = (window as OfficeWindow).DocsAPI
-      if (api) resolve(api)
-      else failed()
-    }
-    script.onerror = () => {window.clearTimeout(timeout);failed()}
-    document.head.append(script)
-  })
-  scripts.set(url,result)
-  void result.catch(() => scripts.delete(url))
-  return result
-}
-
-export default function OfficeEditor({id,mode,fallback,onSaved,onPending}: {
-  id:string; mode:OfficeMode; fallback?:ReactNode; onSaved:()=>void; onPending:(value:boolean)=>void;
+export default function OfficeEditor({source,mime,maxBytes,onSaved,onPending}: {
+  source:Document; mime:string; maxBytes:number; onSaved:(doc:Document)=>void; onPending:(value:boolean)=>void;
 }) {
-  const {t,i18n} = useTranslation()
-  const [editLanguage] = useState(i18n.language)
-  const language = mode === 'edit' ? editLanguage : i18n.language
-  const target = 'office-' + useId().replace(/[^a-zA-Z0-9_-]/g,'')
-  const [error,setError] = useState<string>()
-  const [ready,setReady] = useState(false)
-  const [modified,setModified] = useState(false)
+  const {t} = useTranslation()
+  const [initial,setInitial] = useState(source)
   const [attempt,setAttempt] = useState(0)
-  const [pending,setPending] = useState(false)
-  const [committed,setCommitted] = useState(false)
-  const [failed,setFailed] = useState(false)
-  const changed = useEffectEvent(onSaved)
-  const pendingChanged = useEffectEvent(onPending)
+  const [ready,setReady] = useState(false)
+  const [dirty,setDirty] = useState(false)
+  const [saving,setSaving] = useState(false)
+  const [saved,setSaved] = useState(false)
+  const [startupError,setStartupError] = useState<string>()
+  const [saveError,setSaveError] = useState<string>()
+  const [unsaved,setUnsaved] = useState<ArrayBuffer>()
+  const frame = useRef<HTMLIFrameElement>(null)
+  const revision = useRef(initial.version.id)
+  const sequence = useRef(0)
+  const pending = useRef<{request:number; timer:number} | undefined>(undefined)
+  const available = canStartOffice() && self.crossOriginIsolated && typeof SharedArrayBuffer === 'function'
+  const receivedRevision = useEffectEvent(onSaved)
+  const reportPending = useEffectEvent(onPending)
+  const saveFromFrame = useEffectEvent(() => save())
 
-  useEffect(() => {
+  useEffect(()=>{
+    reportPending(dirty || saving)
+    return () => reportPending(false)
+  },[dirty,saving])
+
+  useEffect(()=>{
+    if (!available) return
     const controller = new AbortController()
-    let office: OfficeInstance | undefined
-    let timer: number | undefined
-    let readyTimeout: number | undefined
-    void (async () => {
-      try {
-        const data = await openOffice(id,language,mode,controller.signal)
-        const api = await loadOffice(data.script)
-        if (controller.signal.aborted) return
-        readyTimeout = window.setTimeout(()=>setError('unavailable'),45000)
-        office = new api.DocEditor(target, {...data.config, events: {
-          onDocumentReady: () => {window.clearTimeout(readyTimeout);setReady(true);setError(undefined)},
-          onDocumentStateChange: (event: {data?: boolean}) => {
-            setModified(Boolean(event.data))
-            if (event.data) {setPending(true);setCommitted(false)}
-          },
-          onError: () => setError('processing'),
-        }})
-        let revision = data.revision
-        async function refresh() {
-          try {
-            const next = await officeStatus(data.session,controller.signal)
-            setFailed(next.failed)
-            if (next.revision !== revision) {
-              revision = next.revision
-              setCommitted(true)
-              setPending(false)
-              changed()
-            }
-          } catch (cause) {
-            if (!controller.signal.aborted && errorCode(cause) === 'notFound') setFailed(true)
-          } finally {
-            if (!controller.signal.aborted) timer = window.setTimeout(()=>{void refresh()},1600)
+    const windowSource = frame.current?.contentWindow
+    const startupTimer = window.setTimeout(()=>{setStartupError('unavailable');controller.abort()},wait)
+    let opening = false
+    let generation = 0
+    async function receive(event: MessageEvent) {
+      if (event.origin !== location.origin || event.source !== windowSource || controller.signal.aborted || !event.data) return
+      const message = event.data
+      if (message.type === 'office:ready' && !opening) {
+        opening = true
+        try {
+          if (initial.version.size > Math.min(browserLimit,maxBytes)) {
+            window.clearTimeout(startupTimer)
+            setStartupError('limit')
+            return
           }
+          const bytes = await revisionBytes({document:initial.id,version:initial.version.id,size:initial.version.size},controller.signal)
+          if (!controller.signal.aborted) windowSource?.postMessage({type:'office:open',format:initial.format,bytes:bytes.buffer},location.origin,[bytes.buffer])
+        } catch (cause) {
+          window.clearTimeout(startupTimer)
+          if (!controller.signal.aborted) setStartupError(errorCode(cause))
         }
-        if (mode === 'edit') timer = window.setTimeout(()=>{void refresh()},1600)
-      } catch (cause) {if (!controller.signal.aborted) setError(errorCode(cause))}
-    })()
-    return () => {controller.abort();window.clearTimeout(timer);window.clearTimeout(readyTimeout);office?.destroyEditor()}
-  },[id,target,language,mode,attempt])
+      } else if (message.type === 'office:opened') {
+        window.clearTimeout(startupTimer)
+        setReady(true)
+      } else if (message.type === 'office:modified') {
+        generation = message.generation
+        setDirty(true)
+        setSaved(false)
+      } else if (message.type === 'office:request-save') {
+        saveFromFrame()
+      } else if (message.type === 'office:error' && message.request === undefined) {
+        window.clearTimeout(startupTimer)
+        setStartupError('unavailable')
+      } else if (pending.current && message.request === pending.current.request &&
+          (message.type === 'office:saved' || message.type === 'office:error')) {
+        const operation = pending.current
+        pending.current = undefined
+        window.clearTimeout(operation.timer)
+        try {
+          if (!(message.bytes instanceof ArrayBuffer) || !message.bytes.byteLength) {setSaveError('processing');return}
+          setUnsaved(message.bytes)
+          if (message.bytes.byteLength > maxBytes) {setSaveError('limit');return}
+          const result = await saveOffice(initial.id,revision.current,mime,message.bytes,controller.signal)
+          if (controller.signal.aborted) return
+          revision.current = result.version.id
+          receivedRevision(result)
+          setUnsaved(undefined)
+          if (message.generation === generation) {
+            setDirty(false)
+            setSaved(true)
+          }
+        } catch (cause) {
+          if (!controller.signal.aborted) setSaveError(errorCode(cause))
+        } finally {
+          if (!controller.signal.aborted) setSaving(false)
+        }
+      }
+    }
+    window.addEventListener('message',receive)
+    return () => {
+      controller.abort()
+      window.removeEventListener('message',receive)
+      window.clearTimeout(startupTimer)
+      window.clearTimeout(pending.current?.timer)
+      pending.current = undefined
+    }
+  },[initial,available,attempt,maxBytes,mime])
 
-  useEffect(() => {
-    pendingChanged(modified || pending)
-    return () => pendingChanged(false)
-  },[modified,pending])
+  function save() {
+    if (!ready || !dirty || saving || startupError || pending.current || !frame.current?.contentWindow) return
+    const request = ++sequence.current
+    const timer = window.setTimeout(()=>{
+      pending.current = undefined
+      setSaving(false)
+      setSaveError('localTimeout')
+    },wait)
+    pending.current = {request,timer}
+    setSaveError(undefined)
+    setSaving(true)
+    frame.current.contentWindow.postMessage({type:'office:save',request},location.origin)
+  }
+
+  function download() {
+    if (!unsaved) return
+    const url = URL.createObjectURL(new Blob([unsaved],{type:mime}))
+    const link = document.createElement('a')
+    link.href = url
+    link.download = source.name
+    link.click()
+    window.setTimeout(()=>URL.revokeObjectURL(url),1000)
+  }
+
+  let status: ReactNode
+  if (saving) status = t('editor.saving')
+  else if (saveError) status = t('editor.officeSaveFailed')
+  else if (dirty) status = t('editor.unsaved')
+  else if (saved) status = t('editor.officeCommitted')
+  else status = t('editor.officeSave')
+
+  if (!available) return <div className="panel office-panel"><Alert code="officeBrowser" /></div>
+
+  function retry() {
+    if (dirty && !window.confirm(t('editor.officeLeave'))) return
+    setStartupError(undefined)
+    setSaveError(undefined)
+    setReady(false)
+    setDirty(false)
+    setSaved(false)
+    setUnsaved(undefined)
+    revision.current = source.version.id
+    setInitial(source)
+    setAttempt(value=>value+1)
+  }
 
   return <div className="panel office-panel">
-    {mode === 'edit' && <p className="muted" role="status">{t(failed ? 'editor.officeSaveFailed' : modified ? 'editor.unsaved' : pending ? 'editor.officeSync' : committed ? 'editor.officeCommitted' : 'editor.officeSave')}</p>}
-    <Alert code={error} />
-    {error ? <><button onClick={() => {
-      if ((pending || modified) && !window.confirm(t('editor.officeLeave'))) return
-      setError(undefined);setReady(false);setModified(false);setPending(false);setFailed(false);setCommitted(false);setAttempt(x=>x+1)
-    }}>{t('retry')}</button>{mode === 'view' && fallback}</> : !ready && <Loading />}
-    <div key={attempt} className="office-frame" hidden={Boolean(error)} data-ready={ready} data-modified={modified}><div id={target} /></div>
+    <div className="editor-toolbar">
+      <p className="muted" role="status">{status}</p>
+      <div className="button-row">
+        {saveError && unsaved && <button onClick={download}>{t('editor.officeDownloadCopy')}</button>}
+        <button className="primary" onClick={save} disabled={!ready || !dirty || saving || !!startupError}>{t('save')}</button>
+      </div>
+    </div>
+    <Alert code={startupError ?? saveError} />
+    {startupError ? <button onClick={retry}>{t('retry')}</button> : !ready && <Loading />}
+    <div className="office-frame" data-ready={ready} data-modified={dirty} hidden={!!startupError}>
+      {!startupError && <iframe key={attempt} ref={frame} title={t('editor.editOffice')} src={__GODOCS_ENGINES__.officeEditorFrame}
+        sandbox="allow-same-origin allow-scripts" allow="clipboard-read; clipboard-write" />}
+    </div>
   </div>
 }

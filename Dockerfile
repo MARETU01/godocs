@@ -43,7 +43,7 @@ RUN apt-get update && apt-get install -y --no-install-recommends ca-certificates
     libreoffice-writer libreoffice-calc libreoffice-impress poppler-utils tesseract-ocr tesseract-ocr-chi-sim fonts-noto-cjk fonts-liberation \
     && rm -rf /var/lib/apt/lists/* \
     && groupadd -g 10001 godocs && useradd -u 10001 -g godocs -d /app --no-create-home godocs \
-    && install -d -m 0700 -o godocs -g godocs /app/data /run/godocs-office
+    && install -d -m 0700 -o godocs -g godocs /app/data
 WORKDIR /app
 COPY --from=build /out/godocs /usr/local/bin/godocs
 COPY config/config.yaml ./config/config.yaml

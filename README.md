@@ -16,13 +16,13 @@ From the repository root, run the following command with Docker Engine and Compo
 docker compose up -d --build --wait
 ~~~
 
-Open [http://localhost:9816](http://localhost:9816). Compose starts the Office service, generates and shares its signing key, and creates persistent storage. You can start with the repository as it is.
+Open [http://localhost:9816](http://localhost:9816). GoDocs starts in one container and creates persistent storage. If you have an embedded GoDocs executable, start it directly and open the same address. [Native build](docs/DEVELOPMENT.md)
 
 For a published deployment, unpack the Compose archive from [GitHub Releases](https://github.com/MARETU01/godocs/releases) and run `docker compose up -d --wait`. The [Docker guide](docs/DOCKER.md) also covers deploying a pinned Docker Hub image from a checkout.
 
 ## Features
 
-- Create, preview, edit and save DOCX, XLSX and PPTX. Read PDFs with PDF.js and open the PDF editor when needed. Edit Markdown and plain text in the workspace.
+- Create, preview, edit and save DOCX, XLSX and PPTX with the bundled browser editor. Read PDFs with PDF.js and edit Markdown and plain text in the workspace.
 - Organize folders, upload and download documents, and restore earlier versions.
 - Convert with bundled LibreOffice, Pandoc, Poppler and other engines. Run supported workloads locally in the browser, including PDF tools and English and Simplified Chinese OCR.
 - Convert PDF to Word in editable layout, page image or plain text mode.

@@ -21,9 +21,7 @@ Business routes use `/api/v1`. JSON errors carry `code`, `message`, and `request
 | `GET /documents/:id/versions` | Version history, newest first |
 | `GET /documents/:id/versions/:version/download` | Historical attachment |
 | `POST /documents/:id/versions/:version/restore` | Publish historical bytes using current `If-Match` |
-| `POST /editors/sessions` | `{document,language,mode}` with `view` or `edit`. Omitting `mode` preserves `edit` for existing clients. Returns `script`, `config`, `session` and `revision`. |
-| `GET /editors/sessions/:session` | GoDocs revision published by that session and a `failed` status for a rejected save. |
-| `GET /editors/onlyoffice/files/:session`, `POST /editors/onlyoffice/callback/:session` | Service-to-service scoped tokens and signed save. Managed Compose exposes these routes only on the internal listener. |
+| `PUT /documents/:id/office` | Raw DOCX, XLSX or PPTX bytes matching the document's MIME type. Requires `If-Match` and returns the updated document with its new ETag. |
 | `POST /conversions`, `POST /pdf`, `POST /ocr` | `{operation,documents,...options}`, where documents is an ordered ID array. Returns 202. |
 | `GET /tasks`, `GET /tasks/:id` | Paged task history or one task snapshot |
 | `GET /tasks/:id/events` | SSE `task` events holding current snapshots. Reconnect to receive current state. |
@@ -40,7 +38,7 @@ Use the response’s `X-Request-ID` to correlate failures with the route templat
 
 ## Processing providers
 
-The operation’s top-level `available` and `engine` still describe its server converter. Each `providers` item carries `id`, `executionTarget`, engine and status plus optional versions, constraints and alternate options. `editorProvider` describes ONLYOFFICE separately. Browser descriptors report `available:false` and `browserCheck` until the frontend checks its environment. Server task submissions may include `providerId` for the selected server converter. Browser IDs are rejected by the server registry.
+The operation’s top-level `available` and `engine` still describe its server converter. Each `providers` item carries `id`, `executionTarget`, engine and status plus optional versions, constraints and alternate options. `editorProvider` describes the bundled ZetaOffice editor for DOCX, XLSX and PPTX. Browser descriptors report `available:false` and `browserCheck` until the frontend checks its environment. Server task submissions may include `providerId` for the selected server converter. Browser IDs are rejected by the server registry.
 
 The default build includes `pandoc-wasm` and `libreoffice-wasm` with `builtin: true` and `executionTarget: "browser-wasm"` in their supported operations. The frontend checks the embedded assets and the browser's WebAssembly features before enabling conversions with either provider.
 

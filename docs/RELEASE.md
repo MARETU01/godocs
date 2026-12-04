@@ -2,7 +2,7 @@
 
 [简体中文](RELEASE.zh-CN.md)
 
-GoDocs is released as one GoDocs image on Docker Hub for linux/amd64 and linux/arm64. The GitHub Release draft includes the version-pinned Compose archive and its SHA-256 checksum. The stack pulls the pinned ONLYOFFICE image from the upstream Docker Hub repository. Native Go builds are developer and test executables.
+GoDocs is released as one GoDocs image on Docker Hub for linux/amd64 and linux/arm64. The GitHub Release draft includes the version-pinned Compose archive and its SHA-256 checksum. The image and locally built embedded executables include the browser Office editor. Native executables can run independently after the embedded build.
 
 ## Build and verify
 

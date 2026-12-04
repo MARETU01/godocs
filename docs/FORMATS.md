@@ -4,14 +4,14 @@
 
 | Input | Preview | Edit or save in place | Current conversion or OCR targets |
 | --- | --- | --- | --- |
-| DOCX | ONLYOFFICE read-only viewer | ONLYOFFICE | PDF, DOC, ODT, TXT via LibreOffice. Markdown and HTML via Pandoc. |
+| DOCX | PDF preview via LibreOffice | Bundled ZetaOffice WASM | PDF, DOC, ODT, TXT via LibreOffice. Markdown and HTML via Pandoc. |
 | DOC, ODT, RTF | Download | | DOC or ODT to DOCX via LibreOffice. RTF is stored and downloaded. |
-| XLSX | ONLYOFFICE read-only viewer | ONLYOFFICE | CSV from the first sheet via Excelize. PDF, XLS, ODS via LibreOffice. |
+| XLSX | PDF preview via LibreOffice | Bundled ZetaOffice WASM | CSV from the first sheet via Excelize. PDF, XLS, ODS via LibreOffice. |
 | XLS, ODS | Download | | XLSX via LibreOffice |
 | CSV, TSV | Text | | XLSX via Excelize |
-| PPTX | ONLYOFFICE read-only viewer | ONLYOFFICE | PDF, PPT, ODP via LibreOffice. PNG/JPG ZIP via LibreOffice and Poppler. |
+| PPTX | PDF preview via LibreOffice | Bundled ZetaOffice WASM | PDF, PPT, ODP via LibreOffice. PNG/JPG ZIP via LibreOffice and Poppler. |
 | PPT, ODP | Download | | PPTX via LibreOffice |
-| PDF | PDF.js | ONLYOFFICE PDF editor | Server PDF tools via pdfcpu. Browser TXT, Markdown, DOCX and PNG/JPG ZIP via PDF.js, with Tesseract.js for scans. CLI options via Poppler and Tesseract. |
+| PDF | PDF.js | Page operations in PDF tools | Server PDF tools via pdfcpu. Browser TXT, Markdown, DOCX and PNG/JPG ZIP via PDF.js, with Tesseract.js for scans. CLI options via Poppler and Tesseract. |
 | MD | Live Markdown | CodeMirror | Safe HTML via Goldmark, PDF via LibreOffice, DOCX and EPUB via Pandoc. |
 | TXT | Text | CodeMirror | Editable DOCX in the browser or via LibreOffice |
 | HTML, HTM | Source text | | PDF via LibreOffice. Files with the HTML extension also convert to DOCX via Pandoc. |
@@ -39,6 +39,6 @@ Local OCR offers English, Simplified Chinese or both. PDF raster export accepts 
 
 **Spreadsheets** import delimited fields as literal strings. XLSX-to-CSV exports cached values from the first sheet. Formula-like strings are quoted to prevent spreadsheet formula injection.
 
-**PDF tools** include merge, split, optimization, page extraction/deletion/rotation/reorder, stamps, page numbers, AES-256 password protection, known-password decryption, custom property listing and title-setting. Optimization can leave a file the same size or make it larger. Rewrites can invalidate digital signatures. Editing PDF content and annotations depends on the configured ONLYOFFICE edition and version.
+**PDF tools** include merge, split, optimization, page extraction/deletion/rotation/reorder, stamps, page numbers, AES-256 password protection, known-password decryption, custom property listing and title-setting. Optimization can leave a file the same size or make it larger. Rewrites can invalidate digital signatures.
 
 The default stack includes the browser and CLI processing engines and Office editing. All listed formats support upload and download. Blank creation is available for DOCX, XLSX, PPTX, Markdown and TXT. The format registry describes preview and edit support independently of engine health. OCR quality depends on scan and model, and font availability affects layout-sensitive exports. [Docker](DOCKER.md) · [Editors](EDITORS.md)
