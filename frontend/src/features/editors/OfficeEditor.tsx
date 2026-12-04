@@ -26,6 +26,7 @@ export default function OfficeEditor({source,mime,maxBytes,onSaved,onPending}: {
   const sequence = useRef(0)
   const pending = useRef<{request:number; timer:number} | undefined>(undefined)
   const available = canStartOffice() && self.crossOriginIsolated && typeof SharedArrayBuffer === 'function'
+  const exceedsLimit = initial.version.size > Math.min(browserLimit,maxBytes)
   const receivedRevision = useEffectEvent(onSaved)
   const reportPending = useEffectEvent(onPending)
   const saveFromFrame = useEffectEvent(() => save())
@@ -36,10 +37,18 @@ export default function OfficeEditor({source,mime,maxBytes,onSaved,onPending}: {
   },[dirty,saving])
 
   useEffect(()=>{
-    if (!available) return
+    if (!available || exceedsLimit) return
     const controller = new AbortController()
     const windowSource = frame.current?.contentWindow
     const startupTimer = window.setTimeout(()=>{setStartupError('unavailable');controller.abort()},wait)
+    const input = revisionBytes({document:initial.id,version:initial.version.id,size:initial.version.size},controller.signal).catch(cause=>{
+      if (!controller.signal.aborted) {
+        window.clearTimeout(startupTimer)
+        setStartupError(errorCode(cause))
+        controller.abort()
+      }
+      return undefined
+    })
     let opening = false
     let generation = 0
     async function receive(event: MessageEvent) {
@@ -48,13 +57,8 @@ export default function OfficeEditor({source,mime,maxBytes,onSaved,onPending}: {
       if (message.type === 'office:ready' && !opening) {
         opening = true
         try {
-          if (initial.version.size > Math.min(browserLimit,maxBytes)) {
-            window.clearTimeout(startupTimer)
-            setStartupError('limit')
-            return
-          }
-          const bytes = await revisionBytes({document:initial.id,version:initial.version.id,size:initial.version.size},controller.signal)
-          if (!controller.signal.aborted) windowSource?.postMessage({type:'office:open',format:initial.format,bytes:bytes.buffer},location.origin,[bytes.buffer])
+          const bytes = await input
+          if (bytes && !controller.signal.aborted) windowSource?.postMessage({type:'office:open',format:initial.format,bytes:bytes.buffer},location.origin,[bytes.buffer])
         } catch (cause) {
           window.clearTimeout(startupTimer)
           if (!controller.signal.aborted) setStartupError(errorCode(cause))
@@ -74,6 +78,7 @@ export default function OfficeEditor({source,mime,maxBytes,onSaved,onPending}: {
       } else if (message.type === 'office:error' && message.request === undefined) {
         window.clearTimeout(startupTimer)
         setStartupError('unavailable')
+        controller.abort()
       } else if (pending.current && message.request === pending.current.request &&
           (message.type === 'office:saved' || message.type === 'office:error')) {
         const operation = pending.current
@@ -107,7 +112,7 @@ export default function OfficeEditor({source,mime,maxBytes,onSaved,onPending}: {
       window.clearTimeout(pending.current?.timer)
       pending.current = undefined
     }
-  },[initial,available,attempt,maxBytes,mime])
+  },[initial,available,exceedsLimit,attempt,maxBytes,mime])
 
   function save() {
     if (!ready || !dirty || saving || startupError || pending.current || !frame.current?.contentWindow) return
@@ -142,6 +147,7 @@ export default function OfficeEditor({source,mime,maxBytes,onSaved,onPending}: {
   else status = t('editor.officeSave')
 
   if (!available) return <div className="panel office-panel"><Alert code="officeBrowser" /></div>
+  if (exceedsLimit) return <div className="panel office-panel"><Alert code="limit" /></div>
 
   function retry() {
     if (dirty && !window.confirm(t('editor.officeLeave'))) return

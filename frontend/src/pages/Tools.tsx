@@ -9,6 +9,7 @@ import { documents, errorCode, http } from '../services/api'
 import type { Document, PDFWordMode, Task, TaskRequest } from '../services/api'
 import { browserTarget, defaultProvider } from '../features/processing/providers'
 import { browserLanguages, MAX_FILES } from '../features/processing/limits'
+import { warmLibreOffice } from '../features/processing/libreoffice'
 
 type Mode = 'convert' | 'pdf' | 'ocr'
 const pdfTools = new Set(['pdf-merge','pdf-split','pdf-compress','pdf-extract','pdf-delete','pdf-rotate','pdf-reorder','pdf-watermark','pdf-page-numbers','pdf-encrypt','pdf-decrypt','pdf-metadata','pdf-set-metadata','pdf-png','pdf-jpg','images-pdf','pdf-txt','pdf-md','pdf-docx','pdf-ocr'])
@@ -55,6 +56,13 @@ export default function Tools({mode}: {mode: Mode}) {
 
   const eligible=catalog.filter(doc=>doc.format && formats.includes(doc.format))
   const ordered=selection.filter(id=>eligible.some(doc=>doc.id===id))
+  const prepareOffice = Boolean(ordered.length && provider?.available && provider.id === 'libreoffice-wasm')
+  useEffect(()=>{
+    if (!prepareOffice) return
+    void import('./Tasks').catch(()=>undefined)
+    const timer = window.setTimeout(warmLibreOffice,350)
+    return () => window.clearTimeout(timer)
+  },[prepareOffice])
   const allowsMany=Boolean(selected?.batch || selected?.multiple)
   const parameters=provider?.parameters ?? selected?.parameters ?? []
   const wordMode = form.pdfWordMode ?? 'layout'

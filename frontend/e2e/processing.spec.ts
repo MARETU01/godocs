@@ -137,9 +137,9 @@ test('ships LibreOffice by default and exports real Office PDFs without external
   expect(external).toEqual([])
 })
 
-test('reports unsupported LibreOffice browsers and cancels a pending initialization',async({page,request,browserName})=>{
+test('preloads and cancels LibreOffice initialization, and reports unsupported browsers',async({page,request,browserName})=>{
   const input = await upload(request, 'Cancelled-'+browserName+'.docx', await fixture('plain.docx'))
-  await page.goto('/convert?op=docx-pdf&document='+input.id)
+  await page.goto('/')
   const compatible = await page.evaluate(() => typeof Reflect.get(WebAssembly,'Suspending') === 'function' &&
     typeof Reflect.get(WebAssembly,'promising') === 'function' && typeof Atomics.waitAsync === 'function')
   if (compatible) {
@@ -155,8 +155,13 @@ test('reports unsupported LibreOffice browsers and cancels a pending initializat
       await route.abort().catch(() => {})
     })
     try {
-      const row = await localTask(page,'docx-pdf',input.id)
+      await page.goto('/convert?op=docx-pdf&document='+input.id)
+      const start = page.getByRole('button',{name:'Start task'})
+      await expect(start).toBeEnabled()
       await started
+      expect(page.frames().filter(frame => frame.url().includes(libreOfficeRoot))).toHaveLength(1)
+      await start.click()
+      const row = page.locator('.task-row.highlighted')
       await row.getByRole('button',{name:'Cancel',exact:true}).click()
       await expect(row.getByText('Cancelled',{exact:true})).toBeVisible()
       expect(page.frames().filter(frame => frame.url().includes(libreOfficeRoot))).toHaveLength(0)

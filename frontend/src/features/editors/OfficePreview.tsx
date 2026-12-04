@@ -4,7 +4,8 @@ import { Alert, Loading } from '../../components/common'
 import { useWorkspace } from '../../contexts/workspace'
 import { active, errorCode, http, resultURL, type Document, type Task } from '../../services/api'
 
-const PDFViewer = lazy(() => import('../pdf/PDFViewer'))
+const loadViewer = () => import('../pdf/PDFViewer')
+const PDFViewer = lazy(loadViewer)
 
 export default function OfficePreview({source}: {source:Document}) {
   const {t} = useTranslation()
@@ -36,7 +37,7 @@ export default function OfficePreview({source}: {source:Document}) {
       if (provider.id === 'libreoffice-wasm') {
         const id = deviceJobs.add({request,output:'pdf',inputs:[{
           document:source.id,version:source.version.id,format:source.format,name:source.name,size:source.version.size,sha256:source.version.sha256,
-        }]})
+        }]},true)
         setJob({id,local:true})
       } else {
         const {data} = await http.post<Task>('/conversions',request)
@@ -57,6 +58,7 @@ export default function OfficePreview({source}: {source:Document}) {
   useEffect(()=>{
     if (!providerID || attempted.current) return
     attempted.current = true
+    void loadViewer().catch(()=>undefined)
     startPreview()
   },[providerID])
 
