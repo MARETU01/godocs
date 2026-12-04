@@ -10,7 +10,7 @@ runs:
       run: |
         node scripts/build.mjs deps
         npm --prefix frontend exec -- playwright install --with-deps --only-shell chromium
-    - name: Verify first boot, native conversions and default port
+    - name: Verify embedded deployment and default port
       shell: bash
       run: |
         set -euo pipefail
@@ -21,8 +21,19 @@ runs:
         docker compose up --no-build -d --wait --wait-timeout 420
         test "$(docker compose port godocs 9816)" = "127.0.0.1:9816"
         test "$(docker compose config --services)" = godocs
+        docker compose exec -T godocs cat /app/config/config.yaml | diff - config/config.yaml
+        docker compose exec -T godocs sh -ec '
+          for tool in soffice libreoffice pandoc pdftotext pdftoppm tesseract curl; do
+            if command -v "$tool" >/dev/null; then echo "Unexpected image executable $tool"; exit 1; fi
+          done'
         curl -fsSI http://localhost:9816/office-editor/smoke | grep -qi '^Cross-Origin-Embedder-Policy: require-corp'
         node scripts/smoke.mjs seed "$state"
+    - name: Verify bundled browser conversions and OCR
+      if: runner.arch == 'X64'
+      shell: bash
+      env:
+        GODOCS_E2E_BASE_URL: http://localhost:9816
+      run: npm --prefix frontend run test:e2e -- --project=chromium processing.spec.ts --grep 'ships LibreOffice by default|round trips Pandoc|recognizes English and Simplified Chinese offline' --trace=off
     - name: Edit, save, download and reopen Office formats at the default endpoint
       if: runner.arch == 'X64'
       shell: bash

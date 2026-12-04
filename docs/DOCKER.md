@@ -10,7 +10,9 @@ Run from the repository root with Docker, Buildx and Compose v2.24.4 or later.
 docker compose up -d --build --wait
 ~~~
 
-Open [http://localhost:9816](http://localhost:9816). The GoDocs container serves the workbench and ZetaOffice WebAssembly assets. It also includes CLI LibreOffice, Pandoc, Poppler, Tesseract and OCR models.
+Open [http://localhost:9816](http://localhost:9816). The GoDocs image packages the embedded executable and configuration template used by `make build`. The executable includes native Go tools, ZetaOffice editing, LibreOffice and Pandoc WebAssembly, and English and Simplified Chinese browser OCR. The Debian runtime supplies system certificates and time-zone data.
+
+Operations that require CLI engines, such as legacy Office conversion or Markdown to PDF, require a custom image with those engines installed and configured. [Format matrix](FORMATS.md)
 
 An unpacked GitHub Release Compose archive uses its versioned image and can be started with `docker compose up -d --wait`. From a repository checkout use the prebuilt override. Choose a version that includes this stack.
 
@@ -33,7 +35,7 @@ GODOCS_PUBLIC_ORIGIN=https://docs.example.net
 
 Keep `GODOCS_PORT=9816` and `GODOCS_HOST=0.0.0.0` for the container listener unless internal routing requires a change. Use `::1` for a host with IPv6 loopback enabled. The YAML override accepts a mounted configuration file via `GODOCS_CONFIG_PATH`. Its Compose invocation is `docker compose -f compose.yaml -f compose.config.yaml up -d --build --wait`. The image and config overrides can be used together.
 
-For a bind mount, set `GODOCS_DATA_MOUNT=/srv/godocs/data`. Prepare the directory for UID/GID 10001 with read, write and search permissions. A named volume initially uses the image directory permissions. The browser supplies the memory and CPU used for editing. Adjust server conversion limits using the memory and CPU variables in [.env.example](../.env.example). CLI sandboxing requires seccomp and Landlock ABI 3 or newer on the Docker host.
+For a bind mount, set `GODOCS_DATA_MOUNT=/srv/godocs/data`. Prepare the directory for UID/GID 10001 with read, write and search permissions. A named volume initially uses the image directory permissions. The browser supplies the memory and CPU used for editing and browser conversions. Adjust container resource limits using the memory and CPU variables in [.env.example](../.env.example).
 
 ## Use HTTPS
 

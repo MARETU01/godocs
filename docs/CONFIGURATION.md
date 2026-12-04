@@ -8,7 +8,7 @@ The browser's **Settings** page saves the theme, interface language and default 
 
 | YAML | Environment suffix after `GODOCS_` | Default or range |
 | --- | --- | --- |
-| `host`, `port` | `HOST`, `PORT` | `127.0.0.1`, `9816` |
+| `host`, `port` | `HOST`, `PORT` | The executable defaults to `127.0.0.1:9816`. The image sets `GODOCS_HOST=0.0.0.0`. |
 | `data_dir`, `log_level` | `DATA_DIR`, `LOG_LEVEL` | `data`, `info` |
 | `max_upload_mib` | `MAX_UPLOAD_MIB` | 64, range 1–256 |
 | `workers`, `queue_size` | `WORKERS`, `QUEUE_SIZE` | 2 and 50, ranges 1–8 and 1–200 |
@@ -19,10 +19,10 @@ The browser's **Settings** page saves the theme, interface language and default 
 | `trusted_proxies` | `TRUSTED_PROXIES` | Empty by default. A comma-separated list of directly connected trusted IP addresses or CIDRs. |
 | `tls_cert`, `tls_key`, `http3` | `TLS_CERT`, `TLS_KEY`, `HTTP3` | Pair of PEM paths. HTTP/3 also binds the same UDP port. |
 | `open_browser` | `OPEN_BROWSER` | False. Applies to embedded builds. |
-| `auto_engines` | `AUTO_ENGINES` | False for a native developer build and enabled in the image template. Discovers unconfigured CLI engines on `PATH`. |
+| `auto_engines` | `AUTO_ENGINES` | False. Discovers unconfigured CLI engines on `PATH` when enabled. |
 | `libreoffice`, `pandoc` | `LIBREOFFICE`, `PANDOC` | Executable name or absolute path |
 | `pdftotext`, `pdftoppm`, `tesseract` | `PDFTOTEXT`, `PDFTOPPM`, `TESSERACT` | Executable name or absolute path |
-| `ocr_languages` | `OCR_LANGUAGES` | `eng` for the native developer executable and `eng+chi_sim` in the image. Separate language codes with `+`. |
+| `ocr_languages` | `OCR_LANGUAGES` | `eng` for configured server OCR. Separate language codes with `+`. |
 
 The file system must support hard links and exclusive locking. Temporary files live under `data/temp` so result publication stays on the same volume. Additional limits include 4 MiB text editing, 16 sources per job and 256 MiB per job output or combined input. Install fonts in the engine environment for CJK PDF export. Set `TESSDATA_PREFIX` to an absolute, trusted model directory if Tesseract needs it.
 
@@ -30,7 +30,7 @@ On Linux, CLI processing requires amd64 or arm64 with Landlock ABI 3 or newer an
 
 ## Deployment precedence
 
-Compose uses `GODOCS_BIND_ADDRESS` (127.0.0.1) and `GODOCS_HOST_PORT` (9816) for host publishing. `GODOCS_HOST` (0.0.0.0) and `GODOCS_PORT` (9816) configure the container listener and take precedence over mounted YAML. `GODOCS_DATA_MOUNT` maps persistent storage to `/app/data`. `TZ` defaults to `UTC`. The image supplies default resource limits and rotates container logs at 10 MiB with three files. Keep `auto_engines: true` and `ocr_languages: eng+chi_sim` in a mounted template if you use the bundled CLI engines. [Docker](DOCKER.md) · [Logging](LOGGING.md)
+Compose uses `GODOCS_BIND_ADDRESS` (127.0.0.1) and `GODOCS_HOST_PORT` (9816) for host publishing. `GODOCS_HOST` (0.0.0.0) and `GODOCS_PORT` (9816) configure the container listener and take precedence over mounted YAML. `GODOCS_DATA_MOUNT` maps persistent storage to `/app/data`. `TZ` defaults to `UTC`. Compose sets resource limits and rotates container logs at 10 MiB with three files. For CLI operations, extend the image with the required executables and configure their paths or enable discovery. [Docker](DOCKER.md) · [Logging](LOGGING.md)
 
 The browser editor uses same-origin assets and the configured upload limit. For remote use, configure `public_origin` to match the HTTPS browser address, or configure the directly connected trusted proxies. [Editor guide](EDITORS.md)
 

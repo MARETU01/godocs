@@ -44,4 +44,4 @@ Word 使用目标环境安装的字体，DOCX 不复制 PDF 字体子集。复�
 
 **PDF 工具**包括合并、拆分、优化、提取、删除、旋转、重排、文字水印、页码、AES-256 密码保护、已知密码解密、查看自定义属性和设置标题。优化后的体积可能持平或增加。重写可能使已有数字签名失效。
 
-默认栈包含浏览器及 CLI 处理引擎与 Office 编辑。表中格式均可上传和下载，可新建空白 DOCX、XLSX、PPTX、Markdown 和 TXT。格式支持与引擎当前是否健康分别展示。OCR 质量取决于扫描件与模型，字体可用性影响需要保留版式的导出。[Docker](DOCKER.zh-CN.md) · [编辑器](EDITORS.zh-CN.md)
+Docker 与 `make build` 包含相同的 Go 原生工具、浏览器引擎和 Office 编辑器。表中也列出了独立安装并配置 CLI 引擎后可用的操作。表中格式均可上传和下载，可新建空白 DOCX、XLSX、PPTX、Markdown 和 TXT。格式支持与引擎当前是否健康分别展示。OCR 质量取决于扫描件与模型，字体可用性影响需要保留版式的导出。[Docker](DOCKER.zh-CN.md) · [编辑器](EDITORS.zh-CN.md)
