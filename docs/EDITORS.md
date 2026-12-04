@@ -10,6 +10,8 @@ The editor requires WebAssembly threads and OffscreenCanvas transfer to a worker
 
 Before laying out a PPTX for PDF preview, the bundled LibreOffice browser engine loads GoDocs' Noto Sans CJK SC font. This provides a fallback for Chinese fonts missing from the engine. A configured server-side LibreOffice uses the fonts installed on its host.
 
+The Office editor loads the selected revision while its browser engine starts. A completed browser PDF preview can be reopened in the same tab while its result remains available. Each preview is tied to the version that produced it.
+
 The live tests launch an embedded GoDocs executable by default, edit three synthetic files, check the saved OOXML, and reopen the committed revisions. To test a running disposable deployment, set `GODOCS_E2E_BASE_URL` to its origin.
 
 ~~~sh

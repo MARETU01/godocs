@@ -6,6 +6,7 @@ import { OCR } from './ocr'
 import type { Report } from './ocr'
 import { EngineWorker } from './worker-client'
 import { canvasFor, encodeCanvas } from './canvas'
+import { convertLibreOffice, prepareLibreOffice } from './libreoffice'
 
 export interface PinnedInput {
   document: string; version: string; format: string; name: string; size: number; sha256: string
@@ -46,13 +47,16 @@ function fileName(name: string, extension: string) {
   return (stem.slice(0,115) || 'result') + '.' + extension
 }
 
-export async function runBrowser(run: BrowserRun, signal: AbortSignal, report: Report) {
+export async function runBrowser(run: BrowserRun, jobSignal: AbortSignal, report: Report) {
   const {request,inputs,output} = run
   if (!inputs.length || inputs.length > MAX_FILES ||
       inputs.some(input=>!Number.isSafeInteger(input.size) || input.size < 0 || input.size > MAX_INPUT) ||
       inputs.reduce((sum,input)=>sum+input.size,0) > MAX_TOTAL_INPUT) throw new Error('limit')
 
+  const scope = new AbortController()
+  const signal = AbortSignal.any([jobSignal,scope.signal])
   let pandoc: EngineWorker | undefined
+  let office: ReturnType<typeof prepareLibreOffice> | undefined
   const ocr = new OCR(request.language ?? 'eng',signal,report)
   const parts: Record<string, Uint8Array> = {}
   let total = 0
@@ -62,24 +66,28 @@ export async function runBrowser(run: BrowserRun, signal: AbortSignal, report: R
     for (const [index,input] of inputs.entries()) {
       signal.throwIfAborted()
       report('localReading',index/inputs.length)
-      const data = await revisionBytes(input,signal)
+      if (request.providerId === 'libreoffice-wasm') office = prepareLibreOffice(signal)
+      let initialization: Promise<unknown> | undefined
+      if (request.providerId === 'pandoc-wasm' && !pandoc) {
+        report('localInitializing')
+        pandoc = new EngineWorker(new Worker(new URL('./pandoc.worker.ts',import.meta.url),{type:'module'}),signal)
+        initialization = pandoc.call('initialize', {})
+      }
+      const [data] = await Promise.all([revisionBytes(input,signal),initialization])
       if (globalThis.crypto?.subtle) {
         const digest = new Uint8Array(await crypto.subtle.digest('SHA-256',data))
         if (Array.from(digest,n=>n.toString(16).padStart(2,'0')).join('') !== input.sha256) throw new Error('revisionUnavailable')
       }
       switch (request.providerId) {
         case 'pandoc-wasm':
-          if (!pandoc) {
-            report('localInitializing')
-            pandoc = new EngineWorker(new Worker(new URL('./pandoc.worker.ts',import.meta.url),{type:'module'}),signal)
-            await pandoc.call('initialize', {})
-          }
+          if (!pandoc) throw new Error('unavailable')
           report('localConverting',index/inputs.length)
           result = await pandoc.call<Uint8Array<ArrayBuffer>>('convert', {operation:request.operation,data}, undefined, [data.buffer])
           break
         case 'libreoffice-wasm':
+          if (!office) throw new Error('unavailable')
           report('localInitializing')
-          result = await (await import('./libreoffice')).convertLibreOffice(input.format, data, signal, () => report('localConverting', index/inputs.length))
+          result = await convertLibreOffice(office,input.format,data,signal,()=>report('localConverting',index/inputs.length))
           break
         case 'tesseract-wasm': {
           const text = await ocr.recognize(await imagePNG(data,signal))
@@ -108,6 +116,8 @@ export async function runBrowser(run: BrowserRun, signal: AbortSignal, report: R
     signal.throwIfAborted()
     return {name,blob:new Blob([result], {type:'application/octet-stream'})}
   } finally {
+    scope.abort()
+    office?.close()
     pandoc?.stop()
     ocr.close()
   }

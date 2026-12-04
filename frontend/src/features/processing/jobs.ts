@@ -8,6 +8,7 @@ export interface BrowserTask extends Task {
   confidence?: number
   download?: string
   replay?: BrowserRun
+  preview?: boolean
 }
 
 const historyKey = 'godocs.device.tasks.v1'
@@ -75,10 +76,18 @@ export class BrowserJobs {
     this.update(id,{download:undefined})
   }
 
-  add(replay: BrowserRun) {
+  add(replay: BrowserRun, preview = false) {
     if (!replay.inputs.length || replay.inputs.length > MAX_FILES ||
         replay.inputs.some(input=>input.size < 0 || input.size > MAX_INPUT) ||
         replay.inputs.reduce((sum,input)=>sum+input.size,0)>MAX_TOTAL_INPUT) throw new Error('limit')
+    const input = replay.inputs[0]!
+    if (preview && replay.inputs.length===1) {
+      const existing = this.tasks.find(task=>task.preview && task.operation===replay.request.operation &&
+        task.replay?.request.providerId===replay.request.providerId && task.inputs.length===1 &&
+        task.inputs[0]?.document===input.document && task.inputs[0]?.version===input.version &&
+        (task.status==='queued' || task.status==='running' || task.status==='succeeded' && this.downloads.has(task.id)))
+      if (existing) return existing.id
+    }
     if (this.tasks.filter(t=>t.status==='queued'||t.status==='running').length >= 4) throw new Error('busy')
     const key = Array.from(crypto.getRandomValues(new Uint32Array(4)),n=>n.toString(16)).join('-')
     const id = 'device-' + key
@@ -86,13 +95,15 @@ export class BrowserJobs {
     const task: BrowserTask = {
       id, operation:replay.request.operation, status:'queued',stage:'queued',device:true,
       created:date,updated:date,inputs:replay.inputs,replay,
+      ...(preview ? {preview:true} : {}),
     }
     const running = this.tasks.filter(item=>item.status==='queued' || item.status==='running')
     const finished = this.tasks.filter(item=>!running.includes(item))
     const keep = [...running,...finished.slice(0,11-running.length)].sort((a,b)=>b.created.localeCompare(a.created))
     for (const old of finished.slice(11-running.length)) this.expend(old.id)
     this.publish([task,...keep])
-    this.next()
+    // Let callers navigate to the queued task before starting its engine.
+    window.setTimeout(()=>this.next(),0)
     return id
   }
 

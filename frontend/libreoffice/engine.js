@@ -15,6 +15,11 @@
   let started = false
   let finished = false
   let poll
+  let job
+  let waitingForInput = false
+  const inputDependency = 'godocs-input'
+  const args = ['-env:UserInstallation=file:///tmp/profile', '--headless', '--nologo', '--norestore',
+    '--convert-to', 'pdf', '--outdir', '/tmp/out']
 
   const send = (message, transfer = []) => parent.postMessage(message, origin, transfer)
   function finish(error) {
@@ -40,10 +45,24 @@
     send({ type: 'libreoffice:done', result }, [result.buffer])
   }
 
+  function writeInput() {
+    const { FS } = window
+    if (job.format === 'pptx') {
+      // Install the font before Impress measures and lays out slide text.
+      FS.mkdirTree('/usr/share/fonts')
+      FS.writeFile('/usr/share/fonts/NotoSansCJKsc-Regular.otf', new Uint8Array(job.presentationFont))
+    }
+    const input = '/tmp/in/document.' + job.format
+    FS.writeFile(input, new Uint8Array(job.input))
+    args.push(input)
+    job = undefined
+  }
+
   window.addEventListener('message', event => {
-    const job = event.data
-    if (started || event.source !== parent || event.origin !== origin || job?.type !== 'libreoffice:convert') return
+    const request = event.data
+    if (started || finished || event.source !== parent || event.origin !== origin || request?.type !== 'libreoffice:convert') return
     started = true
+    job = request
     if (!formats.has(job.format) || !(job.input instanceof ArrayBuffer)) return finish('format')
     if (job.input.byteLength > maxInput) return finish('limit')
     const font = job.presentationFont
@@ -51,57 +70,59 @@
       return finish('unavailable')
     }
 
-    const input = '/tmp/in/document.' + job.format
-    let converting = false
-    function onLine(line) {
-      if (/^(?:Error:|coop: thread entry threw:)/.test(line)) finish('processing')
-      if (!converting && /^convert .* -> \/tmp\/out\/document\.pdf using filter\b/.test(line)) {
-        converting = true
-        send({ type: 'libreoffice:converting' })
-      }
+    if (waitingForInput) {
+      writeInput()
+      Module.removeRunDependency(inputDependency)
     }
-
-    window.Module = {
-      arguments: ['-env:UserInstallation=file:///tmp/profile', '--headless', '--nologo', '--norestore',
-        '--convert-to', 'pdf', '--outdir', '/tmp/out', input],
-      locateFile: name => new URL('bin/' + name, location.href).href,
-      mainScriptUrlOrBlob: program.href,
-      print: onLine,
-      printErr: onLine,
-      preRun: [() => {
-        const { FS } = window
-        FS.mkdirTree('/tmp/in')
-        FS.mkdirTree('/tmp/out')
-        FS.mkdirTree('/tmp/profile/user')
-        FS.writeFile('/tmp/profile/user/registrymodifications.xcu', profile)
-        if (job.format === 'pptx') {
-          // Install the font before Impress measures and lays out slide text.
-          FS.mkdirTree('/usr/share/fonts')
-          FS.writeFile('/usr/share/fonts/NotoSansCJKsc-Regular.otf', new Uint8Array(font))
-        }
-        FS.writeFile(input, new Uint8Array(job.input))
-      }],
-      onExit: code => finish(code ? 'processing' : undefined),
-      onAbort: () => finish('processing'),
-    }
-    // The cooperative runtime stays alive after a successful headless export.
-    // Wait until it closes the output before reading from the virtual disk.
-    poll = setInterval(() => {
-      const { FS } = window
-      if (!converting || !FS || FS.streams.some(stream => stream?.path === output)) return
-      try {
-        if (FS.stat(output).size > 0) finish()
-      } catch {
-        // The output is not on disk yet.
-      }
-    }, 100)
-    const script = document.createElement('script')
-    script.src = program.href
-    script.onerror = () => finish('unavailable')
-    document.body.appendChild(script)
   })
 
-  window.addEventListener('error', () => started && finish('processing'))
-  window.addEventListener('unhandledrejection', () => started && finish('processing'))
+  let converting = false
+  function onLine(line) {
+    if (/^(?:Error:|coop: thread entry threw:)/.test(line)) finish('processing')
+    if (!converting && /^convert .* -> \/tmp\/out\/document\.pdf using filter\b/.test(line)) {
+      converting = true
+      send({ type: 'libreoffice:converting' })
+      // Wait for this cooperative runtime to close the completed output.
+      poll = setInterval(() => {
+        const { FS } = window
+        if (FS.streams.some(stream => stream?.path === output)) return
+        try {
+          if (FS.stat(output).size > 0) finish()
+        } catch {
+          // The output is not on disk yet.
+        }
+      }, 100)
+    }
+  }
+
+  window.Module = {
+    arguments: args,
+    locateFile: name => new URL('bin/' + name, location.href).href,
+    mainScriptUrlOrBlob: program.href,
+    print: onLine,
+    printErr: onLine,
+    preRun: [() => {
+      const { FS } = window
+      FS.mkdirTree('/tmp/in')
+      FS.mkdirTree('/tmp/out')
+      FS.mkdirTree('/tmp/profile/user')
+      FS.writeFile('/tmp/profile/user/registrymodifications.xcu', profile)
+      if (job) writeInput()
+      else {
+        // Let Emscripten prepare WASM and the packaged filesystem before the task arrives.
+        waitingForInput = true
+        Module.addRunDependency(inputDependency)
+      }
+    }],
+    onExit: code => finish(code ? 'processing' : undefined),
+    onAbort: () => finish('processing'),
+  }
+
+  window.addEventListener('error', () => finish('processing'))
+  window.addEventListener('unhandledrejection', () => finish('processing'))
+  const script = document.createElement('script')
+  script.src = program.href
+  script.onerror = () => finish('unavailable')
+  document.body.appendChild(script)
   send({ type: 'libreoffice:ready' })
 })()
