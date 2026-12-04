@@ -33,7 +33,7 @@ Local OCR offers English, Simplified Chinese or both. PDF raster export accepts 
 
 **Built-in Pandoc** converts Markdown ↔ DOCX, Markdown ↔ EPUB and DOCX ↔ HTML. Structure and media can change. HTML conversion strips active markup, attributes and image references.
 
-**Built-in LibreOffice** exports DOCX, XLSX and PPTX to PDF using bundled fonts. It requires browser support for WebAssembly JavaScript Promise Integration (JSPI) and shared WebAssembly memory. GoDocs shows compatibility in Settings and can use a configured server LibreOffice engine if the browser cannot run the built-in conversion. [Development](DEVELOPMENT.md)
+**Built-in LibreOffice** exports DOCX, XLSX and PPTX to PDF using bundled fonts. It requires browser support for WebAssembly JavaScript Promise Integration (JSPI) and shared WebAssembly memory. Expand **Engine status** in **Settings** to check compatibility. GoDocs can use a configured server LibreOffice engine if the browser cannot run the built-in conversion. [Development](DEVELOPMENT.md)
 
 **Office, HTML and Markdown export** depends on installed fonts and the destination’s expressiveness. The HTML sanitizer removes executable elements, attributes and external resources. Markdown preview handles GFM, math, syntax highlighting and Mermaid. The native export renders GFM with Goldmark. Math and Mermaid in the browser have a wider rendering scope than the native HTML/PDF export. Browser preview accepts workspace image references of the form `/api/v1/documents/<id>/preview`.
 
