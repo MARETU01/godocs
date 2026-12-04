@@ -6,7 +6,6 @@ import { OCR } from './ocr'
 import type { Report } from './ocr'
 import { EngineWorker } from './worker-client'
 import { canvasFor, encodeCanvas } from './canvas'
-import { convertLibreOffice, prepareLibreOffice } from './libreoffice'
 
 export interface PinnedInput {
   document: string; version: string; format: string; name: string; size: number; sha256: string
@@ -56,7 +55,6 @@ export async function runBrowser(run: BrowserRun, jobSignal: AbortSignal, report
   const scope = new AbortController()
   const signal = AbortSignal.any([jobSignal,scope.signal])
   let pandoc: EngineWorker | undefined
-  let office: ReturnType<typeof prepareLibreOffice> | undefined
   const ocr = new OCR(request.language ?? 'eng',signal,report)
   const parts: Record<string, Uint8Array> = {}
   let total = 0
@@ -66,7 +64,6 @@ export async function runBrowser(run: BrowserRun, jobSignal: AbortSignal, report
     for (const [index,input] of inputs.entries()) {
       signal.throwIfAborted()
       report('localReading',index/inputs.length)
-      if (request.providerId === 'libreoffice-wasm') office = prepareLibreOffice(signal)
       let initialization: Promise<unknown> | undefined
       if (request.providerId === 'pandoc-wasm' && !pandoc) {
         report('localInitializing')
@@ -85,9 +82,8 @@ export async function runBrowser(run: BrowserRun, jobSignal: AbortSignal, report
           result = await pandoc.call<Uint8Array<ArrayBuffer>>('convert', {operation:request.operation,data}, undefined, [data.buffer])
           break
         case 'libreoffice-wasm':
-          if (!office) throw new Error('unavailable')
           report('localInitializing')
-          result = await convertLibreOffice(office,input.format,data,signal,()=>report('localConverting',index/inputs.length))
+          result = await (await import('./libreoffice')).convertLibreOffice(input.format,data,signal,()=>report('localConverting',index/inputs.length))
           break
         case 'tesseract-wasm': {
           const text = await ocr.recognize(await imagePNG(data,signal))
@@ -117,7 +113,6 @@ export async function runBrowser(run: BrowserRun, jobSignal: AbortSignal, report
     return {name,blob:new Blob([result], {type:'application/octet-stream'})}
   } finally {
     scope.abort()
-    office?.close()
     pandoc?.stop()
     ocr.close()
   }
