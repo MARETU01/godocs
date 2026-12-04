@@ -8,7 +8,8 @@
 | DOC, ODT, RTF | Download | | DOC or ODT to DOCX via LibreOffice. RTF is stored and downloaded. |
 | XLSX | PDF preview via LibreOffice | Bundled ZetaOffice WASM | CSV from the first sheet via Excelize. PDF, XLS, ODS via LibreOffice. |
 | XLS, ODS | Download | | XLSX via LibreOffice |
-| CSV, TSV | Text | | XLSX via Excelize |
+| CSV | Table and source | Edit cells or source | XLSX via Excelize |
+| TSV | Text | | XLSX via Excelize |
 | PPTX | PDF preview via LibreOffice | Bundled ZetaOffice WASM | PDF, PPT, ODP via LibreOffice. PNG/JPG ZIP via LibreOffice and Poppler. |
 | PPT, ODP | Download | | PPTX via LibreOffice |
 | PDF | PDF.js | Page operations in PDF tools | Server PDF tools via pdfcpu. Browser TXT, Markdown, DOCX and PNG/JPG ZIP via PDF.js, with Tesseract.js for scans. CLI options via Poppler and Tesseract. |

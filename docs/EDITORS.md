@@ -15,3 +15,9 @@ The live tests launch an embedded GoDocs executable by default, edit three synth
 ~~~sh
 npm --prefix frontend run test:e2e -- --project=chromium office.spec.ts --trace=off
 ~~~
+
+## CSV editing
+
+Open a UTF-8 comma-delimited CSV from the workspace to preview it as a table. Use the arrow keys to move between cells, then click a cell or press **Enter** to edit it. Press **Enter** again to finish, or **Shift+Enter** to insert a line break inside the cell. Every record, including the first, is editable.
+
+Table edits preserve the BOM, record endings and untouched fields. Switch to **Source** to edit the raw CSV or repair invalid quoting. CSV uses the text editor’s 4 MiB limit, local drafts, auto-save and version history.

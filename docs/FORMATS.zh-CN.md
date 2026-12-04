@@ -8,7 +8,8 @@
 | DOC、ODT、RTF | 下载打开 | | DOC 或 ODT 可用 LibreOffice 转 DOCX。RTF 支持存储和下载。 |
 | XLSX | LibreOffice 生成的 PDF 预览 | 内置 ZetaOffice WASM | Excelize 导出首表 CSV。LibreOffice 转 PDF、XLS、ODS。 |
 | XLS、ODS | 下载打开 | | LibreOffice 转 XLSX |
-| CSV、TSV | 纯文本 | | Excelize 转 XLSX |
+| CSV | 表格和源码 | 编辑单元格或源码 | Excelize 转 XLSX |
+| TSV | 纯文本 | | Excelize 转 XLSX |
 | PPTX | LibreOffice 生成的 PDF 预览 | 内置 ZetaOffice WASM | LibreOffice 转 PDF、PPT、ODP。LibreOffice 与 Poppler 转 PNG/JPG ZIP。 |
 | PPT、ODP | 下载打开 | | LibreOffice 转 PPTX |
 | PDF | PDF.js | PDF 工具的页面操作 | pdfcpu 提供服务器 PDF 工具。浏览器通过 PDF.js 导出 TXT、Markdown、DOCX 和 PNG/JPG ZIP，扫描件使用 Tesseract.js。服务器也提供 Poppler 和 Tesseract CLI。 |

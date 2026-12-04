@@ -34,6 +34,12 @@ export const http = axios.create({ baseURL: base })
 export const documentURL = (id: string, endpoint = 'download') => base + '/documents/' + id + '/' + endpoint
 export const resultURL = (id: string) => base + '/tasks/' + id + '/result'
 export const etag = (version: string) => ({ 'If-Match': '"' + version + '"' })
+export async function readDocumentText(id: string, signal: AbortSignal, preserveBOM: boolean) {
+  const {data,headers} = await http.get<ArrayBuffer>('/documents/'+id+'/content',{responseType:'arraybuffer',signal})
+  return {version:String(headers.etag ?? '').replaceAll('"',''), text:new TextDecoder('utf-8',{ignoreBOM:preserveBOM}).decode(data)}
+}
+export const saveDocumentText = async (id: string, version: string, text: string) =>
+  (await http.put<Document>('/documents/'+id+'/content',text,{headers:{...etag(version),'Content-Type':'text/plain'}})).data
 export const saveOffice = async (id:string, version:string, mime:string, bytes:ArrayBuffer, signal:AbortSignal) =>
   (await http.put<Document>('/documents/'+id+'/office',bytes,{headers:{...etag(version),'Content-Type':mime},signal,timeout:90000})).data
 export const active = (task: Task) => task.status === 'queued' || task.status === 'running'

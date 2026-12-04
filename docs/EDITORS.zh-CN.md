@@ -15,3 +15,9 @@
 ~~~sh
 npm --prefix frontend run test:e2e -- --project=chromium office.spec.ts --trace=off
 ~~~
+
+## CSV 编辑
+
+在工作区打开 UTF-8 逗号分隔的 CSV，即可在表格中预览。用方向键在单元格间移动，点击单元格或按 **Enter** 开始编辑。再按 **Enter** 结束编辑，按 **Shift+Enter** 在单元格内换行。首行和其他记录都可以编辑。
+
+表格编辑会保留 BOM、记录之间的换行以及未改动的字段。可切换到**源码**修改原始 CSV 或修复错误的引号。CSV 沿用文本编辑器的 4 MiB 限制、本地草稿、自动保存和版本历史。

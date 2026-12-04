@@ -42,7 +42,7 @@ var entries = []Entry{
 	{"xlsx", "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet", "sheet", "office", "office", true},
 	{"xls", "application/vnd.ms-excel", "sheet", "", "", false},
 	{"ods", "application/vnd.oasis.opendocument.spreadsheet", "sheet", "", "", false},
-	{"csv", "text/csv", "sheet", "text", "", false},
+	{"csv", "text/csv", "sheet", "text", "text", false},
 	{"tsv", "text/tab-separated-values", "sheet", "text", "", false},
 	{"pptx", "application/vnd.openxmlformats-officedocument.presentationml.presentation", "slide", "office", "office", true},
 	{"ppt", "application/vnd.ms-powerpoint", "slide", "", "", false},

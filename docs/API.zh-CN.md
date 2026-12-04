@@ -16,7 +16,7 @@
 | `PATCH /documents/:id`、`POST /documents/:id/copy` | `{name,folder}`，复制用于文件 |
 | `DELETE /documents/:id` | 删除文档及其版本引用，或删除空文件夹 |
 | `POST /documents/:id/opened` | 记录最近打开状态 |
-| `GET /documents/:id/content`、`PUT /documents/:id/content` | UTF-8 文本和 ETag，PUT 限 MD/TXT，要求 `text/plain` 和 `If-Match` |
+| `GET /documents/:id/content`、`PUT /documents/:id/content` | UTF-8 文本和 ETag。PUT 支持 MD、TXT 和 CSV，要求 `text/plain` 和 `If-Match`。保存 CSV 时会校验引号。 |
 | `GET /documents/:id/preview`、`GET /documents/:id/download` | 安全预览或下载，支持 Range 与 ETag |
 | `GET /documents/:id/versions` | 版本历史，最新在前 |
 | `GET /documents/:id/versions/:version/download` | 下载历史版本 |
