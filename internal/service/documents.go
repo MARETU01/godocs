@@ -193,7 +193,7 @@ func folderExists(catalog map[string]model.Document, folder string) bool {
 	return false
 }
 
-func (d *Documents) stage(ctx context.Context, r io.Reader, ext string, limit int64) (model.Version, error) {
+func (d *Documents) stage(ctx context.Context, r io.Reader, ext string, limit int64, validateCSV bool) (model.Version, error) {
 	select {
 	case d.admission <- struct{}{}:
 		defer func() { <-d.admission }()
@@ -214,6 +214,9 @@ func (d *Documents) stage(ctx context.Context, r io.Reader, ext string, limit in
 	}
 	if err == nil {
 		err = format.Validate(f, ext, n)
+	}
+	if err == nil && validateCSV {
+		err = format.ValidateCSV(contextReader{ctx, io.NewSectionReader(f, 0, n)})
 	}
 	if err == nil {
 		err = f.Sync()
@@ -254,7 +257,7 @@ func (d *Documents) Create(ctx context.Context, name, folder string, r io.Reader
 		if _, ok := format.Lookup(doc.Format); !ok {
 			return model.Document{}, format.ErrInvalid
 		}
-		v, err := d.stage(ctx, r, doc.Format, d.maxBytes)
+		v, err := d.stage(ctx, r, doc.Format, d.maxBytes, false)
 		if err != nil {
 			return model.Document{}, err
 		}
@@ -312,16 +315,17 @@ func (d *Documents) Save(ctx context.Context, id, base, source string, r io.Read
 		return doc, err
 	}
 	limit := d.maxBytes
+	entry, known := format.Lookup(doc.Format)
 	if textOnly {
-		if doc.Format != "md" && doc.Format != "txt" {
+		if entry.Edit != "text" {
 			return doc, ErrInvalid
 		}
 		limit = min(limit, MaxTextBytes)
 	}
-	if doc.Format == "" {
+	if !known {
 		return doc, ErrInvalid
 	}
-	v, err := d.stage(ctx, r, doc.Format, limit)
+	v, err := d.stage(ctx, r, doc.Format, limit, textOnly && doc.Format == "csv")
 	if err != nil {
 		return doc, err
 	}

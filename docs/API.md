@@ -16,7 +16,7 @@ Business routes use `/api/v1`. JSON errors carry `code`, `message`, and `request
 | `PATCH /documents/:id`, `POST /documents/:id/copy` | `{name,folder}`. Copy is for files. |
 | `DELETE /documents/:id` | Delete the file and its version references or an empty folder |
 | `POST /documents/:id/opened` | Track recent documents |
-| `GET /documents/:id/content`, `PUT /documents/:id/content` | UTF-8 text and ETag. PUT accepts `text/plain`, supports Markdown/TXT, and requires `If-Match`. |
+| `GET /documents/:id/content`, `PUT /documents/:id/content` | UTF-8 text and ETag. PUT accepts `text/plain` for Markdown, TXT and CSV, and requires `If-Match`. CSV writes are checked for valid quoting. |
 | `GET /documents/:id/preview`, `GET /documents/:id/download` | Inline safe preview or attachment. Supports Range and ETags. |
 | `GET /documents/:id/versions` | Version history, newest first |
 | `GET /documents/:id/versions/:version/download` | Historical attachment |
