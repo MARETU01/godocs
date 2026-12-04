@@ -19,6 +19,7 @@ export default function OfficeEditor({source,mime,maxBytes,onSaved,onPending}: {
   const [saved,setSaved] = useState(false)
   const [startupError,setStartupError] = useState<string>()
   const [saveError,setSaveError] = useState<string>()
+  const [inputError,setInputError] = useState(false)
   const [unsaved,setUnsaved] = useState<ArrayBuffer>()
   const frame = useRef<HTMLIFrameElement>(null)
   const revision = useRef(initial.version.id)
@@ -65,6 +66,9 @@ export default function OfficeEditor({source,mime,maxBytes,onSaved,onPending}: {
         generation = message.generation
         setDirty(true)
         setSaved(false)
+        setInputError(false)
+      } else if (message.type === 'office:input-error') {
+        setInputError(true)
       } else if (message.type === 'office:request-save') {
         saveFromFrame()
       } else if (message.type === 'office:error' && message.request === undefined) {
@@ -115,6 +119,7 @@ export default function OfficeEditor({source,mime,maxBytes,onSaved,onPending}: {
     },wait)
     pending.current = {request,timer}
     setSaveError(undefined)
+    setInputError(false)
     setSaving(true)
     frame.current.contentWindow.postMessage({type:'office:save',request},location.origin)
   }
@@ -142,6 +147,7 @@ export default function OfficeEditor({source,mime,maxBytes,onSaved,onPending}: {
     if (dirty && !window.confirm(t('editor.officeLeave'))) return
     setStartupError(undefined)
     setSaveError(undefined)
+    setInputError(false)
     setReady(false)
     setDirty(false)
     setSaved(false)
@@ -159,7 +165,7 @@ export default function OfficeEditor({source,mime,maxBytes,onSaved,onPending}: {
         <button className="primary" onClick={save} disabled={!ready || !dirty || saving || !!startupError}>{t('save')}</button>
       </div>
     </div>
-    <Alert code={startupError ?? saveError} />
+    <Alert code={startupError ?? saveError ?? (inputError ? 'officeInput' : undefined)} />
     {startupError ? <button onClick={retry}>{t('retry')}</button> : !ready && <Loading />}
     <div className="office-frame" data-ready={ready} data-modified={dirty} hidden={!!startupError}>
       {!startupError && <iframe key={attempt} ref={frame} title={t('editor.editOffice')} src={__GODOCS_ENGINES__.officeEditorFrame}

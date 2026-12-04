@@ -301,5 +301,6 @@
   "stage.queued": "Waiting for this device",
   "error.localTimeout": "The local conversion timed out.",
   "error.revisionUnavailable": "The selected revision could not be read. Check its version history.",
-  "error.officeBrowser": "Office editing requires WebAssembly threads and worker canvas support. Use a supported browser over HTTPS or localhost."
+  "error.officeBrowser": "Office editing requires WebAssembly threads and worker canvas support. Use a supported browser over HTTPS or localhost.",
+  "error.officeInput": "The editor could not insert that text. Click in the document text and try again."
 }

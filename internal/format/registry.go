@@ -119,7 +119,7 @@ func Validate(f *os.File, ext string, size int64) error {
 	}
 	switch ext {
 	case "docx", "xlsx", "pptx", "odt", "ods", "odp", "epub":
-		return validateZip(f, entry, size)
+		return validateZip(f, entry, size, &packageUsage{})
 	case "doc", "xls", "ppt":
 		if bytes.HasPrefix(head, []byte{0xd0, 0xcf, 0x11, 0xe0, 0xa1, 0xb1, 0x1a, 0xe1}) && size >= 512 {
 			return validateCompound(f, ext, size)
@@ -186,13 +186,19 @@ func validateCompound(f *os.File, ext string, size int64) error {
 	return ErrInvalid
 }
 
-func validateZip(f *os.File, entry Entry, size int64) error {
+type packageUsage struct {
+	members  int
+	expanded uint64
+}
+
+func validateZip(f io.ReaderAt, entry Entry, size int64, usage *packageUsage) error {
 	z, err := zip.NewReader(f, size)
-	if err != nil || len(z.File) > 4000 {
+	if err != nil || len(z.File) > 4000-usage.members {
 		return ErrInvalid
 	}
+	usage.members += len(z.File)
 	parts := make(map[string]*zip.File, len(z.File))
-	var total uint64
+	charts := presentationCharts{workbooks: make(map[string]bool), parts: make(map[string]bool)}
 	for _, item := range z.File {
 		name := strings.TrimSuffix(item.Name, "/")
 		key := strings.ToLower(name)
@@ -200,9 +206,15 @@ func validateZip(f *os.File, entry Entry, size int64) error {
 			item.UncompressedSize64 > 96<<20 || item.UncompressedSize64 > max(item.CompressedSize64, 1)*200+1<<20 {
 			return fmt.Errorf("%w: invalid package member", ErrInvalid)
 		}
-		total += item.UncompressedSize64
-		if total > 256<<20 || strings.Contains(key, "vbaproject") || strings.Contains(key, "/activex/") || strings.Contains(key, "/embeddings/") || strings.HasPrefix(key, "scripts/") {
+		usage.expanded += item.UncompressedSize64
+		if usage.expanded > 256<<20 || strings.Contains(key, "vbaproject") || strings.Contains(key, "/activex/") || strings.HasPrefix(key, "scripts/") {
 			return fmt.Errorf("%w: unsafe package member or expansion limit", ErrInvalid)
+		}
+		if strings.Contains(key, "/embeddings/") {
+			if entry.Extension != "pptx" || path.Dir(key) != "ppt/embeddings" || path.Ext(key) != ".xlsx" || item.FileInfo().IsDir() {
+				return fmt.Errorf("%w: unsafe embedded package member", ErrInvalid)
+			}
+			charts.workbooks[key] = false
 		}
 		parts[key] = item
 	}
@@ -255,6 +267,7 @@ func validateZip(f *os.File, entry Entry, size int64) error {
 				found = true
 			}
 			kind = strings.ToLower(kind)
+			charts.recordChart(name, kind, start, parts)
 			return !strings.Contains(kind, "macroenabled") &&
 				(!strings.Contains(kind, "vbaproject") || start.Name.Local == "Default" && !binaryParts)
 		}) || !found {
@@ -282,13 +295,13 @@ func validateZip(f *os.File, entry Entry, size int64) error {
 					link, err := url.Parse(target)
 					return err == nil && link.User == nil && (link.Scheme == "mailto" || (link.Scheme == "https" || link.Scheme == "http") && link.Hostname() != "")
 				}
-				return true
+				return charts.checkRelationship(key, start, mode, kind, target)
 			}) {
 				return fmt.Errorf("%w: unsafe or malformed XML part", ErrInvalid)
 			}
 		}
 	}
-	return nil
+	return charts.validateWorkbooks(parts, usage)
 }
 
 func scanXML(file *zip.File, accept func(xml.StartElement) bool) bool {

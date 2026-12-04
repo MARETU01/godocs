@@ -301,5 +301,6 @@
   "stage.queued": "等待当前设备执行",
   "error.localTimeout": "本地转换超时。",
   "error.revisionUnavailable": "无法读取选定版本，请检查版本历史。",
-  "error.officeBrowser": "Office 编辑需要浏览器支持 WebAssembly 线程及 Worker 画布。请使用兼容浏览器通过 HTTPS 或 localhost 访问。"
+  "error.officeBrowser": "Office 编辑需要浏览器支持 WebAssembly 线程及 Worker 画布。请使用兼容浏览器通过 HTTPS 或 localhost 访问。",
+  "error.officeInput": "无法插入输入法确认的文字。请点击文档正文后重试。"
 }
