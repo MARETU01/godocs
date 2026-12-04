@@ -1,69 +1,99 @@
-import { HardDrive, Languages, Moon, ShieldCheck } from 'lucide-react'
+import { Activity, ChevronDown, Languages, Palette, SlidersHorizontal } from 'lucide-react'
 import { useTranslation } from 'react-i18next'
 import type { Theme } from '../App'
 import { Alert, Loading } from '../components/common'
 import { useWorkspace } from '../contexts/workspace'
-import { bytes } from '../services/api'
-import type { Provider } from '../services/api'
 import { strategies } from '../features/processing/providers'
-import type { Strategy } from '../features/processing/providers'
+import type { Provider } from '../services/api'
+
+const themes: Theme[] = ['system', 'light', 'dark']
 
 export default function Settings({theme,setTheme}: {theme:Theme;setTheme:(value:Theme)=>void}) {
-  const {t,i18n}=useTranslation()
-  const {caps,capError,strategy,setStrategy}=useWorkspace()
-  const engines = new Map<string,{provider:Provider; formats:Set<string>; limitations:Set<string>}>()
-  for (const op of caps?.operations ?? []) {
-    for (const provider of op.providers) {
-      const item = engines.get(provider.id) ?? {provider,formats:new Set<string>(),limitations:new Set<string>()}
-      if (provider.available) item.provider = provider
-      for (const format of provider.inputs ?? op.inputs) item.formats.add(format.toUpperCase()+' → '+op.output.toUpperCase())
-      const limit = provider.limitation ?? op.limitation
-      if (limit) item.limitations.add(limit)
-      engines.set(provider.id,item)
+  const {t,i18n} = useTranslation()
+  const {caps,capError,strategy,setStrategy} = useWorkspace()
+  const engines = new Map<string,Provider>()
+  for (const operation of caps?.operations ?? []) {
+    for (const provider of operation.providers) {
+      if (provider.available || !engines.has(provider.id)) engines.set(provider.id,provider)
     }
   }
-  if (caps?.editorProvider) engines.set(caps.editorProvider.id, {
-    provider:caps.editorProvider, formats:new Set(caps.editorProvider.inputs?.map(format=>format.toUpperCase())),limitations:new Set(),
-  })
-  return <>
-    <div className="page-heading"><div><h1>{t('nav.settings')}</h1><p className="muted">{t('settings.description')}</p></div></div>
-    <div className="settings-grid">
-      <section className="panel settings-panel">
-        <h2>{t('settings.appearance')}</h2>
-        <label><Moon size={17}/>{t('settings.theme')}<select aria-label={t('settings.theme')} value={theme} onChange={event=>setTheme(event.target.value as Theme)}>
-          {(['system','light','dark'] as const).map(value=><option value={value} key={value}>{t('settings.'+value)}</option>)}
-        </select></label>
-        <label><Languages size={17}/>{t('settings.language')}<select aria-label={t('settings.language')} value={i18n.language} onChange={event=>{void i18n.changeLanguage(event.target.value)}}>
-          <option value="en">{t('settings.english')}</option><option value="zh-CN">{t('settings.chinese')}</option>
-        </select></label>
+  if (caps?.editorProvider) engines.set(caps.editorProvider.id,caps.editorProvider)
+
+  return <div className="settings-page">
+    <h1>{t('nav.settings')}</h1>
+    <div className="settings-layout">
+      <section className="panel settings-card" aria-labelledby="appearance-heading">
+        <header className="settings-card-heading">
+          <span className="tool-icon green"><Palette size={20} aria-hidden="true" /></span>
+          <h2 id="appearance-heading">{t('settings.appearance')}</h2>
+        </header>
+        <fieldset className="settings-theme">
+          <legend>{t('settings.theme')}</legend>
+          <div className="settings-theme-options">
+            {themes.map(value => <label className="settings-theme-choice" key={value}>
+              <span className="settings-theme-preview" aria-hidden="true">
+                {value !== 'dark' && <span className="settings-theme-sample" />}
+                {value !== 'light' && <span className="settings-theme-sample sample-dark" />}
+              </span>
+              <span className="settings-theme-label">
+                <input type="radio" name="theme" value={value} checked={theme === value} onChange={() => setTheme(value)} />
+                {t('settings.'+value)}
+              </span>
+            </label>)}
+          </div>
+        </fieldset>
+        <label className="settings-language">
+          <span><Languages size={18} aria-hidden="true" />{t('settings.language')}</span>
+          <select value={i18n.language} onChange={event => { void i18n.changeLanguage(event.target.value) }}>
+            <option value="en" lang="en">{t('settings.english')}</option>
+            <option value="zh-CN" lang="zh-CN">{t('settings.chinese')}</option>
+          </select>
+        </label>
       </section>
-      <section className="panel settings-panel">
-        <h2>{t('settings.workspace')}</h2>
-        <p><ShieldCheck size={17} /> {t('shell.local')}</p>
-        {caps&&<p><HardDrive size={17}/> {t('upload.limit',{size:bytes(caps.uploadBytes)})}</p>}
-        {caps?.runtime && <>
-          <p>{t('settings.runtime',{...caps.runtime})}</p>
-          <p>{t(caps.runtime.authentication ? 'settings.authOn' : 'settings.authOff')}</p>
-          <p className="muted">{t('settings.restart')}</p>
-        </>}
+
+      <section className="panel settings-card" aria-labelledby="processing-heading">
+        <header className="settings-card-heading">
+          <span className="tool-icon green"><SlidersHorizontal size={20} aria-hidden="true" /></span>
+          <h2 id="processing-heading">{t('settings.processing')}</h2>
+        </header>
+        <fieldset className="settings-strategy">
+          <legend>{t('engine.strategy')}</legend>
+          <div className="settings-strategy-options">
+            {strategies.map(value => <label className="settings-strategy-choice" key={value}>
+              <input type="radio" name="strategy" value={value} checked={strategy === value}
+                aria-labelledby={'strategy-'+value} aria-describedby={'strategy-description-'+value}
+                onChange={() => setStrategy(value)} />
+              <span>
+                <strong id={'strategy-'+value}>{t('engine.strategy.'+value)}</strong>
+                <small id={'strategy-description-'+value}>{t('settings.strategy.'+value)}</small>
+              </span>
+            </label>)}
+          </div>
+        </fieldset>
       </section>
-      <section className="panel settings-panel engines">
-        <h2>{t('settings.engines')}</h2>
-        <p className="muted">{t('settings.engineDescription')}</p>
-        <label>{t('engine.strategy')}<select value={strategy} onChange={event=>setStrategy(event.target.value as Strategy)}>
-          {strategies.map(value=><option key={value} value={value}>{t('engine.strategy.'+value)}</option>)}
-        </select></label>
-        <Alert code={capError}/>
-        {!caps&&!capError&&<Loading/>}
-        {caps&&<div className="engine-list">
-          {[...engines.values()].map(({provider,formats,limitations})=><div className="engine-detail" key={provider.id}>
-            <div><strong>{provider.engine}{provider.version && ' · '+provider.version}</strong><span className={'status'+(provider.available?' status-success':'')}>{t('engine.'+(provider.available ? provider.executionTarget : provider.unavailableReason ?? 'engineRequired'))}</span></div>
-            <p className="muted">{[...formats].join(' · ')}</p>
-            {provider.experimental && <p className="muted">{t('engine.experimental')}</p>}
-            {[...limitations].map(limit=><p className="muted" key={limit}>{t('limit.'+limit)}</p>)}
-          </div>)}
-        </div>}
-      </section>
+
+      <details className="panel settings-diagnostics">
+        <summary className="settings-card-heading">
+          <span className="tool-icon neutral"><Activity size={20} aria-hidden="true" /></span>
+          <span className="settings-diagnostics-title">{t('settings.engines')}</span>
+          <ChevronDown size={19} className="settings-chevron" aria-hidden="true" />
+        </summary>
+        <div className="settings-diagnostics-body">
+          <Alert code={capError} />
+          {!caps && !capError && <Loading />}
+          {caps && <ul className="settings-engine-list">
+            {[...engines.values()].map(provider => <li key={provider.id}>
+              <span className="settings-engine-name">
+                <strong>{provider.engine}</strong>
+                {provider.version && <small>{provider.version}</small>}
+              </span>
+              <span className={'status'+(provider.available ? ' status-success' : '')}>
+                {t('engine.'+(provider.available ? provider.executionTarget : provider.unavailableReason ?? 'engineRequired'))}
+              </span>
+            </li>)}
+          </ul>}
+        </div>
+      </details>
     </div>
-  </>
+  </div>
 }

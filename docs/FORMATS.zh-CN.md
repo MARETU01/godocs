@@ -33,7 +33,7 @@ Word 使用目标环境安装的字体，DOCX 不复制 PDF 字体子集。复�
 
 **内置 Pandoc** 支持 Markdown ↔ DOCX、Markdown ↔ EPUB、DOCX ↔ HTML。转换可能改变结构和媒体，HTML 转换会移除活动标记、属性和图片引用。
 
-**内置 LibreOffice** 使用随包字体将 DOCX、XLSX 和 PPTX 导出为 PDF。浏览器须支持 WebAssembly JavaScript Promise Integration（JSPI）及共享 WebAssembly 内存。设置页显示兼容状态。浏览器无法运行内置转换时，可使用已配置的服务器 LibreOffice 引擎。[开发指南](DEVELOPMENT.zh-CN.md)
+**内置 LibreOffice** 使用随包字体将 DOCX、XLSX 和 PPTX 导出为 PDF。浏览器须支持 WebAssembly JavaScript Promise Integration（JSPI）及共享 WebAssembly 内存。在**设置**中展开**引擎状态**可查看兼容性。浏览器无法运行内置转换时，可使用已配置的服务器 LibreOffice 引擎。[开发指南](DEVELOPMENT.zh-CN.md)
 
 **Office、HTML 与 Markdown 导出**受已安装字体和目标格式影响。HTML 清理器省略活动元素、属性和外部资源。浏览器 Markdown 预览支持 GFM、数学公式、代码高亮和 Mermaid。原生导出由 Goldmark 渲染 GFM，数学与 Mermaid 的显示效果以浏览器预览为准。可以通过 `/api/v1/documents/<id>/preview` 引用工作区内的图片。
 

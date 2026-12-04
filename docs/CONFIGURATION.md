@@ -2,7 +2,9 @@
 
 [简体中文](CONFIGURATION.zh-CN.md)
 
-The order is built-in defaults, YAML, then `GODOCS_*` environment variables. GoDocs loads `config/config.yaml` from the working directory if it exists. `-config /path/to/settings.yaml` selects a different required file. Restart the process for YAML changes and recreate the affected Compose services for environment or mount changes. Settings shows the internal port, resource limits and authentication state without secrets or internal origins.
+The order is built-in defaults, YAML, then `GODOCS_*` environment variables. GoDocs loads `config/config.yaml` from the working directory if it exists. `-config /path/to/settings.yaml` selects a different required file. Restart the process for YAML changes and recreate the affected Compose services for environment or mount changes.
+
+The browser's **Settings** page saves the theme, interface language and default conversion engine preference on the current browser. Expand **Engine status** to check engine availability and versions when available.
 
 | YAML | Environment suffix after `GODOCS_` | Default or range |
 | --- | --- | --- |

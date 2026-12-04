@@ -2,7 +2,9 @@
 
 [English](CONFIGURATION.md)
 
-应用依次加载内置默认值、YAML、`GODOCS_*` 环境变量。默认从工作目录读取 `config/config.yaml`，文件缺失时使用内置值。`-config /path/to/settings.yaml` 可指定必须存在的文件。改动 YAML 后需重启，改动 Compose 环境或挂载后需重新创建容器。设置页显示内部监听端口、任务限制和认证状态。
+应用依次加载内置默认值、YAML、`GODOCS_*` 环境变量。默认从工作目录读取 `config/config.yaml`，文件缺失时使用内置值。`-config /path/to/settings.yaml` 可指定必须存在的文件。改动 YAML 后需重启，改动 Compose 环境或挂载后需重新创建容器。
+
+**设置**页将主题、界面语言和默认转换引擎偏好保存到当前浏览器。展开**引擎状态**可查看可用性和已知版本。
 
 | YAML | `GODOCS_` 环境变量后缀 | 默认值或说明 |
 | --- | --- | --- |
