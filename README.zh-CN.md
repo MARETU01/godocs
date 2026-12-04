@@ -16,13 +16,13 @@ GoDocs 是开箱即用的自托管文档管理、预览、编辑和转换工作�
 docker compose up -d --build --wait
 ~~~
 
-打开 [http://localhost:9816](http://localhost:9816)。Compose 会启动 Office 服务、自动生成并共享签名密钥，并创建持久化存储。首次使用可以直接运行仓库中的配置。
+打开 [http://localhost:9816](http://localhost:9816)。GoDocs 在一个容器中启动并创建持久化存储。如已有内嵌前端的 GoDocs 可执行文件，可直接启动并访问同一地址。[原生构建](docs/DEVELOPMENT.zh-CN.md)
 
 使用发布镜像时，从 [GitHub Releases](https://github.com/MARETU01/godocs/releases) 下载并解压 Compose 部署包，运行 `docker compose up -d --wait`。[Docker 部署指南](docs/DOCKER.zh-CN.md)也介绍了如何从源码目录运行指定版本的 Docker Hub 镜像。
 
 ## 功能
 
-- 创建、预览、编辑和保存 DOCX、XLSX、PPTX。用 PDF.js 阅读 PDF，按需打开 PDF 编辑器。直接编辑 Markdown 和纯文本。
+- 使用内置浏览器编辑器创建、预览、编辑和保存 DOCX、XLSX、PPTX。用 PDF.js 阅读 PDF，直接编辑 Markdown 和纯文本。
 - 整理文件夹、上传和下载文档、查看和恢复历史版本。
 - 使用内置 LibreOffice、Pandoc、Poppler 等引擎转换文档。支持在浏览器本机运行 PDF 工具和中英文 OCR。
 - PDF 转 Word 支持可编辑版式、整页图片和纯文本三种模式。

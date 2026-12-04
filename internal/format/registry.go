@@ -47,7 +47,7 @@ var entries = []Entry{
 	{"pptx", "application/vnd.openxmlformats-officedocument.presentationml.presentation", "slide", "office", "office", true},
 	{"ppt", "application/vnd.ms-powerpoint", "slide", "", "", false},
 	{"odp", "application/vnd.oasis.opendocument.presentation", "slide", "", "", false},
-	{"pdf", "application/pdf", "pdf", "pdf", "office", false},
+	{"pdf", "application/pdf", "pdf", "pdf", "", false},
 	{"md", "text/markdown", "text", "markdown", "text", true},
 	{"txt", "text/plain", "text", "text", "text", true},
 	{"html", "text/html", "text", "text", "", false},

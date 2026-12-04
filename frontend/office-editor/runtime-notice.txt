@@ -1,0 +1,11 @@
+ZetaOffice is supplied by allotropia software GmbH and is based on LibreOffice.
+LibreOffice core is available under the Mozilla Public License 2.0.
+This browser build identifies its source revision as efaf0670b4d055f838a2849becb10f08aa06a257.
+Core and build instructions: https://git.libreoffice.org/core/+/efaf0670b4d055f838a2849becb10f08aa06a257
+Build inputs: https://github.com/allotropia/zetajs#building-zetaoffice
+LibreOffice licensing: https://www.libreoffice.org/about-us/licenses/
+GoDocs adapts the Emscripten interface in frontend/prepare-engines.mjs.
+
+ZetaJS is distributed under its bundled MIT license.
+Noto Sans CJK SC is distributed under its bundled SIL Open Font License 1.1.
+Font source: https://github.com/notofonts/noto-cjk/tree/523d033d6cb47f4a80c58a35753646f5c3608a78

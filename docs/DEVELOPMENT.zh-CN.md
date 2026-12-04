@@ -30,6 +30,8 @@ make -j2 build check
 
 默认构建后执行 `npm --prefix frontend run test:e2e -- processing.spec.ts`，使用真实的合成 PDF、PNG 和 DOCX。测试可拒绝非 GoDocs Origin 的浏览器请求。重新生成混合识别图片时，将 `GODOCS_TEST_CJK_FONT` 设为已安装 CJK 字体后运行样例生成器。
 
-首次构建前端或启动 Vite 时，构建脚本将锁定版本的浏览器引擎资源准备到 `frontend/.engines`，并校验新下载文件和缓存文件的 SHA-256。端到端测试使用默认嵌入式可执行文件，验证 Pandoc 和 LibreOffice 时阻断第三方来源请求。[许可证](LICENSES.zh-CN.md)
+首次构建前端或启动 Vite 时，构建脚本将锁定版本的浏览器引擎资源准备到 `frontend/.engines`，并校验新下载文件和缓存文件的 SHA-256。端到端测试使用默认嵌入式可执行文件，验证 Pandoc、LibreOffice 转换和浏览器 Office 编辑时阻断第三方来源请求。运行 `make test-office` 可在 Chromium 中测试内嵌可执行文件的编辑与保存。[许可证](LICENSES.zh-CN.md)
+
+交互式 Office 引擎使用 ZetaOffice 滚动下载端点中经校验值锁定的快照。更新快照时应同时更新资源摘要与源码版本，并重新验证 DOCX、XLSX 和 PPTX 的编辑保存流程。
 
 用 `node testdata/generate-pdf-word.mjs` 重建 PDF 转 Word 的合成样例。默认构建完成后运行 `npm --prefix frontend run test:e2e -- processing.spec.ts --grep 'PDF layout|PDF Word modes'`。结构测试检查可编辑 OOXML、同页混合 OCR 和选定的文本参考值。视觉测试用 LibreOffice 打开各模式的 DOCX，核对页数并对比原始 PDF 的位置。Playwright 附带 DOCX、页面对照图和测量数据。[格式](FORMATS.zh-CN.md)

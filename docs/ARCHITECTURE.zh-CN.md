@@ -10,7 +10,7 @@
 | `internal/router/`、`internal/handler/` | 路由、认证、同源检查、流式响应 |
 | `internal/model/`、`internal/format/` | API 类型、格式校验和空白文档 |
 | `internal/storage/`、`internal/service/` | 根目录约束、文档索引、版本与任务 |
-| `internal/engine/` | 转换注册表、引擎适配、ONLYOFFICE |
+| `internal/engine/` | 转换注册表、引擎适配与浏览器处理描述 |
 | `internal/webassets/`、`frontend/src/` | 前端嵌入、页面、编辑器、任务状态与国际化 |
 | `testdata/`、`scripts/`、`.github/` | 测试样例、脚本和自动化工作流 |
 
@@ -18,9 +18,7 @@
 
 转换任务使用硬链接固定输入版本。任务 JSON、输入与结果保存在本地。固定工作池控制并发，支持取消、超时、重启恢复和到期清理。PDF 密码只在内存中传递。SSE 推送实际阶段，浏览器用轮询补充断线恢复。
 
-应用级上传队列支持在页面间切换。文本编辑使用 ETag 和本地草稿。ONLYOFFICE 由签名配置初始化并通过签名回调发布文件版本。PDF、Markdown 和 Office 组件均按需加载。
-
-默认 Compose 同时启动 GoDocs 和官方 ONLYOFFICE Docs。GoDocs 提供一个浏览器入口并限制转发的 Office 路由，内部独立监听处理已签名的文件和回调请求。JWT 密钥以原子方式初始化，保存在持久卷并向 Docs 只读共享。格式能力与引擎当前运行状态分别描述。
+应用级上传队列支持在页面间切换。文本编辑使用 ETag 和本地草稿。Office 编辑路由启用跨源隔离并按需加载 ZetaOffice WebAssembly 及其 Worker。浏览器读取指定的不可变版本，在虚拟文件系统中编辑，并携带 ETag 将导出的 OOXML 提交给 GoDocs。服务端验证格式后通过现有存储发布版本。内嵌可执行文件与默认单容器部署使用同一流程。
 
 ## 恢复与引擎选择
 

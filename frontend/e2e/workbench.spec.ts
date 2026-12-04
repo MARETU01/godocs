@@ -103,7 +103,7 @@ test('renders Markdown tables, mathematics and diagrams with active HTML omitted
   await expect(diagram).toHaveJSProperty('complete',true)
   expect(await page.evaluate(()=>'untrustedMarkdown' in window)).toBe(false)
 })
-test('offers a read-only PDF when the live Office service is unavailable',async({page,request,browserName})=>{
+test('offers a read-only PDF preview alongside Office editing',async({page,request,browserName})=>{
   test.skip(Boolean(process.env.GODOCS_E2E_BASE_URL) || browserName !== 'chromium','uses the embedded developer server and its LibreOffice WASM runtime')
   test.setTimeout(95000)
   const source = await readFile(new URL('../../testdata/plain.docx',import.meta.url))
@@ -113,8 +113,7 @@ test('offers a read-only PDF when the live Office service is unavailable',async(
   expect(result.status()).toBe(201)
   const {id,version} = await result.json() as {id:string;version:{id:string}}
   await page.goto('/editor/'+id)
-  await expect(page.getByRole('button',{name:'Try again',exact:true})).toBeVisible()
-  await expect(page.getByRole('button',{name:'Edit',exact:true})).toBeVisible()
+  await expect(page.getByRole('link',{name:'Edit',exact:true})).toHaveAttribute('href','/office-editor/'+id)
   await expect(page.locator('.pdf-page canvas').first()).toBeVisible({timeout:75000})
   const original = await request.get('/api/v1/documents/'+id+'/download')
   expect(original.headers().etag).toBe('"'+version.id+'"')

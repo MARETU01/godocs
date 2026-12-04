@@ -13,7 +13,6 @@ import (
 
 	"github.com/MARETU01/godocs/internal/config"
 	"github.com/MARETU01/godocs/internal/engine"
-	"github.com/MARETU01/godocs/internal/engine/onlyoffice"
 	"github.com/MARETU01/godocs/internal/format"
 	"github.com/MARETU01/godocs/internal/model"
 	"github.com/MARETU01/godocs/internal/service"
@@ -24,7 +23,6 @@ type Handler struct {
 	Documents   *service.Documents
 	Tasks       *service.Tasks
 	Registry    *engine.Registry
-	Office      *onlyoffice.Provider
 	UploadBytes int64
 	Log         *slog.Logger
 	Settings    config.Status
@@ -50,8 +48,6 @@ func (h Handler) fail(c *gin.Context, err error) {
 		Error(c, 415, "format", "The file does not match a supported format.")
 	case errors.Is(err, service.ErrInvalid), errors.Is(err, engine.ErrOptions):
 		Error(c, 400, "invalid", "The request is invalid.")
-	case errors.Is(err, onlyoffice.ErrToken):
-		Error(c, 403, "forbidden", "The editor session is invalid or expired.")
 	default:
 		var maxErr *http.MaxBytesError
 		if errors.As(err, &maxErr) {
@@ -101,13 +97,7 @@ func pagination(c *gin.Context) (int, int, bool) {
 }
 
 func (h Handler) Capabilities(c *gin.Context) {
-	office := h.Office.Available(c.Request.Context())
-	editor := model.Provider{ID: "onlyoffice", Engine: "ONLYOFFICE Docs", Target: "external-service", Available: office}
-	if !office {
-		editor.Unavailable = "engineRequired"
-		if h.Office != nil {
-			editor.Unavailable = "serviceUnavailable"
-		}
-	}
-	c.JSON(200, gin.H{"formats": format.List(), "operations": h.Registry.Operations(), "ocrLanguages": h.Registry.Languages(), "office": office, "editorProvider": editor, "uploadBytes": h.UploadBytes, "maxTextBytes": service.MaxTextBytes, "runtime": h.Settings})
+	editor := model.Provider{ID: "zetaoffice-wasm", Engine: "ZetaOffice", Target: "browser-wasm", Builtin: true,
+		Unavailable: "browserCheck", Inputs: []string{"docx", "xlsx", "pptx"}}
+	c.JSON(200, gin.H{"formats": format.List(), "operations": h.Registry.Operations(), "ocrLanguages": h.Registry.Languages(), "editorProvider": editor, "uploadBytes": h.UploadBytes, "maxTextBytes": service.MaxTextBytes, "runtime": h.Settings})
 }

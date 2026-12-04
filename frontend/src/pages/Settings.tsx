@@ -23,7 +23,7 @@ export default function Settings({theme,setTheme}: {theme:Theme;setTheme:(value:
     }
   }
   if (caps?.editorProvider) engines.set(caps.editorProvider.id, {
-    provider:caps.editorProvider, formats:new Set(['DOCX','XLSX','PPTX','PDF']),limitations:new Set(),
+    provider:caps.editorProvider, formats:new Set(caps.editorProvider.inputs?.map(format=>format.toUpperCase())),limitations:new Set(),
   })
   return <>
     <div className="page-heading"><div><h1>{t('nav.settings')}</h1><p className="muted">{t('settings.description')}</p></div></div>

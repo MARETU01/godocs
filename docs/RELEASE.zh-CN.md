@@ -2,7 +2,7 @@
 
 [English](RELEASE.md)
 
-GoDocs 在 Docker Hub 发布一个同时支持 linux/amd64 和 linux/arm64 的镜像。GitHub Release 草稿包含固定镜像版本的 Compose 部署包和 SHA-256 校验文件。应用栈从上游 Docker Hub 拉取固定版本的 ONLYOFFICE 镜像。原生 Go 程序用于开发与测试。
+GoDocs 在 Docker Hub 发布一个同时支持 linux/amd64 和 linux/arm64 的镜像。GitHub Release 草稿包含固定镜像版本的 Compose 部署包和 SHA-256 校验文件。镜像和本地构建的内嵌可执行文件都包含浏览器 Office 编辑器。完成内嵌构建后，可执行文件可独立运行。
 
 ## 构建与验证
 

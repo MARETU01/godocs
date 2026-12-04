@@ -44,7 +44,7 @@ func Open(dir string) (*Root, error) {
 		s.Close()
 		return nil, err
 	}
-	for _, name := range []string{"documents", "versions", "jobs", "results", "temp", "sessions"} {
+	for _, name := range []string{"documents", "versions", "jobs", "results", "temp"} {
 		if err = root.Mkdir(name, 0700); err != nil && !errors.Is(err, fs.ErrExist) {
 			s.Close()
 			return nil, err

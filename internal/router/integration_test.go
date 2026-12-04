@@ -210,6 +210,45 @@ func TestUploadValidation(t *testing.T) {
 	}
 }
 
+func TestBrowserOfficeSaveAuthorizationAndRevision(t *testing.T) {
+	a, stop := testApp(t, t.TempDir(), "document-test-password")
+	defer stop()
+	const mime = "application/vnd.openxmlformats-officedocument.wordprocessingml.document"
+	original, err := os.ReadFile(filepath.Join("..", "..", "testdata", "plain.docx"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	edited, err := os.ReadFile(filepath.Join("..", "..", "testdata", "report.docx"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	a.json("POST", "/auth/login", map[string]string{"password": "document-test-password"}, 200, nil)
+	doc := a.upload("Office.docx", original)
+	path := "/documents/" + doc.ID
+	etag := "\"" + doc.Version.ID + "\""
+	base := map[string]string{"If-Match": etag}
+	a.request("PUT", path+"/office", edited, mime, 428, nil)
+	a.request("PUT", path+"/office", edited, mime, 403, map[string]string{"If-Match": etag, "Origin": "https://other.example"})
+	a.request("PUT", path+"/office", edited, "application/octet-stream", 415, base)
+	a.request("PUT", path+"/office", []byte("not a package"), mime, 415, base)
+
+	result, savedHeaders := a.request("PUT", path+"/office", edited, mime, 200, base)
+	saved := decodeResponse[model.Document](t, result)
+	if saved.Version.ID == doc.Version.ID || saved.Version.Source != "office" || savedHeaders.Get("ETag") != "\""+saved.Version.ID+"\"" {
+		t.Fatalf("unexpected revision: %+v", saved.Version)
+	}
+	a.request("PUT", path+"/office", original, mime, 409, base)
+	a.request("PUT", path+"/office", edited, mime, 200, base)
+	for version, want := range map[string][]byte{doc.Version.ID: original, saved.Version.ID: edited} {
+		body, _ := a.request("GET", path+"/versions/"+version+"/download", nil, "", 200, nil)
+		if !bytes.Equal(body, want) {
+			t.Fatal("unexpected bytes in revision", version)
+		}
+	}
+	a.request("POST", "/auth/logout", nil, "", 204, nil)
+	a.request("PUT", path+"/office", edited, mime, 401, map[string]string{"If-Match": savedHeaders.Get("ETag")})
+}
+
 func TestRealConversionAndPDFTools(t *testing.T) {
 	dir := t.TempDir()
 	a, stop := testApp(t, dir, "")

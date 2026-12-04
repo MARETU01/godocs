@@ -1,37 +1,36 @@
 import {expect, test} from '@playwright/test'
-import type {Page} from '@playwright/test'
+import type {Locator, Page} from '@playwright/test'
 import {appendFile, readFile} from 'node:fs/promises'
 import {createHash} from 'node:crypto'
 import {strFromU8, unzipSync} from 'fflate'
 
 const marker = 'GoDocs live save verification'
 const fixture = (name:string) => readFile(new URL('../../testdata/'+name,import.meta.url))
-const frame = (page:Page) => page.frameLocator('.office-frame iframe')
 
 test.use({ignoreHTTPSErrors: process.env.GODOCS_E2E_TEST_CERT === '1'})
 
 const formats = [
   {
     ext:'docx', file:'plain.docx', part:'word/document.xml',
-    async edit(page:Page) {
-      const canvas = frame(page).locator('#id_viewer')
-      const bounds = await canvas.boundingBox({timeout:12000})
-      expect(bounds).toBeTruthy()
-      await canvas.click({position:{x:Math.floor(bounds!.width/2),y:140},force:true})
+    async edit(page:Page,canvas:Locator) {
+      const bounds = await canvas.boundingBox()
+      await canvas.click({position:{x:Math.floor(bounds!.width/2),y:220}})
       await page.keyboard.press('Control+End')
       await page.keyboard.press('Enter')
-      await page.keyboard.type(marker,{delay:25})
+      await page.keyboard.type(marker)
     },
     verify(xml:string) {expect(xml).toContain(marker)},
   },
   {
     ext:'xlsx', file:'workbook.xlsx', part:'xl/worksheets/sheet1.xml',
-    async edit(page:Page) {
-      const cell = frame(page).locator('#ce-cell-name')
+    async edit(page:Page,canvas:Locator) {
+      // Calc's name box selects a cell without relying on spreadsheet column widths.
       for (const [name,value] of [['D1','73'],['D2','=SUM(D1,2)']] as const) {
-        await cell.fill(name)
-        await cell.press('Enter')
-        await page.keyboard.type(value,{delay:25})
+        await canvas.click({position:{x:55,y:118}})
+        await page.keyboard.press('Control+a')
+        await page.keyboard.type(name)
+        await page.keyboard.press('Enter')
+        await page.keyboard.type(value)
         await page.keyboard.press('Enter')
       }
     },
@@ -42,66 +41,97 @@ const formats = [
   },
   {
     ext:'pptx', file:'slides.pptx', part:'ppt/slides/slide1.xml',
-    async edit(page:Page) {
-      const canvas = frame(page).locator('#id_viewer')
-      const bounds = await canvas.boundingBox({timeout:12000})
-      expect(bounds).toBeTruthy()
-      await canvas.dblclick({position:{x:Math.floor(bounds!.width/2),y:100},force:true})
+    async edit(page:Page,canvas:Locator) {
+      // Enter the first slide's title text in the drawing area.
+      await canvas.dblclick({position:{x:565,y:240}})
       await page.keyboard.press('End')
       await page.keyboard.press('Space')
-      await page.keyboard.type(marker,{delay:25})
+      await page.keyboard.type(marker)
+      await page.keyboard.press('Escape')
     },
     verify(xml:string) {expect(xml).toContain(marker)},
   },
 ]
 
 for (const format of formats) {
-  test('previews, edits and stores '+format.ext.toUpperCase()+' through the live same-origin editor',async({page,request,browserName,baseURL})=>{
-    test.skip(!process.env.GODOCS_E2E_BASE_URL || browserName !== 'chromium','requires the Compose Docs service and Chromium')
-    test.setTimeout(195_000)
-    await page.setViewportSize({width:1440,height:980})
+  test('edits, saves and reopens '+format.ext.toUpperCase()+' with bundled Office', async({page,request,baseURL,browserName})=>{
+    test.skip(browserName !== 'chromium','live Office editing is verified on Chromium')
+    test.setTimeout(130_000)
+    await page.setViewportSize({width:1440,height:1050})
+    const origin = new URL(baseURL!).origin
+    const external:string[] = []
+    await page.route('**/*', route => {
+      if (new URL(route.request().url()).origin === origin) return route.continue()
+      external.push(new URL(route.request().url()).origin)
+      return route.abort()
+    })
+    const bytes = await fixture(format.file)
     const uploaded = await request.post('/api/v1/uploads?name=Office-save-'+Date.now()+'.'+format.ext,{
-      data:await fixture(format.file), headers:{'Content-Type':'application/octet-stream'},
+      data:bytes, headers:{'Content-Type':'application/octet-stream'},
     })
     expect(uploaded.status()).toBe(201)
     const {id,version:before} = await uploaded.json() as {id:string;version:{id:string}}
+    const resource = '/api/v1/documents/'+id
     const workspace = page.locator('.office-frame')
-    const origin = new URL(baseURL!).origin
-    const sockets:string[] = []
-    page.on('websocket',socket=>sockets.push(socket.url()))
-    const previewConfig = page.waitForResponse(response=>response.url().endsWith('/editors/sessions') && response.status()===201)
+    const canvas = page.frameLocator('.office-frame iframe').locator('#qtcanvas')
     await page.goto('/editor/'+id)
-    const preview = await (await previewConfig).json()
-    expect(preview.script).toMatch(/^\/office\//)
-    expect(preview.config.editorConfig.mode).toBe('view')
-    expect(preview.config.document.permissions.edit).toBe(false)
-    await expect(workspace).toHaveAttribute('data-ready','true',{timeout:55000})
-    expect(new URL(await workspace.locator('iframe').getAttribute('src') ?? '',origin).origin).toBe(origin)
+    await Promise.all([
+      page.waitForURL('**/office-editor/'+id),
+      page.getByRole('link',{name:'Edit',exact:true}).click(),
+    ])
+    expect(await page.evaluate(()=>crossOriginIsolated)).toBe(true)
+    await expect(workspace).toHaveAttribute('data-ready','true',{timeout:90_000})
+    await expect.poll(async()=>(await canvas.screenshot()).length,{timeout:15_000}).toBeGreaterThan(15_000)
+    await format.edit(page,canvas)
+    await expect(workspace).toHaveAttribute('data-modified','true')
+    const saving = page.waitForResponse(response=>new URL(response.url()).pathname===resource+'/office' &&
+      response.request().method()==='PUT',{timeout:30_000})
+    if (format.ext === 'docx') await page.keyboard.press('Control+s')
+    else if (format.ext === 'xlsx') await canvas.click({position:{x:107,y:43}})
+    else await page.getByRole('button',{name:'Save',exact:true}).click()
+    const response = await saving
+    expect(response.status(),await response.text()).toBe(200)
+    expect(response.request().headers()['if-match']).toBe('"'+before.id+'"')
+    await expect(workspace).toHaveAttribute('data-modified','false')
+    const {version:after} = await response.json()
+    const history = await (await request.get(resource+'/versions')).json()
+    expect(history.map((version:{id:string})=>version.id)).toEqual([after.id,before.id])
+    expect(history[0].source).toBe('office')
+    expect(await (await request.get(resource+'/versions/'+before.id+'/download')).body()).toEqual(bytes)
 
-    await page.getByRole('button',{name:'Edit',exact:true}).click()
-    await expect(workspace).toHaveAttribute('data-ready','true',{timeout:55000})
-    await format.edit(page)
-    await expect(workspace).toHaveAttribute('data-modified','true',{timeout:12000})
-    await expect(workspace).toHaveAttribute('data-modified','false',{timeout:24000})
-    await expect.poll(()=>sockets.some(url=>new URL(url).pathname.startsWith('/office/'))).toBeTruthy()
-    page.once('dialog',dialog=>dialog.accept())
-    await page.getByRole('link',{name:'Documents',exact:true}).click()
-
-    await expect.poll(async()=>{
-      const response=await request.get('/api/v1/documents/'+id+'/versions')
-      const history=await response.json() as {id:string;source:string}[]
-      return history[0]?.source.startsWith('office:') && history.some(entry=>entry.id===before.id)
-    },{timeout:58000,intervals:[1000,2000,3000]}).toBeTruthy()
-    const saved=await request.get('/api/v1/documents/'+id+'/download')
+    const saved = await request.get(resource+'/download')
     expect(saved.ok()).toBeTruthy()
-    expect(saved.headers().etag).not.toBe('"'+before.id+'"')
+    expect(saved.headers().etag).toBe('"'+after.id+'"')
     const body = await saved.body()
-    const output = unzipSync(body)
-    const content = output[format.part]
-    if (!content) throw new Error('The saved file is missing '+format.part)
+    const content = unzipSync(body)[format.part]
+    if (!content) throw new Error('Missing OOXML part ' + format.part)
     format.verify(strFromU8(content))
-    await page.goto('/editor/'+id)
-    await expect(workspace).toHaveAttribute('data-ready','true',{timeout:55000})
+
+    const opening = page.waitForResponse(response=>new URL(response.url()).pathname===resource+'/versions/'+after.id+'/download')
+    await page.reload()
+    expect((await opening).ok()).toBe(true)
+    await expect(workspace).toHaveAttribute('data-ready','true',{timeout:90_000})
+    expect(external).toEqual([])
+    if (format.ext === 'docx' && !process.env.GODOCS_E2E_SAVED_OFFICE) {
+      const restored = await request.post(resource+'/versions/'+before.id+'/restore',{headers:{'If-Match':'"'+after.id+'"'}})
+      expect(restored.status()).toBe(200)
+      const secondMarker = 'GoDocs unsaved conflict copy'
+      await expect.poll(async()=>(await canvas.screenshot()).length,{timeout:15_000}).toBeGreaterThan(15_000)
+      await canvas.click({position:{x:650,y:220}})
+      await page.keyboard.press('Control+End')
+      await page.keyboard.press('Enter')
+      await page.keyboard.type(secondMarker)
+      await expect(workspace).toHaveAttribute('data-modified','true')
+      const conflicting = page.waitForResponse(response=>new URL(response.url()).pathname===resource+'/office' &&
+        response.request().method()==='PUT')
+      await page.getByRole('button',{name:'Save',exact:true}).click()
+      expect((await conflicting).status()).toBe(409)
+      const download = page.waitForEvent('download')
+      await page.getByRole('button',{name:'Download unsaved copy'}).click()
+      const draft = unzipSync(await readFile(await (await download).path()))[format.part]
+      expect(draft && strFromU8(draft)).toContain(secondMarker)
+      expect(await (await request.get(resource+'/download')).body()).toEqual(bytes)
+    }
     if (process.env.GODOCS_E2E_SAVED_OFFICE) {
       const proof = {id, etag:saved.headers().etag, previous:before.id, sha256:createHash('sha256').update(body).digest('hex')}
       await appendFile(process.env.GODOCS_E2E_SAVED_OFFICE,JSON.stringify(proof)+'\n')

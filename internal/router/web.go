@@ -26,7 +26,14 @@ func web(assets fs.FS) gin.HandlerFunc {
 			c.Status(404)
 			return
 		}
-		if name == "" || name == "documents" || name == "convert" || name == "pdf" || name == "ocr" || name == "tasks" || name == "settings" || strings.HasPrefix(name, "editor/") && !strings.Contains(strings.TrimPrefix(name, "editor/"), "/") {
+		officeEntry := strings.HasPrefix(name, "office-editor/") && !strings.Contains(strings.TrimPrefix(name, "office-editor/"), "/")
+		officeAsset := strings.HasPrefix(name, "assets/zetaoffice-")
+		if officeEntry || officeAsset {
+			c.Header("Cross-Origin-Opener-Policy", "same-origin")
+			c.Header("Cross-Origin-Embedder-Policy", "require-corp")
+			c.Header("Cross-Origin-Resource-Policy", "same-origin")
+		}
+		if officeEntry || name == "" || name == "documents" || name == "convert" || name == "pdf" || name == "ocr" || name == "tasks" || name == "settings" || strings.HasPrefix(name, "editor/") && !strings.Contains(strings.TrimPrefix(name, "editor/"), "/") {
 			name = "index.html"
 		}
 		if !fs.ValidPath(name) || name == "." {
@@ -36,11 +43,18 @@ func web(assets fs.FS) gin.HandlerFunc {
 		engineAsset := strings.HasPrefix(name, "assets/libreoffice-wasm-")
 		filename := path.Base(name)
 		engineFrame := engineAsset && strings.Count(name, "/") == 2 && filename == "engine.html"
+		officeFrame := officeAsset && strings.Count(name, "/") == 2 && filename == "index.html"
 		compressed := engineAsset && path.Base(path.Dir(name)) == "bin" && strings.Count(name, "/") == 3 &&
 			(filename == "soffice.wasm" || filename == "soffice.js" || filename == "soffice.data" || filename == "soffice.data.js.metadata")
 		stored := name
+		encoding := ""
 		if compressed {
 			stored += ".gz"
+			encoding = "gzip"
+		}
+		if officeAsset && strings.Count(name, "/") == 2 && (filename == "soffice.wasm" || filename == "soffice.data" || filename == "NotoSansCJKsc-Regular.otf") {
+			stored += ".br"
+			encoding = "br"
 		}
 		file, err := assets.Open(stored)
 		if err != nil {
@@ -61,6 +75,10 @@ func web(assets fs.FS) gin.HandlerFunc {
 				c.Header("X-Frame-Options", "SAMEORIGIN")
 				c.Header("Content-Security-Policy", "default-src 'none'; script-src 'self' 'wasm-unsafe-eval'; connect-src 'self'; frame-src 'self' about:; frame-ancestors 'self'; base-uri 'none'; form-action 'none'; style-src 'unsafe-inline'")
 			}
+			if officeFrame {
+				c.Header("X-Frame-Options", "SAMEORIGIN")
+				c.Header("Content-Security-Policy", "default-src 'none'; script-src 'self' 'wasm-unsafe-eval'; connect-src 'self'; img-src 'self' blob: data:; worker-src 'self' blob:; style-src 'self' 'unsafe-inline'; object-src 'none'; base-uri 'none'; form-action 'none'; frame-ancestors 'self'")
+			}
 		case ".js", ".mjs":
 			c.Header("Content-Type", "text/javascript; charset=utf-8")
 			// A same-origin worker gets its policy from its own response.
@@ -75,12 +93,12 @@ func web(assets fs.FS) gin.HandlerFunc {
 		if strings.HasPrefix(name, "assets/") {
 			c.Header("Cache-Control", "public, max-age=31536000, immutable")
 		}
-		if engineFrame || engineAsset && strings.HasSuffix(filename, ".js") {
+		if engineFrame || officeFrame || (engineAsset || officeAsset) && strings.HasSuffix(filename, ".js") || officeAsset && filename == "editor.css" {
 			// GoDocs can update the adapter or glue without changing the upstream binaries.
 			c.Header("Cache-Control", "no-cache")
 		}
-		if compressed {
-			c.Header("Content-Encoding", "gzip")
+		if encoding != "" {
+			c.Header("Content-Encoding", encoding)
 			c.Header("Content-Length", strconv.FormatInt(info.Size(), 10))
 			c.Status(http.StatusOK)
 			if request.Method == http.MethodGet {

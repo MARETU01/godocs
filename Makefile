@@ -57,9 +57,8 @@ test-race: assets
 test-e2e: build
 	GODOCS_E2E_BINARY="$(OUTPUT)" "$(NPM)" --prefix frontend run test:e2e
 
-test-office: dependencies
-	@test -n "$$GODOCS_E2E_BASE_URL" || { echo 'Set GODOCS_E2E_BASE_URL to the disposable Compose workspace.' >&2; exit 1; }
-	"$(NPM)" --prefix frontend run test:e2e -- --project=chromium office.spec.ts --trace=off
+test-office: $(if $(GODOCS_E2E_BASE_URL),dependencies,build)
+	GODOCS_E2E_BINARY="$(OUTPUT)" "$(NPM)" --prefix frontend run test:e2e -- --project=chromium office.spec.ts --trace=off
 
 lint: dependencies
 	"$(NPM)" --prefix frontend run lint
@@ -85,7 +84,7 @@ help:
 	  'test        Run frontend checks, Go tests and vet in both modes' \
 	  'test-race   Run both Go race suites (requires CGO and a C compiler)' \
 	  'test-e2e    Run browsers against the built executable' \
-	  'test-office Run live editor tests against a disposable Compose workspace' \
+	  'test-office Run live browser editor tests using the embedded executable' \
 	  'lint fmt    Lint/type-check or format Go code' \
 	  'check       Run tests plus documentation and tooling checks' \
 	  'clean       Remove known generated files, keeping data and configuration'

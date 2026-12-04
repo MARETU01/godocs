@@ -8,23 +8,17 @@ export interface Operation {
   multiple?: boolean; batch?: boolean; parameters?: string[]; limitation?: string
   providers: Provider[]
 }
-export type ExecutionTarget = 'native-go' | 'browser-js' | 'browser-wasm' | 'server-wasm' | 'external-cli' | 'external-service'
+export type ExecutionTarget = 'native-go' | 'browser-js' | 'browser-wasm' | 'server-wasm' | 'external-cli'
 export interface Provider {
   id: string; engine: string; executionTarget: ExecutionTarget; available: boolean; builtin: boolean;
   experimental?: boolean; unavailableReason?: string; version?: string; inputs?: string[];
   parameters?: string[]; limitation?: string
 }
 export interface Capabilities {
-  formats: Format[]; operations: Operation[]; ocrLanguages: string[]; office: boolean; editorProvider?: Provider;
+  formats: Format[]; operations: Operation[]; ocrLanguages: string[]; editorProvider?: Provider;
   uploadBytes: number; maxTextBytes: number;
   runtime: {port:number; logLevel:string; workers:number; queueSize:number; taskTimeoutSeconds:number; keepVersions:number; authentication:boolean};
 }
-export interface OfficeSession {script:string; config:Record<string,unknown>; session:string; revision:string}
-export type OfficeMode = 'view' | 'edit'
-export const openOffice = async (id:string, language:string, mode:OfficeMode, signal:AbortSignal) =>
-  (await http.post<OfficeSession>('/editors/sessions',{document:id,language,mode},{signal})).data
-export const officeStatus = async (id:string, signal:AbortSignal) =>
-  (await http.get<{revision:string; failed:boolean}>('/editors/sessions/'+id,{signal})).data
 export type PDFWordMode = 'layout' | 'image' | 'text'
 export interface TaskRequest { operation: string; documents: string[]; providerId?: string; pages?: string; rotation?: number; dpi?: number; language?: string; filename?: string; text?: string; password?: string; pdfWordMode?: PDFWordMode }
 export interface Task {
@@ -40,6 +34,8 @@ export const http = axios.create({ baseURL: base })
 export const documentURL = (id: string, endpoint = 'download') => base + '/documents/' + id + '/' + endpoint
 export const resultURL = (id: string) => base + '/tasks/' + id + '/result'
 export const etag = (version: string) => ({ 'If-Match': '"' + version + '"' })
+export const saveOffice = async (id:string, version:string, mime:string, bytes:ArrayBuffer, signal:AbortSignal) =>
+  (await http.put<Document>('/documents/'+id+'/office',bytes,{headers:{...etag(version),'Content-Type':mime},signal,timeout:90000})).data
 export const active = (task: Task) => task.status === 'queued' || task.status === 'running'
 
 export function errorCode(error: unknown) {

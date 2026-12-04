@@ -13,7 +13,7 @@ export function RootLayout({ logout }: { logout?: () => void }) {
   const [expanded, setExpanded] = useState(false)
   const current = navigation.find(item => item.path === pathname)
   const working = tasks.filter(active).length + deviceTasks.filter(active).length + uploads.filter(x => x.status === 'queued' || x.status === 'running').length
-  const editor = pathname.startsWith('/editor/')
+  const editor = pathname.startsWith('/editor/') || pathname.startsWith('/office-editor/')
   return <div className={'app-shell' + (editor ? ' editor-shell' : '')}>
     {!editor && <aside className={'sidebar' + (expanded ? ' menu-open' : '')}>
       <Link className="brand" to="/" onClick={() => setExpanded(false)}>

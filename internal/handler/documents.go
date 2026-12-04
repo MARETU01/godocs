@@ -4,12 +4,10 @@ import (
 	"io"
 	"mime"
 	"net/http"
-	"net/url"
 	"os"
 	"path"
 	"strings"
 
-	"github.com/MARETU01/godocs/internal/engine/onlyoffice"
 	"github.com/MARETU01/godocs/internal/format"
 	"github.com/MARETU01/godocs/internal/model"
 	"github.com/MARETU01/godocs/internal/service"
@@ -176,6 +174,33 @@ func (h Handler) Save(c *gin.Context) {
 	c.JSON(200, doc)
 }
 
+func (h Handler) SaveOffice(c *gin.Context) {
+	version, ok := base(c)
+	if !ok {
+		return
+	}
+	id := c.Param("id")
+	doc, err := h.Documents.Get(id)
+	if err != nil {
+		h.fail(c, err)
+		return
+	}
+	entry, ok := format.Lookup(doc.Format)
+	kind, _, err := mime.ParseMediaType(c.GetHeader("Content-Type"))
+	if !ok || entry.Edit != "office" || err != nil || kind != entry.MIME {
+		Error(c, 415, "format", "Expected Office content matching the current document format.")
+		return
+	}
+	c.Request.Body = http.MaxBytesReader(c.Writer, c.Request.Body, h.UploadBytes)
+	doc, err = h.Documents.Save(c.Request.Context(), id, version, "office", c.Request.Body, false)
+	if err != nil {
+		h.fail(c, err)
+		return
+	}
+	c.Header("ETag", etag(doc.Version.ID))
+	c.JSON(200, doc)
+}
+
 func (h Handler) Versions(c *gin.Context) {
 	doc, err := h.Documents.Get(c.Param("id"))
 	if err != nil {
@@ -246,43 +271,6 @@ func sendFile(c *gin.Context, f *os.File, name, kind string, v model.Version, in
 	c.Header("ETag", etag(v.ID))
 	c.Header("Content-Security-Policy", "default-src 'none'; sandbox")
 	http.ServeContent(c.Writer, c.Request, path.Base(name), v.Created, f)
-}
-
-func (h Handler) EditorSession(c *gin.Context, origin *url.URL) {
-	var req struct {
-		Document string `json:"document"`
-		Language string `json:"language"`
-		Mode     string `json:"mode"`
-	}
-	if !decode(c, &req) {
-		return
-	}
-	settings, err := h.Office.Create(c.Request.Context(), req.Document, req.Language, onlyoffice.SessionOptions{Mode: req.Mode, Origin: origin})
-	if err != nil {
-		h.fail(c, err)
-		return
-	}
-	c.JSON(201, settings)
-}
-
-func (h Handler) EditorFile(c *gin.Context) {
-	doc, v, f, err := h.Office.Open(c.Param("session"), c.Query("token"))
-	if err != nil {
-		h.fail(c, err)
-		return
-	}
-	defer f.Close()
-	entry, _ := format.Lookup(doc.Format)
-	sendFile(c, f, doc.Name, entry.MIME, v, false)
-}
-
-func (h Handler) EditorStatus(c *gin.Context) {
-	status, err := h.Office.Status(c.Param("session"))
-	if err != nil {
-		h.fail(c, err)
-		return
-	}
-	c.JSON(200, status)
 }
 
 func taskMIME(name string) string {

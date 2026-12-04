@@ -3,6 +3,9 @@ import type { Capabilities, ExecutionTarget, Operation, Provider } from '../../s
 export type Strategy = 'builtin' | 'server' | 'fidelity'
 export const strategies: Strategy[] = ['builtin','server','fidelity']
 export const browserTarget = (target: ExecutionTarget) => target === 'browser-js' || target === 'browser-wasm'
+export const canStartOffice = () => window.isSecureContext && typeof Worker === 'function' &&
+  typeof WebAssembly === 'object' && typeof OffscreenCanvas === 'function' &&
+  typeof HTMLCanvasElement.prototype.transferControlToOffscreen === 'function'
 
 type State = 'ready' | 'browserCheck' | 'browserIncompatible' | 'resourcesMissing'
 type ResourceStates = Record<string, State>
@@ -55,7 +58,10 @@ export async function detectProviders(signal: AbortSignal): Promise<ResourceStat
 }
 
 export function mergeProviders(caps: Capabilities, detected: ResourceStates | undefined): Capabilities {
-  return {...caps, operations:caps.operations.map(op => ({
+  const editor = caps.editorProvider
+  const canEdit = canStartOffice()
+  return {...caps, editorProvider: editor && {...editor,version:__GODOCS_ENGINES__.editorVersion,
+    available:canEdit,unavailableReason:canEdit ? undefined : 'browserIncompatible'}, operations:caps.operations.map(op => ({
     ...op, providers:op.providers.map(provider => {
       if (!browserTarget(provider.executionTarget)) return provider
       const status = (detected ?? initial)[provider.id] ?? 'browserIncompatible'

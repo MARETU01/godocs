@@ -10,7 +10,7 @@ GoDocs follows the GoThrough architecture reviewed at [commit d6344dc](https://g
 | `internal/router/`, `internal/handler/` | Gin routes, access gate, same-origin admission, streaming and transport errors |
 | `internal/model/`, `internal/format/` | Wire types, file-type admission and blank documents |
 | `internal/storage/`, `internal/service/` | Confined file access, document index, versions and task scheduling |
-| `internal/engine/` | Conversion registry, PDF and external adapters, ONLYOFFICE provider |
+| `internal/engine/` | Conversion registry, PDF and external adapters, browser processing descriptors |
 | `internal/webassets/` | `embedweb` filesystem |
 | `frontend/src/` | Routes, views, editor modules, localization, API client and upload/task state |
 | `testdata/`, `scripts/`, `.github/` | Synthetic documents, build/smoke commands and workflows |
@@ -19,7 +19,7 @@ Startup validates configuration and certificates before preparing storage. The p
 
 A conversion holds hard links to its exact input revisions under `jobs/<id>/`, so later edits or deletion leave queued work readable. Its JSON record stores options and status. PDF passwords stay in memory. A fixed pool runs tasks under per-task contexts. Output is validated before a result is published in `results/`. Interrupted work is exposed for retry. Queued work with persisted parameters can resume and expired jobs and pins are removed. Job events carry status and stages through SSE with current-state replay. The frontend also polls when streams disconnect.
 
-The browser keeps the upload queue above its routes. Text editing uses ETags and local draft recovery. The iframe-based Office engine receives a signed editor configuration and publishes versions through a signed callback. PDF rendering and Markdown/Office editors load on demand. The standard Compose stack starts GoDocs and official ONLYOFFICE Docs together. GoDocs exposes one browser endpoint and forwards a limited set of Office routes to the internal container. A separate narrow listener handles signed source and callback requests. An atomically initialized key on a persistent volume is shared read-only with Docs. Format capabilities and current engine health are described independently.
+The browser keeps the upload queue above its routes. Text editing uses ETags and local draft recovery. The isolated Office editor route loads ZetaOffice WebAssembly and its workers on demand. The browser reads the selected immutable revision, edits it in a temporary filesystem, and sends the exported OOXML to GoDocs with an ETag. GoDocs validates the format and publishes a revision through its ordinary document store. The same path works with the embedded executable and the default single-container deployment.
 
 ## Recovery and engine selection
 

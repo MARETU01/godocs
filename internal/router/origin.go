@@ -13,12 +13,12 @@ import (
 type workspaceOrigin struct {
 	public  *url.URL
 	proxies []netip.Prefix
-	managed bool
+	host    string
 }
 
 func (o workspaceOrigin) forRequest(r *http.Request) *url.URL {
 	if o.public != nil {
-		if o.managed && !strings.EqualFold(r.Host, o.public.Host) {
+		if !strings.EqualFold(r.Host, o.public.Host) {
 			return nil
 		}
 		return o.public
@@ -55,7 +55,7 @@ func (o workspaceOrigin) forRequest(r *http.Request) *url.URL {
 	if err != nil || origin.Host != host {
 		return nil
 	}
-	if o.managed && !trusted && !strings.EqualFold(strings.TrimSuffix(origin.Hostname(), "."), "localhost") && net.ParseIP(origin.Hostname()) == nil {
+	if !trusted && !strings.EqualFold(origin.Hostname(), o.host) && !strings.EqualFold(strings.TrimSuffix(origin.Hostname(), "."), "localhost") && net.ParseIP(origin.Hostname()) == nil {
 		return nil
 	}
 	return origin

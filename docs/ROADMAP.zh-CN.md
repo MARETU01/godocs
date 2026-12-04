@@ -2,7 +2,7 @@
 
 [English](ROADMAP.md)
 
-当前范围覆盖本地文档管理、条件文本保存、历史版本、固定输入的可恢复任务、PDF 工具、可选 OCR 和外部转换、独立 ONLYOFFICE 集成，以及嵌入式构建和容器部署。[架构](ARCHITECTURE.zh-CN.md) · [工程升级记录](adr/0002-build-and-release.zh-CN.md)
+当前范围覆盖本地文档管理、条件保存、历史版本、固定输入的可恢复任务、PDF 工具、OCR、文档转换、内置浏览器 Office 编辑，以及嵌入式构建和容器部署。[架构](ARCHITECTURE.zh-CN.md) · [工程升级记录](adr/0002-build-and-release.zh-CN.md)
 
 ## 历史验收
 
@@ -20,7 +20,7 @@ Windows amd64（Go 1.27.4、Node 26.14.0）曾以 LibreOffice 26.8.3.1 验证 DO
 
 ## 后续范围
 
-- 扩展真实 Office 保存验证至 XLSX、PPTX 与 PDF，并覆盖版本特性和恢复情形。
+- 扩展内置 Office 的版式往返、大型工作簿和冲突恢复测试。
 - 改进图片、复杂表格和多栏 PDF 的 Word 重建，单独评估 PDF 转 XLSX 与 PPTX。
 - 扩大 OCR、多语言扫描和字体保真语料，验证可搜索 PDF 导出、PDF/A、版式、工作表选择及文档缩略图。
 - 评估可续传上传、汇总配额、主动完整性检查、工作区元数据导入导出以及多用户隔离。

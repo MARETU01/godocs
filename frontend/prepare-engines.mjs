@@ -1,11 +1,14 @@
 import { createHash, randomUUID } from 'node:crypto'
 import { createReadStream, createWriteStream } from 'node:fs'
-import { mkdir, readFile, rename, rm, writeFile } from 'node:fs/promises'
+import { get as httpsGet } from 'node:https'
+import { mkdir, open, readFile, rename, rm, writeFile } from 'node:fs/promises'
 import { Readable } from 'node:stream'
 import { pipeline } from 'node:stream/promises'
-import { gzipSync, gunzipSync } from 'node:zlib'
+import { brotliCompress, constants, gzipSync, gunzipSync } from 'node:zlib'
+import { promisify } from 'node:util'
 import { assets, assetCache } from './libreoffice-assets.mjs'
 import { pandocNotices, pandocNoticeCache, pandocSHA256 } from './pandoc-assets.mjs'
+import { editorAssets, editorCache, editorFonts, editorNotices, editorVersion } from './office-editor-assets.mjs'
 
 async function sha256(url) {
   const hash = createHash('sha256')
@@ -24,7 +27,48 @@ async function stage(target, write) {
   }
 }
 
-async function install(directory, [name, url, expected]) {
+async function encodedRange(url, first, last, size, signal) {
+  const response = await new Promise((resolve,reject) => {
+    const headers = {'Accept-Encoding':'br', Range:`bytes=${first}-${last}`}
+    httpsGet(url,{headers,signal},resolve).on('error',reject)
+  })
+  const length = last - first + 1
+  if (response.statusCode !== 206 || response.headers['content-encoding'] !== 'br' ||
+      response.headers['content-range'] !== `bytes ${first}-${last}/${size}` ||
+      Number(response.headers['content-length']) !== length) {
+    response.destroy()
+    throw new Error('Unexpected encoded range from the Office asset source')
+  }
+  const chunks = []
+  for await (const chunk of response) chunks.push(chunk)
+  const bytes = Buffer.concat(chunks)
+  if (bytes.length !== length) throw new Error('Incomplete Office asset range')
+  return bytes
+}
+
+async function downloadEncoded(target, source, size, signal) {
+  // Keep transfers bounded while preserving the exact Brotli bytes the browser receives.
+  const partSize = 2 ** 21
+  const total = Math.ceil(size / partSize)
+  const file = await open(target, 'wx')
+  try {
+    for (let part = 0; part < total; part += 4) {
+      const batch = Array.from({length:Math.min(4,total-part)},async (_,index) => {
+        const first = (part + index) * partSize
+        const last = Math.min(first + partSize, size) - 1
+        const url = new URL(source)
+        url.searchParams.set('part', part + index)
+        return encodedRange(url,first,last,size,signal)
+      })
+      const chunks = await Promise.all(batch)
+      await file.writeFile(Buffer.concat(chunks))
+    }
+  } finally {
+    await file.close()
+  }
+}
+
+async function install(directory, [name, url, expected], encodedSize) {
   const target = new URL(name, directory)
   try {
     if (await sha256(target) === expected) return
@@ -35,9 +79,14 @@ async function install(directory, [name, url, expected]) {
   console.log('Fetching browser engine resource ' + target.pathname.split('/').slice(-2).join('/'))
   try {
     await stage(target, async temporary => {
-      const response = await fetch(url, { signal: AbortSignal.timeout(180_000) })
-      if (!response.ok || !response.body) throw new Error('HTTP ' + response.status)
-      await pipeline(Readable.fromWeb(response.body), createWriteStream(temporary, { flags: 'wx' }))
+      const signal = AbortSignal.timeout(180_000)
+      if (encodedSize) {
+        await downloadEncoded(temporary, url, encodedSize, signal)
+      } else {
+        const response = await fetch(url, { signal })
+        if (!response.ok || !response.body) throw new Error('HTTP ' + response.status)
+        await pipeline(Readable.fromWeb(response.body), createWriteStream(temporary, { flags: 'wx' }),{signal})
+      }
       if (await sha256(temporary) !== expected) throw new Error('SHA-256 mismatch')
     })
   } catch (error) {
@@ -50,6 +99,10 @@ if (await sha256(new URL('./node_modules/pandoc-wasm/src/pandoc.wasm', import.me
 }
 await Promise.all([
   ...assets.map(asset => install(assetCache, asset)),
+  ...editorAssets.map(([name, hash, encodedSize]) => install(editorCache, [name,
+    'https://cdn.zetaoffice.net/zetaoffice_latest/' + name.replace(/\.br$/, '') + '?godocs-snapshot=' + editorVersion, hash],encodedSize)),
+  ...editorFonts.map(asset => install(editorCache, asset)),
+  ...editorNotices.map(asset => install(editorCache, asset)),
   ...pandocNotices.map(asset => install(pandocNoticeCache, asset)),
 ])
 
@@ -122,3 +175,49 @@ const browserGlue = replaceSection(withoutEmbindEval, 'var functionBody=`return 
 `)
 if (/\b(?:eval\(|new Function\()/.test(browserGlue)) throw new Error('Unexpected dynamic code in LibreOffice glue')
 await stage(new URL('bin/soffice-browser.js.gz', assetCache), temporary => writeFile(temporary, gzipSync(browserGlue, { level: 9 })))
+
+const editorGlue = await readFile(new URL('soffice.js', editorCache), 'utf8')
+const editorInvoker = replaceSection(editorGlue, 'var closureArgs=[humanName,throwBindingError', 'return createNamedFunction(humanName,invokerFn)', `
+  function invokerFn(...args) {
+    if (args.length !== argCount - 2) {
+      throwBindingError('function ' + humanName + ' called with ' + args.length + ' arguments, expected ' + (argCount - 2));
+    }
+    const destructors = needsDestructorStack ? [] : null;
+    const wires = [];
+    const first = isClassMethodFunc ? 1 : 2;
+    for (let i = first; i < argTypes.length; i++) {
+      wires.push(argTypes[i].toWireType(destructors, i === 1 ? this : args[i - 2]));
+    }
+    const result = cppInvokerFunc(cppTargetFunc, ...wires);
+    if (needsDestructorStack) runDestructors(destructors);
+    else {
+      for (let i = first; i < argTypes.length; i++) {
+        const destroy = argTypes[i].destructorFunction;
+        if (destroy !== null) destroy(wires[i - first]);
+      }
+    }
+    if (returns) return argTypes[0].fromWireType(result);
+  }
+`)
+const editorBrowserGlue = replaceSection(editorInvoker, 'var functionBody=`return function (obj, func, destructorsRef, args)', 'var functionName=`methodCaller<', `
+  function invokerFunction(obj, func, destructorsRef, args) {
+    let offset = 0;
+    const values = types.map(type => {
+      const value = type.readValueFromPointer(args + offset);
+      offset += type.argPackAdvance;
+      return value;
+    });
+    const result = kind === 1 ? Reflect.construct(func, values) : func.apply(obj, values);
+    if (!retType.isVoid) return emval_returnValue(retType, destructorsRef, result);
+  }
+`)
+if (/\b(?:eval\(|new Function\(|newFunc\(Function)/.test(editorBrowserGlue)) {
+  throw new Error('Unexpected dynamic code in ZetaOffice glue')
+}
+await stage(new URL('soffice-browser.js', editorCache), temporary => writeFile(temporary, editorBrowserGlue))
+const [font] = editorFonts[0]
+await stage(new URL(font + '.br', editorCache), async temporary => {
+  const data = await readFile(new URL(font, editorCache))
+  const compressed = await promisify(brotliCompress)(data, {params:{[constants.BROTLI_PARAM_QUALITY]:5}})
+  await writeFile(temporary, compressed)
+})

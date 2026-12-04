@@ -21,10 +21,6 @@ The order is built-in defaults, YAML, then `GODOCS_*` environment variables. GoD
 | `libreoffice`, `pandoc` | `LIBREOFFICE`, `PANDOC` | Executable name or absolute path |
 | `pdftotext`, `pdftoppm`, `tesseract` | `PDFTOTEXT`, `PDFTOPPM`, `TESSERACT` | Executable name or absolute path |
 | `ocr_languages` | `OCR_LANGUAGES` | `eng` for the native developer executable and `eng+chi_sim` in the image. Separate language codes with `+`. |
-| `office_timeout_seconds` | `OFFICE_TIMEOUT_SECONDS` | 40 seconds for Office callback result downloads, range 5–180. |
-| `onlyoffice_secret_file`, `onlyoffice_secret` | `ONLYOFFICE_SECRET_FILE`, `ONLYOFFICE_SECRET` | Optional protected secret file or legacy secret. Supply one source. The managed stack imports it on first start and checks continuity on later starts. |
-| `onlyoffice_internal_url`, `onlyoffice_callback_base` | `ONLYOFFICE_INTERNAL_URL`, `ONLYOFFICE_CALLBACK_BASE` | Managed defaults use the internal Compose service names. Changes involve the corresponding Office egress restriction. |
-| `onlyoffice_url` | `ONLYOFFICE_URL` | Browser-facing origin for an externally configured unmanaged Office provider. |
 
 The file system must support hard links and exclusive locking. Temporary files live under `data/temp` so result publication stays on the same volume. Additional limits include 4 MiB text editing, 16 sources per job and 256 MiB per job output or combined input. Install fonts in the engine environment for CJK PDF export. Set `TESSDATA_PREFIX` to an absolute, trusted model directory if Tesseract needs it.
 
@@ -34,7 +30,7 @@ On Linux, CLI processing requires amd64 or arm64 with Landlock ABI 3 or newer an
 
 Compose uses `GODOCS_BIND_ADDRESS` (127.0.0.1) and `GODOCS_HOST_PORT` (9816) for host publishing. `GODOCS_HOST` (0.0.0.0) and `GODOCS_PORT` (9816) configure the container listener and take precedence over mounted YAML. `GODOCS_DATA_MOUNT` maps persistent storage to `/app/data`. `TZ` defaults to `UTC`. The image supplies default resource limits and rotates container logs at 10 MiB with three files. Keep `auto_engines: true` and `ocr_languages: eng+chi_sim` in a mounted template if you use the bundled CLI engines. [Docker](DOCKER.md) · [Logging](LOGGING.md)
 
-The stack owns the internal callback listener, key path and proxy prefix. A managed secret file uses mode `0600` and must contain 32–1024 printable ASCII bytes without whitespace, quotes used by shell substitution or backslashes. Reference a mounted secret path or import the old key through the environment during migration. For HTTP behind a TLS-terminating proxy, configure `public_origin` or a narrow trusted proxy list. The security settings continue to apply when Office is down.
+The browser editor uses same-origin assets and the configured upload limit. For remote use, configure `public_origin` to match the HTTPS browser address, or configure the directly connected trusted proxies. [Editor guide](EDITORS.md)
 
 ## Browser engines
 

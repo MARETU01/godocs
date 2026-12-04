@@ -15,39 +15,30 @@ import (
 )
 
 type Settings struct {
-	Host                   string `yaml:"host"`
-	Port                   int    `yaml:"port"`
-	DataDir                string `yaml:"data_dir"`
-	LogLevel               string `yaml:"log_level"`
-	MaxUploadMiB           int64  `yaml:"max_upload_mib"`
-	Workers                int    `yaml:"workers"`
-	QueueSize              int    `yaml:"queue_size"`
-	TaskTimeoutSeconds     int    `yaml:"task_timeout_seconds"`
-	ResultHours            int    `yaml:"result_hours"`
-	KeepVersions           int    `yaml:"keep_versions"`
-	Password               string `yaml:"password"`
-	PublicOrigin           string `yaml:"public_origin"`
-	TrustedProxies         string `yaml:"trusted_proxies"`
-	TLSCert                string `yaml:"tls_cert"`
-	TLSKey                 string `yaml:"tls_key"`
-	HTTP3                  bool   `yaml:"http3"`
-	OpenBrowser            bool   `yaml:"open_browser"`
-	AutoEngines            bool   `yaml:"auto_engines"`
-	LibreOffice            string `yaml:"libreoffice"`
-	Pandoc                 string `yaml:"pandoc"`
-	PDFToText              string `yaml:"pdftotext"`
-	PDFToPPM               string `yaml:"pdftoppm"`
-	Tesseract              string `yaml:"tesseract"`
-	OCRLanguages           string `yaml:"ocr_languages"`
-	OnlyOfficeURL          string `yaml:"onlyoffice_url"`
-	OnlyOfficeInternalURL  string `yaml:"onlyoffice_internal_url"`
-	OnlyOfficeCallbackBase string `yaml:"onlyoffice_callback_base"`
-	OnlyOfficeSecret       string `yaml:"onlyoffice_secret"`
-	OnlyOfficeSecretFile   string `yaml:"onlyoffice_secret_file"`
-	OfficeManaged          bool   `yaml:"office_managed"`
-	OfficeKeyPath          string `yaml:"office_key_path"`
-	OfficeCallbackListen   string `yaml:"office_callback_listen"`
-	OfficeTimeoutSeconds   int    `yaml:"office_timeout_seconds"`
+	Host               string `yaml:"host"`
+	Port               int    `yaml:"port"`
+	DataDir            string `yaml:"data_dir"`
+	LogLevel           string `yaml:"log_level"`
+	MaxUploadMiB       int64  `yaml:"max_upload_mib"`
+	Workers            int    `yaml:"workers"`
+	QueueSize          int    `yaml:"queue_size"`
+	TaskTimeoutSeconds int    `yaml:"task_timeout_seconds"`
+	ResultHours        int    `yaml:"result_hours"`
+	KeepVersions       int    `yaml:"keep_versions"`
+	Password           string `yaml:"password"`
+	PublicOrigin       string `yaml:"public_origin"`
+	TrustedProxies     string `yaml:"trusted_proxies"`
+	TLSCert            string `yaml:"tls_cert"`
+	TLSKey             string `yaml:"tls_key"`
+	HTTP3              bool   `yaml:"http3"`
+	OpenBrowser        bool   `yaml:"open_browser"`
+	AutoEngines        bool   `yaml:"auto_engines"`
+	LibreOffice        string `yaml:"libreoffice"`
+	Pandoc             string `yaml:"pandoc"`
+	PDFToText          string `yaml:"pdftotext"`
+	PDFToPPM           string `yaml:"pdftoppm"`
+	Tesseract          string `yaml:"tesseract"`
+	OCRLanguages       string `yaml:"ocr_languages"`
 }
 
 type Status struct {
@@ -65,7 +56,7 @@ func (s Settings) Status() Status {
 }
 
 func Load(path string) (Settings, error) {
-	s := Settings{Host: "127.0.0.1", Port: 9816, DataDir: "data", LogLevel: "info", MaxUploadMiB: 64, Workers: 2, QueueSize: 50, TaskTimeoutSeconds: 180, ResultHours: 48, KeepVersions: 30, OCRLanguages: "eng", OfficeTimeoutSeconds: 40}
+	s := Settings{Host: "127.0.0.1", Port: 9816, DataDir: "data", LogLevel: "info", MaxUploadMiB: 64, Workers: 2, QueueSize: 50, TaskTimeoutSeconds: 180, ResultHours: 48, KeepVersions: 30, OCRLanguages: "eng"}
 	b, err := os.ReadFile(path)
 	if err == nil {
 		if err := yaml.UnmarshalWithOptions(b, &s, yaml.Strict()); err != nil {
@@ -78,16 +69,13 @@ func Load(path string) (Settings, error) {
 	for name, value := range map[string]*string{
 		"HOST": &s.Host, "DATA_DIR": &s.DataDir, "LOG_LEVEL": &s.LogLevel, "PASSWORD": &s.Password, "PUBLIC_ORIGIN": &s.PublicOrigin,
 		"TLS_CERT": &s.TLSCert, "TLS_KEY": &s.TLSKey, "LIBREOFFICE": &s.LibreOffice, "PANDOC": &s.Pandoc, "PDFTOTEXT": &s.PDFToText,
-		"PDFTOPPM": &s.PDFToPPM, "TESSERACT": &s.Tesseract, "OCR_LANGUAGES": &s.OCRLanguages,
-		"ONLYOFFICE_URL": &s.OnlyOfficeURL, "ONLYOFFICE_INTERNAL_URL": &s.OnlyOfficeInternalURL,
-		"ONLYOFFICE_CALLBACK_BASE": &s.OnlyOfficeCallbackBase, "ONLYOFFICE_SECRET": &s.OnlyOfficeSecret,
-		"ONLYOFFICE_SECRET_FILE": &s.OnlyOfficeSecretFile, "OFFICE_KEY_PATH": &s.OfficeKeyPath, "OFFICE_CALLBACK_LISTEN": &s.OfficeCallbackListen, "TRUSTED_PROXIES": &s.TrustedProxies,
+		"PDFTOPPM": &s.PDFToPPM, "TESSERACT": &s.Tesseract, "OCR_LANGUAGES": &s.OCRLanguages, "TRUSTED_PROXIES": &s.TrustedProxies,
 	} {
 		if env, ok := os.LookupEnv("GODOCS_" + name); ok {
 			*value = env
 		}
 	}
-	for name, value := range map[string]*int{"PORT": &s.Port, "WORKERS": &s.Workers, "QUEUE_SIZE": &s.QueueSize, "TASK_TIMEOUT_SECONDS": &s.TaskTimeoutSeconds, "RESULT_HOURS": &s.ResultHours, "KEEP_VERSIONS": &s.KeepVersions, "OFFICE_TIMEOUT_SECONDS": &s.OfficeTimeoutSeconds} {
+	for name, value := range map[string]*int{"PORT": &s.Port, "WORKERS": &s.Workers, "QUEUE_SIZE": &s.QueueSize, "TASK_TIMEOUT_SECONDS": &s.TaskTimeoutSeconds, "RESULT_HOURS": &s.ResultHours, "KEEP_VERSIONS": &s.KeepVersions} {
 		if env, ok := os.LookupEnv("GODOCS_" + name); ok {
 			parsed, err := strconv.Atoi(env)
 			if err != nil {
@@ -102,7 +90,7 @@ func Load(path string) (Settings, error) {
 			return s, errors.New("invalid GODOCS_MAX_UPLOAD_MIB")
 		}
 	}
-	for name, value := range map[string]*bool{"HTTP3": &s.HTTP3, "OPEN_BROWSER": &s.OpenBrowser, "AUTO_ENGINES": &s.AutoEngines, "OFFICE_MANAGED": &s.OfficeManaged} {
+	for name, value := range map[string]*bool{"HTTP3": &s.HTTP3, "OPEN_BROWSER": &s.OpenBrowser, "AUTO_ENGINES": &s.AutoEngines} {
 		if env, ok := os.LookupEnv("GODOCS_" + name); ok {
 			*value, err = strconv.ParseBool(env)
 			if err != nil {
@@ -119,9 +107,6 @@ func Load(path string) (Settings, error) {
 	}
 	if err := s.validate(); err != nil {
 		return s, err
-	}
-	if s.OnlyOfficeSecretFile != "" {
-		s.OnlyOfficeSecret, err = ReadOfficeKey(s.OnlyOfficeSecretFile)
 	}
 	return s, err
 }
@@ -159,7 +144,6 @@ func (s Settings) validate() error {
 		{"port", int64(s.Port), 1, 65535}, {"max_upload_mib", s.MaxUploadMiB, 1, 256}, {"workers", int64(s.Workers), 1, 8},
 		{"queue_size", int64(s.QueueSize), 1, 200}, {"task_timeout_seconds", int64(s.TaskTimeoutSeconds), 5, 1800},
 		{"result_hours", int64(s.ResultHours), 1, 720}, {"keep_versions", int64(s.KeepVersions), 2, 500},
-		{"office_timeout_seconds", int64(s.OfficeTimeoutSeconds), 5, 180},
 	} {
 		if bound.value < bound.low || bound.value > bound.high {
 			return fmt.Errorf("%s must be between %d and %d", bound.name, bound.low, bound.high)
@@ -182,27 +166,9 @@ func (s Settings) validate() error {
 	if _, err := s.ProxyNetworks(); err != nil {
 		return err
 	}
-	for name, raw := range map[string]string{"public_origin": s.PublicOrigin, "onlyoffice_url": s.OnlyOfficeURL, "onlyoffice_internal_url": s.OnlyOfficeInternalURL, "onlyoffice_callback_base": s.OnlyOfficeCallbackBase} {
-		if raw != "" {
-			if _, err := Origin(raw); err != nil {
-				return fmt.Errorf("invalid %s", name)
-			}
-		}
-	}
-	if s.OnlyOfficeSecret != "" && s.OnlyOfficeSecretFile != "" {
-		return errors.New("use one ONLYOFFICE secret source")
-	}
-	if s.OfficeManaged {
-		host, port, err := net.SplitHostPort(s.OfficeCallbackListen)
-		if err != nil || host != "" && !validHost(host) || !validPort(port) {
-			return errors.New("invalid office_callback_listen")
-		}
-		if s.OfficeKeyPath == "" || s.OnlyOfficeInternalURL == "" || s.OnlyOfficeCallbackBase == "" {
-			return errors.New("managed ONLYOFFICE requires a key path, internal origin and callback origin")
-		}
-	} else if s.OnlyOfficeURL != "" || s.OnlyOfficeInternalURL != "" || s.OnlyOfficeCallbackBase != "" {
-		if s.OnlyOfficeURL == "" || s.OnlyOfficeInternalURL == "" || s.OnlyOfficeCallbackBase == "" || (len(s.OnlyOfficeSecret) < 32 && s.OnlyOfficeSecretFile == "") {
-			return errors.New("ONLYOFFICE requires all three origins and a secret of at least 32 bytes")
+	if s.PublicOrigin != "" {
+		if _, err := Origin(s.PublicOrigin); err != nil {
+			return errors.New("invalid public_origin")
 		}
 	}
 	return nil

@@ -53,7 +53,10 @@ case "${1:-}" in
         for notice in "$frontend"/dist/assets/pandoc-wasm-*/COPYING.md \
             "$frontend"/dist/assets/pandoc-wasm-*/COPYRIGHT \
             "$frontend"/dist/assets/libreoffice-wasm-*/*-license.txt \
-            "$frontend"/dist/assets/libreoffice-wasm-*/runtime-notice.txt; do
+            "$frontend"/dist/assets/libreoffice-wasm-*/runtime-notice.txt \
+            "$frontend"/dist/assets/zetaoffice-*/*-license.txt \
+            "$frontend"/dist/assets/zetaoffice-*/runtime-COPYING*.txt \
+            "$frontend"/dist/assets/zetaoffice-*/runtime-notice.txt; do
             printf '\n--- %s ---\n' "${notice#"$frontend"/dist/assets/}"
             cat "$notice"
         done

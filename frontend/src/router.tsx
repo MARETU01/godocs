@@ -19,6 +19,7 @@ export function AppRoutes({ theme, setTheme, logout }: { theme: Theme; setTheme:
       <Route index element={<Home />} />
       <Route path="documents" element={<Documents />} />
       <Route path="editor/:id" element={<Editor />} />
+      <Route path="office-editor/:id" element={<Editor office />} />
       <Route path="convert" element={<Tools key="convert" mode="convert" />} />
       <Route path="pdf" element={<Tools key="pdf" mode="pdf" />} />
       <Route path="ocr" element={<Tools key="ocr" mode="ocr" />} />

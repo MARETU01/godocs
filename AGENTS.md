@@ -9,7 +9,7 @@ GoDocs is a self-hosted document workbench. Start with the [documentation index]
 | API, config, authentication | `cmd/`, `internal/config/`, `internal/router/`, `internal/model/`, [API](docs/API.md), [security](docs/SECURITY.md) | `make test`, route integration and TLS tests |
 | Storage, revisions, tasks | `internal/storage/`, `internal/service/`, their tests, [architecture](docs/ARCHITECTURE.md) | `make test`, `make test-race`, restart/retry and exact revision checks |
 | Conversion and PDF | `internal/engine/`, `internal/format/`, `testdata/`, [formats](docs/FORMATS.md) | `make test`, real external conversion, output structure checks |
-| Office | `internal/engine/onlyoffice/`, editor handlers, `compose.yaml`, [editors](docs/EDITORS.md) | Service/router tests and live Office saves against a disposable default Compose stack |
+| Office | `frontend/office-editor/`, editor handlers, `compose.yaml`, [editors](docs/EDITORS.md) | Service/router tests and live Office saves in the embedded executable and disposable Compose workspace |
 | Frontend | [frontend guide](frontend/README.md), `frontend/src/services/`, route and state modules | `make check`, relevant Chromium/WebKit E2E and keyboard/narrow-screen flows |
 | Build, Compose, CI, release | `Makefile`, `scripts/`, `.github/`, [development](docs/DEVELOPMENT.md), [Docker](docs/DOCKER.md), [release](docs/RELEASE.md) | `make -j2 build check`, actionlint, Compose validation and smoke, build-only release artifacts where applicable |
 
@@ -23,7 +23,7 @@ Preserve cross-platform exclusive storage locking, `os.Root` confinement, immuta
 
 Use the capability registry to gate accepted formats, options and availability. Check actual output structure before publication and surface conversion limitations to users. Preserve CLI process isolation and resource budgets. Verify formats with actual fixtures.
 
-Keep Office signing, callback validation, URL scopes, replay/conflict checks, fixed fetch origin and trust boundaries intact. Keep documents, passwords, JWTs and signed URLs out of logs and traces. Use only synthetic documents in published reports. [Logging](docs/LOGGING.md)
+Keep Office editor assets and requests same-origin. Preserve authentication, format validation, replay/conflict checks and immutable revision downloads. Keep documents, passwords, credentials and private URLs out of logs and traces. Use only synthetic documents in published reports. [Logging](docs/LOGGING.md)
 
 ## UI and documentation
 
