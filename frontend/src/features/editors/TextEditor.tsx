@@ -10,6 +10,7 @@ import type { Document } from '../../services/api'
 import CsvTable from './CsvTable'
 import { indexCsv } from './csv'
 import type { SaveState } from '../workbench/session'
+import type { ChartSource } from '../workbench/chartSource'
 
 const MarkdownPreview = lazy(() => import('./MarkdownPreview'))
 const markdownExtensions = [markdownLanguage()]
@@ -25,9 +26,10 @@ function readDraft(key: string): {version: string; text: string} | undefined {
   } catch { /* browser storage is optional */ }
 }
 
-export default function TextEditor({ document: doc, readOnly, markdown, update, onStatus, focused, maxBytes }: {
+export default function TextEditor({ document: doc, readOnly, markdown, update, onStatus, onCharts, focused, maxBytes }: {
   document: Document; readOnly: boolean; markdown: boolean; update: (doc: Document) => void;
   onStatus: (status: SaveState) => void; focused: boolean; maxBytes: number;
+  onCharts?: (source:ChartSource)=>void;
 }) {
   const {t} = useTranslation()
   const {notice, changed} = useWorkspace()
@@ -48,6 +50,21 @@ export default function TextEditor({ document: doc, readOnly, markdown, update, 
   const csvData = useMemo(()=>csv ? indexCsv(text) : undefined,[csv,text])
   const invalidCsv = csvData?.invalidRow
   const reportStatus = useEffectEvent(onStatus)
+  const reportCharts = useEffectEvent((source:ChartSource)=>onCharts?.(source))
+  const inspectCharts = Boolean(onCharts)
+
+  useEffect(()=>{
+    if (!inspectCharts || !saved) return
+    const timer = window.setTimeout(()=>{
+      if (markdown) reportCharts({kind:'markdown',text})
+      else if (csvData) {
+        const empty = !text || text==='\uFEFF'
+        reportCharts({kind:'csv',rows:empty ? 0 : csvData.rows?.length ?? 0,columns:empty ? 0 : csvData.columns ?? 0,
+          invalidRow:csvData.invalidRow})
+      }
+    },180)
+    return ()=>window.clearTimeout(timer)
+  },[inspectCharts,saved,markdown,text,csvData])
 
   useEffect(() => {
     const observer = new MutationObserver(() => setDark(document.documentElement.dataset.theme === 'dark'))

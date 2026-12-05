@@ -295,13 +295,24 @@ func (d *Documents) EnsureFolder(ctx context.Context, folder string) error {
 	}
 	var parent string
 	for _, name := range strings.Split(folder, "/") {
+		if err := ctx.Err(); err != nil {
+			return err
+		}
 		full := path.Join(parent, name)
 		d.mu.RLock()
 		exists := folderExists(d.catalog, full)
 		d.mu.RUnlock()
 		if !exists {
-			if _, err := d.Create(ctx, name, parent, nil); err != nil && !errors.Is(err, ErrConflict) {
-				return err
+			if _, err := d.Create(ctx, name, parent, nil); err != nil {
+				if !errors.Is(err, ErrConflict) {
+					return err
+				}
+				d.mu.RLock()
+				exists = folderExists(d.catalog, full)
+				d.mu.RUnlock()
+				if !exists {
+					return err
+				}
 			}
 		}
 		parent = full

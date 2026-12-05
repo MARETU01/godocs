@@ -213,6 +213,22 @@ func TestFolderCopyAndRecursiveDelete(t *testing.T) {
 	}
 }
 
+func TestEnsureUploadedFolders(t *testing.T) {
+	a, stop := testApp(t, t.TempDir(), "")
+	defer stop()
+	folder := map[string]any{"name": "Empty", "folder": "Dropped/Nested", "kind": "folder", "parents": true}
+	a.json("POST", "/documents", folder, 204, nil)
+	a.json("POST", "/documents", folder, 204, nil)
+	result, _ := a.request("GET", "/documents?folder=Dropped/Nested", nil, "", 200, nil)
+	children := decodeResponse[struct{ Items []model.Document }](t, result).Items
+	if len(children) != 1 || children[0].Name != "Empty" || children[0].Format != "" {
+		t.Fatalf("missing or duplicate empty directory: %s", result)
+	}
+	a.upload("Collision.txt", []byte("Existing file"))
+	a.json("POST", "/documents", map[string]any{"name": "Collision.txt", "kind": "folder", "parents": true}, 409, nil)
+	a.json("POST", "/documents", map[string]any{"name": "..", "folder": "Dropped", "kind": "folder", "parents": true}, 400, nil)
+}
+
 func TestWorkspaceIsolationOnHTTPS(t *testing.T) {
 	h := handler.Handler{Log: slog.New(slog.DiscardHandler)}
 	assets := fstest.MapFS{

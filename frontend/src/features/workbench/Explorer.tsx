@@ -60,13 +60,14 @@ interface ExplorerProps {
   open: (doc:Document)=>void;
   action: (action:FileAction)=>void;
   upload: (folder:string)=>void;
+  uploadFolder:(folder:string)=>void;
+  dropFolder?:string;
   menu: (menu:Menu)=>void;
   fileManager: ()=>void;
 }
 
 export function Explorer(props:ExplorerProps) {
   const {t} = useTranslation()
-  const {addFiles,notice} = useWorkspace()
   const [query,setQuery] = useState('')
   const [debounced,setDebounced] = useState('')
   useEffect(()=>{
@@ -77,7 +78,7 @@ export function Explorer(props:ExplorerProps) {
     const trigger = event.currentTarget
     const rect = trigger.getBoundingClientRect()
     props.menu({x:rect.left,y:rect.bottom,label:t('documents.actions'),trigger,
-      items:[{label:t('workbench.fileManager'),action:props.fileManager}]})
+      items:[{label:t('upload.folders'),action:()=>props.uploadFolder('')},{label:t('workbench.fileManager'),action:props.fileManager}]})
   }
   return <aside className="workspace-explorer" aria-label={t(props.search ? 'workbench.search' : 'nav.documents')}>
     <header className="explorer-header">
@@ -90,14 +91,7 @@ export function Explorer(props:ExplorerProps) {
     {props.search ? <>
       <label className="explorer-search"><Search size={16}/><input autoFocus maxLength={80} aria-label={t('documents.search')} placeholder={t('documents.search')} value={query} onChange={event=>setQuery(event.target.value)}/></label>
       {debounced && <Directory key={debounced} folder="" query={debounced} level={1} {...props}/>}
-    </> : <div className="explorer-tree" role="tree" aria-label={t('documents.location')} onKeyDown={treeKeys}
-      onDragOver={event=>{if (event.dataTransfer.types.includes('Files')) event.preventDefault()}}
-      onDrop={event=>{
-        if (!event.dataTransfer.files.length) return
-        event.preventDefault()
-        addFiles(Array.from(event.dataTransfer.files),'')
-        notice('toast.queued')
-      }}>
+    </> : <div className="explorer-tree" role="tree" aria-label={t('documents.location')} onKeyDown={treeKeys}>
       <Directory folder="" level={1} {...props}/>
     </div>}
   </aside>
@@ -154,7 +148,8 @@ function Entry(props:ExplorerProps & {doc:Document;level:number;parent?:string;q
       const folder = folderPath(doc)
       items.push({label:t('documents.create'),action:()=>props.action({kind:'create',folder})},
         {label:t('documents.newFolder'),action:()=>props.action({kind:'folder',folder})},
-        {label:t('upload.title'),action:()=>props.upload(folder)})
+        {label:t('upload.title'),action:()=>props.upload(folder)},
+        {label:t('upload.folders'),action:()=>props.uploadFolder(folder)})
     } else items.push({label:t('workbench.open'),action:()=>props.open(doc)},
       {label:t('download'),action:()=>{const link=document.createElement('a');link.href=documentURL(doc.id);link.click()}})
     items.push({label:t('workbench.rename'),action:()=>props.action({kind:'rename',doc})},
@@ -165,7 +160,9 @@ function Entry(props:ExplorerProps & {doc:Document;level:number;parent?:string;q
   }
 
   return <>
-    <div className="tree-entry" style={{paddingInlineStart:8+(level-1)*13}}>
+    <div className="tree-entry" style={{paddingInlineStart:8+(level-1)*13}}
+      data-drop-folder={directory ? folderPath(doc) : undefined} data-drop-id={directory ? doc.id : undefined}
+      data-drop-active={directory && props.dropFolder===folderPath(doc)}>
       <button className="tree-node" type="button" role={query ? undefined : 'treeitem'} aria-level={query ? undefined : level} aria-label={doc.name}
         aria-expanded={directory && !query ? expanded : undefined} aria-selected={query ? undefined : props.selection===doc.id}
         aria-owns={expanded ? 'folder-'+doc.id : undefined}

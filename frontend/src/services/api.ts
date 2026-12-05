@@ -96,10 +96,15 @@ export async function revisionBytes(input: { document: string; version: string; 
   }
 }
 
-export async function uploadFile(file: File, folder: string, signal: AbortSignal, progress: (loaded: number) => void) {
-  const parts = file.webkitRelativePath.split('/').slice(0, -1)
+export async function ensureUploadFolder(path:string,signal:AbortSignal) {
+  const parts=path.split('/')
+  const name=parts.pop()
+  await http.post('/documents',{name,folder:parts.join('/'),kind:'folder',parents:true},{signal})
+}
+
+export async function uploadFile(file: File, folder: string, signal: AbortSignal, progress: (loaded: number) => void, parents=false) {
   return (await http.post<Document>('/uploads', file, {
-    params: { name: file.name, folder: [folder, ...parts].filter(Boolean).join('/'), parents: parts.length > 0 },
+    params: { name:file.name,folder,parents },
     headers: { 'Content-Type': 'application/octet-stream' },
     signal, onUploadProgress: ({ loaded }) => progress(loaded),
   })).data

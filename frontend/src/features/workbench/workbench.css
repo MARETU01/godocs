@@ -124,6 +124,58 @@
 .tree-chevron { flex: 0 0 14px; display: grid; place-items: center; }
 .tree-more { opacity: 0; margin-inline-start: 1px; }
 .tree-entry:hover .tree-more, .tree-entry:focus-within .tree-more { opacity: 1; }
+.tree-entry[data-drop-active="true"] {
+  outline: 1px solid var(--focus);
+  outline-offset: -1px;
+  background: var(--primary-soft);
+}
+.activity-item[aria-expanded="true"] {
+  background: var(--primary-soft);
+  color: var(--primary-text);
+  border-color: var(--primary);
+}
+.chart-document {
+  padding: 10px 9px 6px;
+  font-size: .78rem;
+  color: var(--sub);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.chart-detail {
+  margin: 4px 6px;
+  padding: 6px 8px;
+  border: 1px solid var(--edge);
+  border-radius: 6px;
+  font-size: .79rem;
+  background: var(--panel);
+}
+.chart-detail h3 { font-size: .8rem; }
+.chart-detail summary { cursor: pointer; }
+.chart-detail summary small { margin-inline-start: 6px; color: var(--sub); }
+.chart-detail p, .chart-detail pre { margin: 6px 0; overflow-wrap: anywhere; }
+.chart-detail img { display: block; width: 100%; padding: 6px; }
+.chart-detail pre { max-height: 180px; overflow: auto; white-space: pre-wrap; background: var(--soft); padding: 5px; }
+.workspace-drop-hint {
+  position: fixed;
+  z-index: 8;
+  left: 50%;
+  bottom: 42px;
+  transform: translateX(-50%);
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  max-width: calc(100% - 22px);
+  padding: 8px 14px;
+  border: 1px solid var(--focus);
+  border-radius: 8px;
+  background: var(--panel);
+  color: var(--primary-text);
+  box-shadow: 0 4px 18px #0002;
+  pointer-events: none;
+  overflow-wrap: anywhere;
+  font-size: .84rem;
+}
 .explorer-divider {
   grid-area: divider;
   background: var(--edge);

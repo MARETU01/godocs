@@ -1,4 +1,4 @@
-import {Activity, ArrowLeftRight, ClipboardList, FileStack, FolderTree, Languages, LogOut, ScanText, Search, Settings2} from 'lucide-react'
+import {Activity, ArrowLeftRight, ChartNoAxesColumn, ClipboardList, FileStack, FolderTree, Languages, LogOut, ScanText, Search, Settings2, Upload} from 'lucide-react'
 import {lazy, Suspense, useEffect, useLayoutEffect, useRef, useState} from 'react'
 import {useTranslation} from 'react-i18next'
 import {Link, Route, Routes, useLocation, useNavigate} from 'react-router'
@@ -13,6 +13,8 @@ import {FileDialog} from './FileDialog'
 import {Launcher} from './Launcher'
 import {activeTab,closePane,closeTabs,dockTab,launcher,openTab,panes,resolveTab,resizeSplit,restoreLayout,splitPane,type Tab,type WorkbenchLayout} from './layout'
 import {readPreference,writePreference,type SaveState} from './session'
+import type {ChartSource} from './chartSource'
+import {hasDroppedFiles} from './droppedFiles'
 import './workbench.css'
 
 const Documents = lazy(()=>import('../../pages/Documents'))
@@ -20,6 +22,7 @@ const Editor = lazy(()=>import('../../pages/Editor'))
 const Tools = lazy(()=>import('../../pages/Tools'))
 const Tasks = lazy(()=>import('../../pages/Tasks'))
 const Settings = lazy(()=>import('../../pages/Settings'))
+const ChartDetails = lazy(()=>import('./ChartDetails'))
 
 const activities = [
   {href:'/convert',key:'convert',icon:ArrowLeftRight},
@@ -41,12 +44,16 @@ function expandedFolders() {
 
 function desktopSidebar() {
   const saved = readPreference('sidebar')
-  return saved==='hidden' ? null : saved==='search' ? 'search' : 'files'
+  return saved==='hidden' ? null : saved==='search'||saved==='charts' ? saved : 'files'
+}
+
+function dropDestination(target:EventTarget | null) {
+  return target instanceof Element ? target.closest<HTMLElement>('[data-drop-folder]') : null
 }
 
 export function Workbench({theme,setTheme,logout}: {theme:Theme;setTheme:(theme:Theme)=>void;logout?:()=>void}) {
   const {t,i18n} = useTranslation()
-  const {caps,capError,tasks,deviceTasks,uploads,addFiles,notice} = useWorkspace()
+  const {caps,capError,tasks,deviceTasks,uploads,addFiles,addDropped,notice} = useWorkspace()
   const location = useLocation()
   const navigate = useNavigate()
   const href = (location.pathname==='/index.html' ? '/' : location.pathname) + location.search
@@ -63,12 +70,15 @@ export function Workbench({theme,setTheme,logout}: {theme:Theme;setTheme:(theme:
   const [expanded,setExpanded] = useState(expandedFolders)
   const [width,setWidth] = useState(()=>clampWidth(Number(readPreference('width')) || 232))
   const [narrow,setNarrow] = useState(()=>window.matchMedia(narrowQuery).matches)
-  const [side,setSide] = useState<'files'|'search'|null>(()=>window.matchMedia(narrowQuery).matches ? null : desktopSidebar())
+  const [side,setSide] = useState<'files'|'search'|'charts'|null>(()=>window.matchMedia(narrowQuery).matches ? null : desktopSidebar())
+  const [chartSource,setChartSource] = useState<{id:string;source:ChartSource}>()
+  const [dropFolder,setDropFolder] = useState<string>()
   const [resizing,setResizing] = useState(false)
   const [menu,setMenu] = useState<Menu>()
   const [action,setAction] = useState<FileAction>()
   const [closing,setClosing] = useState<string[]>()
   const fileInput = useRef<HTMLInputElement>(null)
+  const directoryInput = useRef<HTMLInputElement>(null)
   const uploadFolder = useRef('')
 
   const selected = activeTab(layout)
@@ -76,7 +86,7 @@ export function Workbench({theme,setTheme,logout}: {theme:Theme;setTheme:(theme:
   const server = tasks.find(item=>item.status==='running')
   const upload = uploads.find(item=>item.status==='running')
   const working = deviceTasks.filter(active).length + tasks.filter(active).length + uploads.filter(item=>item.status==='running'||item.status==='queued').length
-  const progress = device?.progress ?? (upload && upload.file.size > 0 ? upload.loaded/upload.file.size : undefined)
+  const progress = device?.progress ?? (upload?.file && upload.file.size > 0 ? upload.loaded/upload.file.size : undefined)
   const stage = device?.stage ?? server?.stage
   const engineAvailable = Boolean(caps?.editorProvider?.available)
 
@@ -118,6 +128,9 @@ export function Workbench({theme,setTheme,logout}: {theme:Theme;setTheme:(theme:
   useEffect(()=>writePreference('expanded',JSON.stringify(expanded)),[expanded])
   useEffect(()=>writePreference('width',String(width)),[width])
   useEffect(()=>{if (!narrow) writePreference('sidebar',side ?? 'hidden')},[side,narrow])
+  useEffect(()=>{
+    if (side!=='charts' || selected?.id!==chartSource?.id) setChartSource(undefined)
+  },[side,selected?.id,chartSource?.id])
 
   useEffect(()=>{
     if (!Object.values(statuses).some(state=>state!=='saved')) return
@@ -183,9 +196,10 @@ export function Workbench({theme,setTheme,logout}: {theme:Theme;setTheme:(theme:
     setExpanded(all=>all.includes(doc.id) ? all.filter(id=>id!==doc.id) : [...all,doc.id])
   }
 
-  function chooseUpload(folder:string) {
+  function chooseUpload(folder:string, directory=false) {
     uploadFolder.current=folder
-    fileInput.current?.click()
+    const input=directory ? directoryInput : fileInput
+    input.current?.click()
   }
 
   function remove(ids:string[],discard=false) {
@@ -266,7 +280,8 @@ export function Workbench({theme,setTheme,logout}: {theme:Theme;setTheme:(theme:
   function renderTab(tab:Tab,visible:boolean,focused:boolean) {
     if (tab.kind==='launcher') return launchContent(panes(layout.root).find(pane=>pane.tabs.includes(tab.id))!.id,visible)
     if (tab.kind==='document') return <Editor id={tab.id} name={tab.name} office={tab.href.startsWith('/office-editor/')} visible={visible} focused={focused}
-      onDocument={changeDocument} onStatus={reportStatus}/>
+      onDocument={changeDocument} onStatus={reportStatus}
+      onCharts={side==='charts' && focused ? source=>setChartSource({id:tab.id,source}) : undefined}/>
     return <Routes location={tab.href}>
       <Route path="/documents" element={<Documents onChanged={changeDocument} canDelete={id=>!isDirty(id)} onDelete={id=>remove([id],true)}/>}/>
       <Route path="/convert" element={<Tools mode="convert"/>}/>
@@ -281,7 +296,28 @@ export function Workbench({theme,setTheme,logout}: {theme:Theme;setTheme:(theme:
   const status=selected?.kind==='document' ? statuses[selected.id] : undefined
   const closingBusy=closing?.some(id=>statuses[id]==='saving')
   return <div className={'workspace-shell'+(hasSide ? ' workspace-with-side' : '')+(resizing ? ' workspace-resizing' : '')}
-    style={{'--explorer-width':width+'px'} as React.CSSProperties} onKeyDown={event=>{
+    style={{'--explorer-width':width+'px'} as React.CSSProperties}
+    onDragOver={event=>{
+      if (!hasDroppedFiles(event.dataTransfer)) return
+      event.preventDefault()
+      event.dataTransfer.dropEffect='copy'
+      setDropFolder(dropDestination(event.target)?.dataset.dropFolder ?? '')
+    }}
+    onDragLeave={event=>{
+      const edge=event.currentTarget.getBoundingClientRect()
+      if (!(event.relatedTarget instanceof Node && event.currentTarget.contains(event.relatedTarget)) &&
+        (event.clientX<=edge.left || event.clientX>=edge.right || event.clientY<=edge.top || event.clientY>=edge.bottom)) setDropFolder(undefined)
+    }}
+    onDropCapture={()=>setDropFolder(undefined)}
+    onDrop={event=>{
+      if (!hasDroppedFiles(event.dataTransfer)) return
+      event.preventDefault()
+      const target=dropDestination(event.target)
+      const id=target?.dataset.dropId
+      if (id) setExpanded(ids=>ids.includes(id) ? ids : [...ids,id])
+      addDropped(event.dataTransfer,target?.dataset.dropFolder ?? '')
+    }}
+    onKeyDown={event=>{
       if (event.defaultPrevented || event.nativeEvent.isComposing || !(event.ctrlKey || event.metaKey) || !event.altKey) return
       if (event.key.toLowerCase()==='n') {event.preventDefault();launchIn(layout.focused)}
       if (event.key.toLowerCase()==='w' && selected) {event.preventDefault();requestClose([selected.id])}
@@ -302,6 +338,8 @@ export function Workbench({theme,setTheme,logout}: {theme:Theme;setTheme:(theme:
         onClick={()=>setSide(value=>value==='files' ? null : 'files')}><FolderTree size={20}/></button>
       <button className="icon-button activity-item" aria-label={t('workbench.search')} title={t('workbench.search')} aria-pressed={side==='search'}
         onClick={()=>setSide(value=>value==='search' ? null : 'search')}><Search size={20}/></button>
+      <button className="icon-button activity-item" aria-label={t('workbench.charts')} title={t('workbench.charts')} aria-expanded={side==='charts'}
+        aria-controls={side==='charts' ? 'chart-details' : undefined} onClick={()=>setSide(value=>value==='charts' ? null : 'charts')}><ChartNoAxesColumn size={20}/></button>
       {activities.map(item=><Link key={item.key} className="icon-button activity-item" to={item.href} aria-current={selected?.id===item.key ? 'page' : undefined}
         aria-label={t('nav.'+item.key)} title={t('nav.'+item.key)} onClick={event=>{
           if (event.metaKey || event.ctrlKey || event.altKey || event.shiftKey) return
@@ -312,8 +350,13 @@ export function Workbench({theme,setTheme,logout}: {theme:Theme;setTheme:(theme:
       </Link>)}
     </nav>
     {side && <>
-      <Explorer expanded={expanded} selection={selected?.kind==='document' ? selected.id : undefined} search={side==='search'} toggle={toggleFolder}
-        open={openDocument} action={setAction} upload={chooseUpload} menu={setMenu} fileManager={()=>openPage('/documents')}/>
+      {side==='charts' ? <Suspense fallback={<aside className="workspace-explorer"><Loading/></aside>}>
+        <ChartDetails key={selected?.id} name={selected?.kind==='document' ? selected.name : undefined}
+          source={chartSource && chartSource.id===selected?.id ? chartSource.source : undefined}
+          supported={selected?.kind==='document' && (selected.format==='md'||selected.format==='csv')}/>
+      </Suspense> : <Explorer expanded={expanded} selection={selected?.kind==='document' ? selected.id : undefined}
+        search={side==='search'} toggle={toggleFolder} open={openDocument} action={setAction}
+        upload={chooseUpload} uploadFolder={folder=>chooseUpload(folder,true)} dropFolder={dropFolder} menu={setMenu} fileManager={()=>openPage('/documents')}/>}
       {!narrow && <div role="separator" tabIndex={0} className="explorer-divider" aria-label={t('workbench.resizeExplorer')} aria-orientation="vertical"
         aria-valuemin={minWidth} aria-valuemax={maxWidth} aria-valuenow={width}
         onPointerDown={event=>{event.currentTarget.setPointerCapture(event.pointerId);setResizing(true)}}
@@ -342,11 +385,14 @@ export function Workbench({theme,setTheme,logout}: {theme:Theme;setTheme:(theme:
         <span>{t(capError && !caps ? 'workbench.engineOffline' : !caps ? 'workbench.engineChecking' : engineAvailable ? 'workbench.engineReady' : 'workbench.engineLimited')}</span>
       </button>
     </footer>
-    <input ref={fileInput} type="file" multiple hidden aria-label={t('upload.browse')} onChange={event=>{
-      const files=Array.from(event.target.files ?? [])
-      if (files.length) {addFiles(files,uploadFolder.current);notice('toast.queued')}
-      event.target.value=''
-    }}/>
+    {dropFolder!==undefined && <div className="workspace-drop-hint" role="status"><Upload size={16}/>
+      {t(dropFolder ? 'upload.dropInFolder' : 'upload.dropInWorkspace',{folder:dropFolder})}</div>}
+    {[false,true].map(directory=><input key={String(directory)} ref={directory ? node=>{directoryInput.current=node;node?.setAttribute('webkitdirectory','')} : fileInput}
+      type="file" multiple hidden aria-label={t(directory ? 'upload.folders' : 'upload.browse')} onChange={event=>{
+        const files=Array.from(event.target.files ?? [])
+        if (files.length) {addFiles(files,uploadFolder.current);notice('toast.queued')}
+        event.target.value=''
+      }}/>)}
     {menu && <ContextMenu menu={menu} close={()=>setMenu(undefined)}/>}
     {action && <FileDialog action={action} close={()=>setAction(undefined)}
       save={(doc,open,pane)=>{changeDocument(doc,'doc' in action && (action.kind==='rename'||action.kind==='move') ? action.doc : undefined);if (open) openDocument(doc,pane)}}

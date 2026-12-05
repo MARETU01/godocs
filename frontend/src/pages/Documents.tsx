@@ -7,6 +7,7 @@ import { Alert, CloseableDialog, FileIcon, Loading } from '../components/common'
 import { useWorkspace } from '../contexts/workspace'
 import { bytes, copyDocument, createDocument, deleteDocument, documentURL, documents, errorCode, updateDocumentLocation } from '../services/api'
 import type { Document, Page } from '../services/api'
+import {hasDroppedFiles} from '../features/workbench/droppedFiles'
 
 type Action = 'create' | 'folder' | 'move' | 'copy' | 'delete'
 const pageSize = 30
@@ -15,7 +16,7 @@ export default function Documents({onChanged,canDelete,onDelete}: {onChanged:(do
   const { t, i18n } = useTranslation()
   const navigate = useNavigate()
   const [params, setParams] = useSearchParams()
-  const { caps, revision, addFiles, changed, notice } = useWorkspace()
+  const { caps, revision, addFiles, addDropped, changed, notice } = useWorkspace()
   const folder = params.get('folder') ?? ''
   const [data, setData] = useState<Page<Document>>()
   const [offset, setOffset] = useState(0)
@@ -85,8 +86,10 @@ export default function Documents({onChanged,canDelete,onDelete}: {onChanged:(do
   }
 
   function drop(event: DragEvent) {
+    if (!hasDroppedFiles(event.dataTransfer)) return
     event.preventDefault()
-    queue(Array.from(event.dataTransfer.files))
+    event.stopPropagation()
+    addDropped(event.dataTransfer,folder)
   }
 
   async function submit(event: FormEvent) {
@@ -140,7 +143,7 @@ export default function Documents({onChanged,canDelete,onDelete}: {onChanged:(do
         <button className="primary" onClick={() => open('create')}><FilePlus2 size={17} />{t('documents.create')}</button>
       </div>
     </div>
-    <section className={'dropzone' + (params.has('upload') ? ' dropzone-raised' : '')} onDragOver={event => event.preventDefault()} onDrop={drop}>
+    <section data-drop-folder={folder} className={'dropzone' + (params.has('upload') ? ' dropzone-raised' : '')} onDrop={drop}>
       <span className="tool-icon green"><HardDriveUpload size={22} /></span>
       <div><strong>{t('upload.drop')}</strong><p className="muted">{caps && t('upload.limit', {size:bytes(caps.uploadBytes)})}</p></div>
       <div className="button-row">

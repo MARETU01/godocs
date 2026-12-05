@@ -7,15 +7,17 @@ import { useWorkspace } from '../contexts/workspace'
 import { base, bytes, documentURL, errorCode, etag, http } from '../services/api'
 import type { Document, Version } from '../services/api'
 import type { SaveState } from '../features/workbench/session'
+import type { ChartSource } from '../features/workbench/chartSource'
 
 const TextEditor = lazy(() => import('../features/editors/TextEditor'))
 const OfficeEditor = lazy(() => import('../features/editors/OfficeEditor'))
 const OfficePreview = lazy(() => import('../features/editors/OfficePreview'))
 const PDFViewer = lazy(() => import('../features/pdf/PDFViewer'))
 
-export default function Editor({id,office,visible,focused,name,onDocument,onStatus}: {
+export default function Editor({id,office,visible,focused,name,onDocument,onStatus,onCharts}: {
   id: string; office:boolean; visible:boolean; focused:boolean; name?:string;
   onDocument:(doc:Document)=>void; onStatus:(id:string,status:SaveState)=>void;
+  onCharts?:(source:ChartSource)=>void;
 }) {
   const { t, i18n } = useTranslation()
   const {caps, capError, changed, notice} = useWorkspace()
@@ -115,7 +117,7 @@ export default function Editor({id,office,visible,focused,name,onDocument,onStat
         preview === 'office' ? <OfficePreview key={doc.version.id} source={doc} /> : preview === 'pdf' ? <PDFViewer source={documentURL(id,'preview')} /> : preview === 'image' ?
         <div className="panel image-preview"><img alt={doc.name} src={documentURL(id,'preview')} /></div> : preview === 'text' || preview === 'markdown' ?
         <TextEditor key={versionEpoch} document={{...doc,name:title}} readOnly={ft?.edit !== 'text'} markdown={preview === 'markdown'}
-          update={updateDocument} onStatus={updateStatus} focused={focused} maxBytes={caps.maxTextBytes} /> :
+          update={updateDocument} onStatus={updateStatus} onCharts={onCharts} focused={focused} maxBytes={caps.maxTextBytes} /> :
         <div className="panel empty"><span className="tool-icon neutral"><FileIcon format={doc.format} /></span><div><strong>{t('editor.unavailable')}</strong><p>{t('editor.unavailableDescription')}</p></div></div>}
     </Suspense>
     {history && <CloseableDialog title={t('editor.versions')} close={() => { if (!busy) {setHistory(undefined);setRestore(undefined)} }}>

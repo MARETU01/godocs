@@ -41,8 +41,10 @@
     "rehype-katex": "7.0.1",
     "remark-gfm": "4.0.1",
     "remark-math": "6.0.0",
+    "remark-parse": "11.0.0",
     "tesseract.js": "7.0.0",
     "tesseract.js-core": "7.0.0",
+    "unified": "11.0.5",
     "zetajs": "1.2.0"
   },
   "overrides": {

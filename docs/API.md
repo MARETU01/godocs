@@ -10,7 +10,7 @@ Business routes use `/api/v1`. JSON errors carry `code`, `message`, and `request
 | `POST /auth/login`, `POST /auth/logout` | `{"password":"…"}` for sign-in |
 | `GET /capabilities`, `GET /settings` | Format capabilities, live engine status, operations, OCR languages, limits and public runtime settings |
 | `GET /documents` | `folder`, `q`, `format`, `sort`, `recent`, `recursive`, `offset`, `limit`. Returns `{items,total}`. |
-| `POST /documents` | `{name,folder,kind}` where kind is `file` or `folder`. Returns 201. |
+| `POST /documents` | `{name,folder,kind}` where kind is `file` or `folder`. Returns 201. With `kind: "folder"` and `parents: true`, ensure the directory and its parents exist and return 204. |
 | `POST /uploads?name=…&folder=…&parents=true` | Raw file body. Parent creation is optional. Returns 201. |
 | `GET /documents/:id` | Metadata and current version |
 | `PATCH /documents/:id`, `POST /documents/:id/copy` | `{name,folder}`. Copy creates fresh document IDs and one initial version per copied file, including descendants of a copied folder. |

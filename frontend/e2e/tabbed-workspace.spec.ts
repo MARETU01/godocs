@@ -142,6 +142,7 @@ test('creates, uploads, renames, moves, copies and deletes through the file tree
   await tree(copy).press('Shift+F10')
   await menu('Delete').click()
   await page.getByRole('dialog').getByRole('button',{name:'Delete'}).click()
+  await expect(page.getByRole('dialog',{name:'Delete selection'})).toHaveCount(0)
   await expect(tree(copy)).toHaveCount(0)
   const response=await request.get('/api/v1/documents?folder='+encodeURIComponent(copy))
   expect(await response.json()).toEqual({items:[],total:0})
