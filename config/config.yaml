@@ -14,7 +14,7 @@ trusted_proxies: ""
 tls_cert: ""
 tls_key: ""
 http3: false
-open_browser: false
+open_browser: true
 auto_engines: false
 libreoffice: ""
 pandoc: ""

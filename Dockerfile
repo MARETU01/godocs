@@ -50,7 +50,7 @@ COPY docs/LICENSES.md /usr/share/doc/godocs/THIRD-PARTY.md
 COPY --from=frontend /src/npm-notices.txt /usr/share/doc/godocs/npm-notices.txt
 COPY --from=build /src/go-notices.txt /usr/share/doc/godocs/go-notices.txt
 RUN dpkg-query -W -f='${binary:Package}\t${Version}\t${source:Package}\t${source:Version}\n' > /usr/share/doc/godocs/debian-packages.tsv
-ENV GODOCS_HOST=0.0.0.0 TMPDIR=/app/data/temp
+ENV GODOCS_HOST=0.0.0.0 GODOCS_OPEN_BROWSER=false TMPDIR=/app/data/temp
 EXPOSE 9816
 USER 10001:10001
 STOPSIGNAL SIGTERM

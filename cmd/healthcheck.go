@@ -23,13 +23,7 @@ func healthcheck(ctx context.Context, file string) error {
 		return err
 	}
 
-	host := settings.Host
-	switch host {
-	case "0.0.0.0":
-		host = "127.0.0.1"
-	case "::":
-		host = "::1"
-	}
+	host := localHost(settings.Host)
 	_, port, err := net.SplitHostPort(settings.Address())
 	if err != nil {
 		return err

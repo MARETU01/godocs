@@ -31,7 +31,7 @@ export default async function setup() {
     const env = Object.fromEntries(Object.entries(process.env).filter(([key]) => !key.toUpperCase().startsWith('GODOCS_')))
     app.start(exe,['-config',config], {
       cwd:dir,
-      env:{...env,GODOCS_HOST:'127.0.0.1',GODOCS_PORT:port,GODOCS_DATA_DIR:join(dir,'data')},
+      env:{...env,GODOCS_HOST:'127.0.0.1',GODOCS_PORT:port,GODOCS_DATA_DIR:join(dir,'data'),GODOCS_OPEN_BROWSER:'false'},
     })
     let status
     exited = app.wait().then(code => { status = code })

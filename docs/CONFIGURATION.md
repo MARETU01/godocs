@@ -18,7 +18,7 @@ The browser's **Settings** page saves the theme, interface language and default 
 | `public_origin` | `PUBLIC_ORIGIN` | Full browser origin without a path. Set it for reverse-proxied HTTPS. |
 | `trusted_proxies` | `TRUSTED_PROXIES` | Empty by default. A comma-separated list of directly connected trusted IP addresses or CIDRs. |
 | `tls_cert`, `tls_key`, `http3` | `TLS_CERT`, `TLS_KEY`, `HTTP3` | Pair of PEM paths. HTTP/3 also binds the same UDP port. |
-| `open_browser` | `OPEN_BROWSER` | False. Applies to embedded builds. |
+| `open_browser` | `OPEN_BROWSER` | True for embedded builds. The Docker image sets `GODOCS_OPEN_BROWSER=false`. |
 | `auto_engines` | `AUTO_ENGINES` | False. Discovers unconfigured CLI engines on `PATH` when enabled. |
 | `libreoffice`, `pandoc` | `LIBREOFFICE`, `PANDOC` | Executable name or absolute path |
 | `pdftotext`, `pdftoppm`, `tesseract` | `PDFTOTEXT`, `PDFTOPPM`, `TESSERACT` | Executable name or absolute path |
@@ -27,6 +27,12 @@ The browser's **Settings** page saves the theme, interface language and default 
 The file system must support hard links and exclusive locking. Temporary files live under `data/temp` so result publication stays on the same volume. Additional limits include 4 MiB text editing, 16 sources per job and 256 MiB per job output or combined input. Install fonts in the engine environment for CJK PDF export. Set `TESSDATA_PREFIX` to an absolute, trusted model directory if Tesseract needs it.
 
 On Linux, CLI processing requires amd64 or arm64 with Landlock ABI 3 or newer and seccomp. Windows uses configured executable paths, including `soffice.com` for a console conversion runner, and applies Job Object process and memory limits. Native Windows and macOS execution relies on the deployment for filesystem and network isolation.
+
+## Opening the browser on startup
+
+The standalone executable opens the default browser once the HTTP or HTTPS listener is ready. It uses `public_origin` when set. Otherwise it uses the configured scheme, host and port, with a loopback address for a wildcard host. Linux opens the browser when an X11 or Wayland session is available.
+
+Use `-open` to enable the launch for one run or `-open=false` to disable it. Both override YAML and `GODOCS_OPEN_BROWSER`. An existing `open_browser: false` setting continues to disable automatic launch.
 
 ## Deployment precedence
 

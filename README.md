@@ -16,7 +16,7 @@ From the repository root, run the following command with Docker Engine and Compo
 docker compose up -d --build --wait
 ~~~
 
-Open [http://localhost:9816](http://localhost:9816). GoDocs starts in one container and creates persistent storage. If you have an embedded GoDocs executable, start it directly and open the same address. [Native build](docs/DEVELOPMENT.md)
+Open [http://localhost:9816](http://localhost:9816). GoDocs starts in one container and creates persistent storage. On a desktop, starting the standalone executable opens GoDocs in the default browser. [Native build](docs/DEVELOPMENT.md) · [Browser launch settings](docs/CONFIGURATION.md#opening-the-browser-on-startup)
 
 For a published deployment, unpack the Compose archive from [GitHub Releases](https://github.com/MARETU01/godocs/releases) and run `docker compose up -d --wait`. The [Docker guide](docs/DOCKER.md) also covers deploying a pinned Docker Hub image from a checkout.
 
