@@ -53,6 +53,7 @@ function useListing(folder:string,query?:string) {
 }
 
 interface ExplorerProps {
+  id:string;
   expanded: string[];
   selection?: string;
   search: boolean;
@@ -80,7 +81,7 @@ export function Explorer(props:ExplorerProps) {
     props.menu({x:rect.left,y:rect.bottom,label:t('documents.actions'),trigger,
       items:[{label:t('upload.folders'),action:()=>props.uploadFolder('')},{label:t('workbench.fileManager'),action:props.fileManager}]})
   }
-  return <aside className="workspace-explorer" aria-label={t(props.search ? 'workbench.search' : 'nav.documents')}>
+  return <aside id={props.id} className="workspace-explorer" aria-label={t(props.search ? 'workbench.search' : 'nav.documents')}>
     <header className="explorer-header">
       <h2>{t(props.search ? 'workbench.search' : 'nav.documents')}</h2>
       <button className="icon-button" title={t('documents.create')} aria-label={t('documents.create')} onClick={()=>props.action({kind:'create',folder:''})}><FilePlus2 size={16}/></button>

@@ -50,6 +50,12 @@
   padding-block: 3px;
   overflow-y: auto;
 }
+.activity-bar .sidebar-toggle {
+  width: 100%;
+  border-radius: 0;
+  border-bottom-color: var(--edge);
+  margin-bottom: 3px;
+}
 .activity-item {
   width: 100%;
   height: 42px;

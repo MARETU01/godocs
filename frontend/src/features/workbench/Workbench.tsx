@@ -1,4 +1,4 @@
-import {Activity, ArrowLeftRight, ChartNoAxesColumn, ClipboardList, FileStack, FolderTree, Languages, LogOut, ScanText, Search, Settings2, Upload} from 'lucide-react'
+import {Activity, ArrowLeftRight, ChartNoAxesColumn, ClipboardList, FileStack, FolderTree, Languages, LogOut, PanelLeftClose, PanelLeftOpen, ScanText, Search, Settings2, Upload} from 'lucide-react'
 import {lazy, Suspense, useEffect, useLayoutEffect, useRef, useState} from 'react'
 import {useTranslation} from 'react-i18next'
 import {Link, Route, Routes, useLocation, useNavigate} from 'react-router'
@@ -34,6 +34,8 @@ const activities = [
 const narrowQuery = '(max-width: 720px)'
 const minWidth = 170, maxWidth = 480
 const clampWidth = (width:number) => Math.round(Math.min(maxWidth,Math.max(minWidth,width)))
+const sidebarId = 'workbench-sidebar'
+type SidebarPanel = 'files' | 'search' | 'charts'
 
 function expandedFolders() {
   try {
@@ -42,9 +44,13 @@ function expandedFolders() {
   } catch { return [] }
 }
 
+function sidebarPanel(value:string|null): SidebarPanel | undefined {
+  return value==='files' || value==='search' || value==='charts' ? value : undefined
+}
+
 function desktopSidebar() {
   const saved = readPreference('sidebar')
-  return saved==='hidden' ? null : saved==='search'||saved==='charts' ? saved : 'files'
+  return {open:saved!=='hidden',panel:sidebarPanel(saved) ?? sidebarPanel(readPreference('sidebarPanel')) ?? 'files'}
 }
 
 function dropDestination(target:EventTarget | null) {
@@ -70,7 +76,11 @@ export function Workbench({theme,setTheme,logout}: {theme:Theme;setTheme:(theme:
   const [expanded,setExpanded] = useState(expandedFolders)
   const [width,setWidth] = useState(()=>clampWidth(Number(readPreference('width')) || 232))
   const [narrow,setNarrow] = useState(()=>window.matchMedia(narrowQuery).matches)
-  const [side,setSide] = useState<'files'|'search'|'charts'|null>(()=>window.matchMedia(narrowQuery).matches ? null : desktopSidebar())
+  const [sidebar,setSidebar] = useState(()=>{
+    const saved=desktopSidebar()
+    return {...saved,open:saved.open&&!narrow}
+  })
+  const side = sidebar.open ? sidebar.panel : null
   const [chartSource,setChartSource] = useState<{id:string;source:ChartSource}>()
   const [dropFolder,setDropFolder] = useState<string>()
   const [resizing,setResizing] = useState(false)
@@ -89,6 +99,17 @@ export function Workbench({theme,setTheme,logout}: {theme:Theme;setTheme:(theme:
   const progress = device?.progress ?? (upload?.file && upload.file.size > 0 ? upload.loaded/upload.file.size : undefined)
   const stage = device?.stage ?? server?.stage
   const engineAvailable = Boolean(caps?.editorProvider?.available)
+
+  function toggleSidebar(panel?:SidebarPanel) {
+    setSidebar(current=>{
+      const next=panel ?? current.panel
+      return {panel:next,open:!current.open || next!==current.panel}
+    })
+  }
+
+  function closeSidebarOnNarrowScreen() {
+    if (narrow) setSidebar(current=>({...current,open:false}))
+  }
 
   function apply(next:WorkbenchLayout,method?:'push'|'replace') {
     if (latest.current===next) return
@@ -120,14 +141,23 @@ export function Workbench({theme,setTheme,logout}: {theme:Theme;setTheme:(theme:
 
   useEffect(()=>{
     const media = window.matchMedia(narrowQuery)
-    function adjust() {setNarrow(media.matches);setSide(media.matches ? null : desktopSidebar())}
+    function adjust() {
+      setNarrow(media.matches)
+      if (media.matches) setSidebar(current=>({...current,open:false}))
+      else setSidebar(desktopSidebar())
+    }
     media.addEventListener('change',adjust)
     return ()=>media.removeEventListener('change',adjust)
   },[])
   useEffect(()=>writePreference('layout',JSON.stringify({...layout,version:1})),[layout])
   useEffect(()=>writePreference('expanded',JSON.stringify(expanded)),[expanded])
   useEffect(()=>writePreference('width',String(width)),[width])
-  useEffect(()=>{if (!narrow) writePreference('sidebar',side ?? 'hidden')},[side,narrow])
+  useEffect(()=>{
+    if (!narrow) {
+      writePreference('sidebar',side ?? 'hidden')
+      writePreference('sidebarPanel',sidebar.panel)
+    }
+  },[side,sidebar.panel,narrow])
   useEffect(()=>{
     if (side!=='charts' || selected?.id!==chartSource?.id) setChartSource(undefined)
   },[side,selected?.id,chartSource?.id])
@@ -164,7 +194,7 @@ export function Workbench({theme,setTheme,logout}: {theme:Theme;setTheme:(theme:
     const tab=resolveTab(path)
     if (!tab) return
     select(preserve ? latest.current.tabs.find(item=>item.id===tab.id) ?? tab : tab,pane)
-    if (narrow) setSide(null)
+    closeSidebarOnNarrowScreen()
   }
 
   function changeDocument(doc:Document,previous?:Document) {
@@ -185,7 +215,7 @@ export function Workbench({theme,setTheme,logout}: {theme:Theme;setTheme:(theme:
     const previous=latest.current.tabs.find(tab=>tab.id===doc.id)
     select(previous ?? {id:doc.id,kind:'document',href:'/editor/'+doc.id,name:doc.name,format:doc.format,folder:doc.folder},pane)
     changeDocument(doc)
-    if (narrow) setSide(null)
+    closeSidebarOnNarrowScreen()
   }
 
   function toggleFolder(doc:Document) {
@@ -274,7 +304,7 @@ export function Workbench({theme,setTheme,logout}: {theme:Theme;setTheme:(theme:
 
   function launchContent(pane:string,visible=true) {
     return <Launcher visible={visible} create={format=>setAction({kind:'create',folder:'',format,pane})} upload={()=>chooseUpload('')}
-      showFiles={()=>{focus(pane);setSide('files')}} open={doc=>openDocument(doc,pane)} tool={path=>openPage(path,pane)}/>
+      showFiles={()=>{focus(pane);setSidebar({panel:'files',open:true})}} open={doc=>openDocument(doc,pane)} tool={path=>openPage(path,pane)}/>
   }
 
   function renderTab(tab:Tab,visible:boolean,focused:boolean) {
@@ -293,6 +323,7 @@ export function Workbench({theme,setTheme,logout}: {theme:Theme;setTheme:(theme:
   }
 
   const hasSide=side!==null
+  const sidebarLabel=t(hasSide ? 'workbench.closeSidebar' : 'workbench.expandSidebar')
   const status=selected?.kind==='document' ? statuses[selected.id] : undefined
   const closingBusy=closing?.some(id=>statuses[id]==='saving')
   return <div className={'workspace-shell'+(hasSide ? ' workspace-with-side' : '')+(resizing ? ' workspace-resizing' : '')}
@@ -334,12 +365,16 @@ export function Workbench({theme,setTheme,logout}: {theme:Theme;setTheme:(theme:
       </div>
     </header>
     <nav className="activity-bar" aria-label={t('nav.workspace')}>
+      <button type="button" className="icon-button sidebar-toggle" aria-label={sidebarLabel} title={sidebarLabel}
+        aria-expanded={hasSide} aria-controls={hasSide ? sidebarId : undefined} onClick={()=>toggleSidebar()}>
+        {hasSide ? <PanelLeftClose size={19}/> : <PanelLeftOpen size={19}/>}
+      </button>
       <button className="icon-button activity-item" aria-label={t('nav.documents')} title={t('nav.documents')} aria-pressed={side==='files'}
-        onClick={()=>setSide(value=>value==='files' ? null : 'files')}><FolderTree size={20}/></button>
+        onClick={()=>toggleSidebar('files')}><FolderTree size={20}/></button>
       <button className="icon-button activity-item" aria-label={t('workbench.search')} title={t('workbench.search')} aria-pressed={side==='search'}
-        onClick={()=>setSide(value=>value==='search' ? null : 'search')}><Search size={20}/></button>
+        onClick={()=>toggleSidebar('search')}><Search size={20}/></button>
       <button className="icon-button activity-item" aria-label={t('workbench.charts')} title={t('workbench.charts')} aria-expanded={side==='charts'}
-        aria-controls={side==='charts' ? 'chart-details' : undefined} onClick={()=>setSide(value=>value==='charts' ? null : 'charts')}><ChartNoAxesColumn size={20}/></button>
+        aria-controls={side==='charts' ? sidebarId : undefined} onClick={()=>toggleSidebar('charts')}><ChartNoAxesColumn size={20}/></button>
       {activities.map(item=><Link key={item.key} className="icon-button activity-item" to={item.href} aria-current={selected?.id===item.key ? 'page' : undefined}
         aria-label={t('nav.'+item.key)} title={t('nav.'+item.key)} onClick={event=>{
           if (event.metaKey || event.ctrlKey || event.altKey || event.shiftKey) return
@@ -350,11 +385,11 @@ export function Workbench({theme,setTheme,logout}: {theme:Theme;setTheme:(theme:
       </Link>)}
     </nav>
     {side && <>
-      {side==='charts' ? <Suspense fallback={<aside className="workspace-explorer"><Loading/></aside>}>
-        <ChartDetails key={selected?.id} name={selected?.kind==='document' ? selected.name : undefined}
+      {side==='charts' ? <Suspense fallback={<aside id={sidebarId} className="workspace-explorer"><Loading/></aside>}>
+        <ChartDetails id={sidebarId} key={selected?.id} name={selected?.kind==='document' ? selected.name : undefined}
           source={chartSource && chartSource.id===selected?.id ? chartSource.source : undefined}
           supported={selected?.kind==='document' && (selected.format==='md'||selected.format==='csv')}/>
-      </Suspense> : <Explorer expanded={expanded} selection={selected?.kind==='document' ? selected.id : undefined}
+      </Suspense> : <Explorer id={sidebarId} expanded={expanded} selection={selected?.kind==='document' ? selected.id : undefined}
         search={side==='search'} toggle={toggleFolder} open={openDocument} action={setAction}
         upload={chooseUpload} uploadFolder={folder=>chooseUpload(folder,true)} dropFolder={dropFolder} menu={setMenu} fileManager={()=>openPage('/documents')}/>}
       {!narrow && <div role="separator" tabIndex={0} className="explorer-divider" aria-label={t('workbench.resizeExplorer')} aria-orientation="vertical"

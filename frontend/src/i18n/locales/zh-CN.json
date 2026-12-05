@@ -28,6 +28,8 @@
   "workbench.deleteFolder": "永久删除 {{name}}、其中的所有内容及已保存的版本？",
   "workbench.deleteUnsaved": "删除前请保存或关闭相关编辑器。",
   "workbench.resizeExplorer": "调整文件侧栏宽度",
+  "workbench.expandSidebar": "展开侧栏",
+  "workbench.closeSidebar": "关闭侧栏",
   "workbench.resizePane": "调整分屏大小",
   "workbench.panes": "编辑器分屏",
   "workbench.pane_one": "分屏 {{count}}",

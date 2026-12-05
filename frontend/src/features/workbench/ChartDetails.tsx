@@ -4,14 +4,14 @@ import MermaidDiagram from '../editors/MermaidDiagram'
 import type {ChartSource} from './chartSource'
 import {markdownCharts} from './markdownCharts'
 
-export default function ChartDetails({source,name,supported}: {source?:ChartSource;name?:string;supported:boolean}) {
+export default function ChartDetails({id,source,name,supported}: {id:string;source?:ChartSource;name?:string;supported:boolean}) {
   const {t} = useTranslation()
   const [expanded,setExpanded] = useState<string>()
   const summary=useMemo(()=>source?.kind==='markdown' ? markdownCharts(source.text) : undefined,[source])
   const size=(rows:number,columns:number)=>t('workbench.chartSize',{
     rows:t('workbench.chartRows',{count:rows}),columns:t('workbench.chartColumns',{count:columns}),
   })
-  return <aside id="chart-details" className="workspace-explorer chart-sidebar" aria-label={t('workbench.charts')}>
+  return <aside id={id} className="workspace-explorer chart-sidebar" aria-label={t('workbench.charts')}>
     <header className="explorer-header"><h2>{t('workbench.charts')}</h2></header>
     {name && <p className="chart-document" title={name}>{name}</p>}
     {!source && <p className="explorer-empty muted">{t(supported ? 'loading' : 'workbench.chartsHint')}</p>}
