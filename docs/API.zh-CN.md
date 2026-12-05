@@ -10,11 +10,11 @@
 | `POST /auth/login`、`POST /auth/logout` | 登录请求为 `{"password":"…"}` |
 | `GET /capabilities`、`GET /settings` | 格式能力、引擎运行状态、操作、OCR 语言、限制及可公开的运行配置 |
 | `GET /documents` | `folder`、`q`、`format`、`sort`、`recent`、`recursive`、`offset`、`limit`，返回 `{items,total}` |
-| `POST /documents` | `{name,folder,kind}`，`kind` 为 `file` 或 `folder` |
+| `POST /documents` | `{name,folder,kind}`，`kind` 为 `file` 或 `folder`，返回 201。传入 `kind: "folder"` 和 `parents: true` 时，确保目录及其父目录存在并返回 204。 |
 | `POST /uploads?name=…&folder=…&parents=true` | 文件原始请求体，可自动创建父目录 |
 | `GET /documents/:id` | 文档元数据与当前版本 |
-| `PATCH /documents/:id`、`POST /documents/:id/copy` | `{name,folder}`，复制用于文件 |
-| `DELETE /documents/:id` | 删除文档及其版本引用，或删除空文件夹 |
+| `PATCH /documents/:id`、`POST /documents/:id/copy` | `{name,folder}`。复制会创建新 ID，并为每个文件建立一个初始版本。复制文件夹时包括后代条目。 |
+| `DELETE /documents/:id` | 删除文件或空文件夹。传入 `recursive=true` 可一次删除文件夹、后代条目及其版本引用。 |
 | `POST /documents/:id/opened` | 记录最近打开状态 |
 | `GET /documents/:id/content`、`PUT /documents/:id/content` | UTF-8 文本和 ETag。PUT 支持 MD、TXT 和 CSV，要求 `text/plain` 和 `If-Match`。保存 CSV 时会校验引号。 |
 | `GET /documents/:id/preview`、`GET /documents/:id/download` | 安全预览或下载，支持 Range 与 ETag |

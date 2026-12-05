@@ -61,8 +61,8 @@ test('renders centered Chinese text with the bundled PPTX preview',async({page,r
   } finally {
     await loading.destroy()
   }
-  await page.getByRole('link',{name:'Documents',exact:true}).first().click()
-  await page.getByRole('link',{name:'Chinese-slide-'+browserName+'.pptx',exact:true}).click()
+  await page.getByRole('button',{name:'Launcher',exact:true}).click()
+  await page.getByRole('treeitem',{name:'Chinese-slide-'+browserName+'.pptx',exact:true}).click()
   await expect(page.locator('.textLayer').first()).toContainText('项目进度')
   expect(revisionDownloads).toBe(1)
   expect(external).toEqual([])

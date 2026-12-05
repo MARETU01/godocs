@@ -1,13 +1,14 @@
 import { useEffect, useEffectEvent, useMemo, useRef, useState, useSyncExternalStore } from 'react'
 import type { ReactNode } from 'react'
 import { useTranslation } from 'react-i18next'
-import { active, base, errorCode, http, uploadFile } from '../services/api'
+import { active, base, ensureUploadFolder, errorCode, http, uploadFile } from '../services/api'
 import type { Capabilities, Page, Task } from '../services/api'
 import { WorkspaceContext } from './workspace'
 import type { UploadItem } from './workspace'
 import { BrowserJobs } from '../features/processing/jobs'
 import { detectProviders, mergeProviders, strategies } from '../features/processing/providers'
 import type { Strategy } from '../features/processing/providers'
+import {pickedFile, readDroppedFiles, type UploadSource} from '../features/workbench/droppedFiles'
 
 function initialStrategy(): Strategy {
   try {
@@ -34,6 +35,7 @@ export function WorkspaceProvider({ children }: { children: ReactNode }) {
   const [tick, setTick] = useState(0)
   const seq = useRef(0)
   const controls = useRef(new Map<number, AbortController>())
+  const dropScans = useRef(new Set<AbortController>())
   const streams = useRef(new Map<string, EventSource>())
   const changed = () => setRevision(x => x + 1)
   const notice = (key: string) => setToast({key, time: Date.now()})
@@ -116,13 +118,15 @@ export function WorkspaceProvider({ children }: { children: ReactNode }) {
 
   const processUpload = useEffectEvent((item: UploadItem) => {
     const controller = new AbortController()
-    const update = (changes: Partial<UploadItem>) => setUploads(all => all.map(x => x.id === item.id ? {...x, ...changes} : x))
+    const update = (changes: Partial<Pick<UploadItem,'status'|'loaded'|'error'>>) => setUploads(all => all.map(x => x.id === item.id ? {...x, ...changes} : x))
     controls.current.set(item.id, controller)
     update({ status: 'running', error: undefined })
-    void uploadFile(item.file, item.folder, controller.signal, loaded => update({loaded})).then(() => {
-      update({status: 'done', loaded: item.file.size})
+    const request = item.file ? uploadFile(item.file,item.folder,controller.signal,loaded=>update({loaded}),item.parents) :
+      ensureUploadFolder(item.folder,controller.signal)
+    void request.then(() => {
+      update({status: 'done', loaded: item.file?.size ?? 0})
       changed()
-      notice('toast.uploaded')
+      if (item.file) notice('toast.uploaded')
     }).catch((error: unknown) => {
       update(controller.signal.aborted ? {status:'cancelled'} : {status:'failed', error:errorCode(error)})
     }).finally(() => { controls.current.delete(item.id) })
@@ -135,9 +139,11 @@ export function WorkspaceProvider({ children }: { children: ReactNode }) {
 
   useEffect(() => {
     const current = controls.current
+    const scans = dropScans.current
     const observing = streams.current
     return () => {
       for (const controller of current.values()) controller.abort()
+      for (const controller of scans) controller.abort()
       for (const stream of observing.values()) stream.close()
       observing.clear()
     }
@@ -150,10 +156,25 @@ export function WorkspaceProvider({ children }: { children: ReactNode }) {
   }, [toast])
 
   function addFiles(files: File[], folder: string) {
-    const items = files.slice(0, 100).map(file => ({
-      id: ++seq.current, file, folder, status: 'queued' as const, loaded: 0,
-    }))
-    setUploads(all => [...all.filter(item => item.status !== 'done').slice(-100), ...items])
+    enqueue(files.slice(0,100).map(file=>pickedFile(file,folder)))
+  }
+
+  function enqueue(sources:UploadSource[]) {
+    if (!sources.length) return
+    const items = sources.map(source=>({...source,id:++seq.current,status:'queued' as const,loaded:0}))
+    setUploads(all=>[...all.filter(item=>item.status==='failed'||item.status==='cancelled').slice(-100),
+      ...all.filter(item=>item.status==='queued'||item.status==='running'),...items])
+  }
+
+  function addDropped(data:DataTransfer,folder:string) {
+    const control = new AbortController()
+    dropScans.current.add(control)
+    void readDroppedFiles(data,folder,control.signal).then(({sources,skipped,limited})=>{
+      if (control.signal.aborted) return
+      enqueue(sources)
+      notice(limited ? 'upload.dropLimit' : skipped ? 'upload.dropSkipped' : sources.length ? 'toast.queued' : 'upload.dropEmpty')
+    }).catch(()=>{if (!control.signal.aborted) notice('upload.dropSkipped')})
+      .finally(()=>{dropScans.current.delete(control)})
   }
 
   function cancelUpload(id: number) {
@@ -166,7 +187,7 @@ export function WorkspaceProvider({ children }: { children: ReactNode }) {
     setUploads(all => all.map(x => x.id === id ? {...x, status: 'queued', loaded: 0, error: undefined} : x))
   }
 
-  return <WorkspaceContext.Provider value={{ caps, capError, tasks, deviceTasks, deviceJobs, strategy, setStrategy, taskError, uploads, revision, addFiles, cancelUpload, retryUpload, refreshTasks, notice, changed }}>
+  return <WorkspaceContext.Provider value={{ caps, capError, tasks, deviceTasks, deviceJobs, strategy, setStrategy, taskError, uploads, revision, addFiles, addDropped, cancelUpload, retryUpload, refreshTasks, notice, changed }}>
     {children}
     {toast && <div className="toast" role="status">{t(toast.key)}</div>}
   </WorkspaceContext.Provider>

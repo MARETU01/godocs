@@ -9,6 +9,7 @@ export default defineConfig(({ mode }) => {
     plugins: [react(), tailwindcss(), engineAssets(), quietPandoc()],
     worker: { format: 'es', plugins: () => [quietPandoc()] },
     server: {
+      headers: { 'Cross-Origin-Embedder-Policy': 'require-corp' },
       proxy: {
         '/api': { target, changeOrigin: false },
       },

@@ -9,6 +9,8 @@ import { errorCode, readDocumentText, saveDocumentText } from '../../services/ap
 import type { Document } from '../../services/api'
 import CsvTable from './CsvTable'
 import { indexCsv } from './csv'
+import type { SaveState } from '../workbench/session'
+import type { ChartSource } from '../workbench/chartSource'
 
 const MarkdownPreview = lazy(() => import('./MarkdownPreview'))
 const markdownExtensions = [markdownLanguage()]
@@ -24,8 +26,10 @@ function readDraft(key: string): {version: string; text: string} | undefined {
   } catch { /* browser storage is optional */ }
 }
 
-export default function TextEditor({ document: doc, readOnly, markdown, update, onDirty, maxBytes }: {
-  document: Document; readOnly: boolean; markdown: boolean; update: (doc: Document) => void; onDirty: (dirty: boolean) => void; maxBytes: number;
+export default function TextEditor({ document: doc, readOnly, markdown, update, onStatus, onCharts, focused, maxBytes }: {
+  document: Document; readOnly: boolean; markdown: boolean; update: (doc: Document) => void;
+  onStatus: (status: SaveState) => void; focused: boolean; maxBytes: number;
+  onCharts?: (source:ChartSource)=>void;
 }) {
   const {t} = useTranslation()
   const {notice, changed} = useWorkspace()
@@ -45,7 +49,22 @@ export default function TextEditor({ document: doc, readOnly, markdown, update, 
   const dirty = Boolean(saved && text !== saved.text)
   const csvData = useMemo(()=>csv ? indexCsv(text) : undefined,[csv,text])
   const invalidCsv = csvData?.invalidRow
-  const blocker = useEffectEvent(() => t('editor.leave'))
+  const reportStatus = useEffectEvent(onStatus)
+  const reportCharts = useEffectEvent((source:ChartSource)=>onCharts?.(source))
+  const inspectCharts = Boolean(onCharts)
+
+  useEffect(()=>{
+    if (!inspectCharts || !saved) return
+    const timer = window.setTimeout(()=>{
+      if (markdown) reportCharts({kind:'markdown',text})
+      else if (csvData) {
+        const empty = !text || text==='\uFEFF'
+        reportCharts({kind:'csv',rows:empty ? 0 : csvData.rows?.length ?? 0,columns:empty ? 0 : csvData.columns ?? 0,
+          invalidRow:csvData.invalidRow})
+      }
+    },180)
+    return ()=>window.clearTimeout(timer)
+  },[inspectCharts,saved,markdown,text,csvData])
 
   useEffect(() => {
     const observer = new MutationObserver(() => setDark(document.documentElement.dataset.theme === 'dark'))
@@ -66,9 +85,8 @@ export default function TextEditor({ document: doc, readOnly, markdown, update, 
   }, [doc.id,csv,loadKey])
 
   useEffect(() => {
-    onDirty(dirty || saving || Boolean(draft))
-    return () => onDirty(false)
-  }, [dirty,saving,draft,onDirty])
+    reportStatus(saving ? 'saving' : dirty || draft ? error ? 'failed' : 'unsaved' : 'saved')
+  }, [dirty,saving,draft,error])
 
   useEffect(() => {
     if (readOnly || !saved || draft) return
@@ -77,22 +95,6 @@ export default function TextEditor({ document: doc, readOnly, markdown, update, 
       else localStorage.removeItem(key)
     } catch { /* a large draft can exceed the browser quota */ }
   }, [dirty,draft,key,readOnly,saved,text])
-
-  useEffect(() => {
-    if (!dirty && !saving && !draft) return
-    const before = (event: BeforeUnloadEvent) => { event.preventDefault(); event.returnValue = '' }
-    const navigation = (event: MouseEvent) => {
-      if (event.defaultPrevented || event.ctrlKey || event.metaKey || event.shiftKey) return
-      const a = event.target instanceof Element ? event.target.closest('a[href]') : null
-      if (a instanceof HTMLAnchorElement && a.origin === location.origin && !a.pathname.startsWith('/api/') && !a.download && a.pathname !== location.pathname && !window.confirm(blocker())) {
-        event.preventDefault()
-        event.stopPropagation()
-      }
-    }
-    window.addEventListener('beforeunload', before)
-    document.addEventListener('click',navigation,true)
-    return () => {window.removeEventListener('beforeunload',before);document.removeEventListener('click',navigation,true)}
-  }, [dirty,draft,saving])
 
   const saveLatest = useEffectEvent(async (manual: boolean) => {
     if (writing.current || readOnly || !saved || !dirty || draft || invalidCsv) return
@@ -117,12 +119,13 @@ export default function TextEditor({ document: doc, readOnly, markdown, update, 
   }, [text,auto,dirty,saving,draft,error,invalidCsv])
 
   useEffect(() => {
+    if (!focused) return
     function keydown(event: KeyboardEvent) {
-      if (!event.isComposing && (event.ctrlKey || event.metaKey) && event.key.toLowerCase() === 's') {event.preventDefault();void saveLatest(true)}
+      if (!event.defaultPrevented && !event.isComposing && (event.ctrlKey || event.metaKey) && event.key.toLowerCase() === 's') {event.preventDefault();void saveLatest(true)}
     }
     window.addEventListener('keydown',keydown)
     return () => window.removeEventListener('keydown',keydown)
-  }, [])
+  }, [focused])
 
   function downloadDraft(content: string) {
     const url = URL.createObjectURL(new Blob([content],{type:csv ? 'text/csv;charset=utf-8' : 'text/plain;charset=utf-8'}))

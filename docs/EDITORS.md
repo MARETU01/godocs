@@ -12,6 +12,8 @@ Before laying out a PPTX for PDF preview, the bundled LibreOffice browser engine
 
 The Office editor loads the selected revision while its browser engine starts. A completed browser PDF preview can be reopened in the same tab while its result remains available. Each preview is tied to the version that produced it.
 
+Switching or docking tabs keeps an existing Office session alive. After 30 seconds in the background, GoDocs can release a clean session if it has seen no editor input since opening or since a successful save. Unsaved Office edits live in the browser session. Save or download a recovery copy when offered before closing the page. Reopening a tab after refresh starts from the latest committed revision. Text and CSV editors can also recover local drafts.
+
 The live tests launch an embedded GoDocs executable by default, edit three synthetic files, check the saved OOXML, and reopen the committed revisions. To test a running disposable deployment, set `GODOCS_E2E_BASE_URL` to its origin.
 
 ~~~sh

@@ -103,12 +103,15 @@ export function engineAssets(): Plugin {
     configureServer(server) {
       server.middlewares.use((req, res, next) => {
         const url = req.url?.split('?')[0] ?? ''
-        if (url.startsWith('/office-editor/') || url.startsWith(editorRoot + '/')) {
+        if (req.headers.accept?.includes('text/html') && !url.startsWith('/api/') ||
+            url.startsWith(editorRoot + '/') || url === libreOfficeFrame) {
           res.setHeader('Cross-Origin-Opener-Policy','same-origin')
           res.setHeader('Cross-Origin-Embedder-Policy','require-corp')
+          res.setHeader('Cross-Origin-Resource-Policy','same-origin')
         }
         const resource = files.get(url)
         if (!resource || req.method !== 'GET' && req.method !== 'HEAD') return next()
+        if (url.endsWith('.js')) res.setHeader('Cross-Origin-Embedder-Policy','require-corp')
         const type = url.endsWith('.wasm') ? 'application/wasm' :
           url.endsWith('.js') ? 'text/javascript; charset=utf-8' :
           url.endsWith('.html') ? 'text/html; charset=utf-8' :

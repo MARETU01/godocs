@@ -295,13 +295,24 @@ func (d *Documents) EnsureFolder(ctx context.Context, folder string) error {
 	}
 	var parent string
 	for _, name := range strings.Split(folder, "/") {
+		if err := ctx.Err(); err != nil {
+			return err
+		}
 		full := path.Join(parent, name)
 		d.mu.RLock()
 		exists := folderExists(d.catalog, full)
 		d.mu.RUnlock()
 		if !exists {
-			if _, err := d.Create(ctx, name, parent, nil); err != nil && !errors.Is(err, ErrConflict) {
-				return err
+			if _, err := d.Create(ctx, name, parent, nil); err != nil {
+				if !errors.Is(err, ErrConflict) {
+					return err
+				}
+				d.mu.RLock()
+				exists = folderExists(d.catalog, full)
+				d.mu.RUnlock()
+				if !exists {
+					return err
+				}
 			}
 		}
 		parent = full
@@ -455,6 +466,12 @@ func (d *Documents) Move(id, name, folder string) (model.Document, error) {
 }
 
 func (d *Documents) Copy(ctx context.Context, id, name, folder string) (model.Document, error) {
+	d.mu.RLock()
+	source, ok := d.catalog[id]
+	d.mu.RUnlock()
+	if ok && source.Format == "" {
+		return d.copyFolder(ctx, id, name, folder)
+	}
 	doc, _, f, err := d.Open(id, "")
 	if err != nil {
 		return doc, err
@@ -466,28 +483,118 @@ func (d *Documents) Copy(ctx context.Context, id, name, folder string) (model.Do
 	return d.Create(ctx, name, folder, f)
 }
 
+func (d *Documents) copyFolder(ctx context.Context, id, name, folder string) (model.Document, error) {
+	if !format.Name(name) || !format.ValidFolder(folder) {
+		return model.Document{}, ErrInvalid
+	}
+	d.mu.Lock()
+	defer d.mu.Unlock()
+	source, ok := d.catalog[id]
+	if !ok || !folderExists(d.catalog, folder) {
+		return model.Document{}, ErrNotFound
+	}
+	from, to := path.Join(source.Folder, source.Name), path.Join(folder, name)
+	if inFolder(folder, from) || !format.ValidFolder(to) {
+		return model.Document{}, ErrInvalid
+	}
+	if pathConflict(d.catalog, "", folder, name) {
+		return model.Document{}, ErrConflict
+	}
+	now := time.Now().UTC()
+	copy := model.Document{ID: storage.ID(), Name: name, Folder: folder, Created: now, Updated: now}
+	next := maps.Clone(d.catalog)
+	next[copy.ID] = copy
+	linked := []string{}
+	committed := false
+	defer func() {
+		if !committed {
+			for _, version := range linked {
+				_ = d.root.Remove(blob(version))
+			}
+		}
+	}()
+	for _, child := range d.catalog {
+		if !inFolder(child.Folder, from) {
+			continue
+		}
+		if err := ctx.Err(); err != nil {
+			return model.Document{}, err
+		}
+		if len(next) >= maxDocuments {
+			return model.Document{}, ErrLimit
+		}
+		child.Folder = to + strings.TrimPrefix(child.Folder, from)
+		if !format.ValidFolder(child.Folder) {
+			return model.Document{}, ErrInvalid
+		}
+		child.ID, child.Created, child.Updated, child.Opened = storage.ID(), now, now, nil
+		if child.Format != "" {
+			version := child.Version
+			version.ID, version.Created, version.Source = storage.ID(), now, "create"
+			// Each copy gets an independent revision name for the immutable bytes.
+			if err := d.root.Link(blob(child.Version.ID), blob(version.ID)); err != nil {
+				return model.Document{}, err
+			}
+			linked = append(linked, version.ID)
+			child.Version, child.Versions = version, []model.Version{version}
+		}
+		next[child.ID] = child
+	}
+	if len(next) > maxDocuments {
+		return model.Document{}, ErrLimit
+	}
+	if err := ctx.Err(); err != nil {
+		return model.Document{}, err
+	}
+	if err := d.publish(next); err != nil {
+		return model.Document{}, err
+	}
+	committed = true
+	return copy, nil
+}
+
+func inFolder(folder, parent string) bool {
+	return folder == parent || strings.HasPrefix(folder, parent+"/")
+}
+
 func (d *Documents) Delete(id string) error {
+	return d.delete(id, false)
+}
+
+func (d *Documents) DeleteTree(id string) error {
+	return d.delete(id, true)
+}
+
+func (d *Documents) delete(id string, recursive bool) error {
 	d.mu.Lock()
 	defer d.mu.Unlock()
 	doc, ok := d.catalog[id]
 	if !ok {
 		return ErrNotFound
 	}
+	removed := []model.Document{doc}
 	if doc.Format == "" {
 		folder := path.Join(doc.Folder, doc.Name)
 		for _, child := range d.catalog {
-			if child.Folder == folder {
-				return ErrConflict
+			if inFolder(child.Folder, folder) {
+				if !recursive {
+					return ErrConflict
+				}
+				removed = append(removed, child)
 			}
 		}
 	}
 	next := maps.Clone(d.catalog)
-	delete(next, id)
+	for _, item := range removed {
+		delete(next, item.ID)
+	}
 	if err := d.publish(next); err != nil {
 		return err
 	}
-	for _, v := range doc.Versions {
-		_ = d.root.Remove(blob(v.ID))
+	for _, item := range removed {
+		for _, v := range item.Versions {
+			_ = d.root.Remove(blob(v.ID))
+		}
 	}
 	return nil
 }

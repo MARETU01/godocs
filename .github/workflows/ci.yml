@@ -117,7 +117,7 @@ jobs:
       - run: mkdir -p release && tar -xzf browser-binary.tar.gz -C release
       - run: node scripts/build.mjs deps
       - run: npm --prefix frontend exec -- playwright install --with-deps --only-shell chromium webkit
-      - run: npm --prefix frontend run test:e2e -- workbench.spec.ts processing.spec.ts
+      - run: npm --prefix frontend run test:e2e -- workbench.spec.ts tabbed-workspace.spec.ts workbench-details.spec.ts processing.spec.ts
       - run: npm --prefix frontend run test:e2e -- --project=chromium office.spec.ts --trace=off
       - uses: actions/upload-artifact@v7
         if: failure()

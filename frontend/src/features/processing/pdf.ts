@@ -6,7 +6,8 @@ import { archive, textBytes, word } from './files'
 import { MAX_DIMENSION, MAX_OUTPUT, MAX_PAGES, MAX_PIXELS, MAX_TEXT } from './limits'
 import { canvasFor, encodeCanvas } from './canvas'
 import type { OCR, Report } from './ocr'
-import { EngineWorker } from './worker-client'
+import { EngineWorker, isolatedWorkerURL } from './worker-client'
+import layoutWorker from './pdf-layout.worker.ts?worker&url'
 import { extractPage } from './pdf-extract'
 import { ocrSpans } from './pdf-ocr-layout'
 import { bottom, encloses, middle, right } from './pdf-layout-model'
@@ -98,7 +99,7 @@ export async function processPDF(input: Uint8Array<ArrayBuffer>, request: TaskRe
           if (size > MAX_OUTPUT) throw new Error('limit')
           images['page-' + String(number).padStart(4,'0') + '.' + image] = bytes
         } else {
-          worker ??= new EngineWorker(new Worker(new URL('./pdf-layout.worker.ts',import.meta.url),{type:'module'}),signal)
+          worker ??= new EngineWorker(new Worker(isolatedWorkerURL(layoutWorker),{type:'module'}),signal)
           const viewport=page.getViewport({scale:1})
           const full={x:0,y:0,width:viewport.width,height:viewport.height}
           const layout: PageInput={width:full.width,height:full.height,rotation:viewport.rotation,sourceNumber:number,spans:[],rules:[],images:[]}

@@ -5,7 +5,7 @@ import { useTranslation } from 'react-i18next'
 import { BrowserRouter } from 'react-router'
 import { Alert, Loading } from './components/common'
 import { WorkspaceProvider } from './contexts/WorkspaceProvider'
-import { AppRoutes } from './router'
+import { Workbench } from './features/workbench/Workbench'
 import { errorCode, http } from './services/api'
 import type { Auth } from './services/api'
 
@@ -76,5 +76,5 @@ export default function App() {
       <button className="primary" disabled={pending}>{t('auth.login')}</button>
     </form>
   </main>
-  return <WorkspaceProvider><BrowserRouter><AppRoutes theme={theme} setTheme={setTheme} logout={auth.required ? logout : undefined} /></BrowserRouter></WorkspaceProvider>
+  return <WorkspaceProvider><BrowserRouter><Workbench theme={theme} setTheme={setTheme} logout={auth.required ? logout : undefined} /></BrowserRouter></WorkspaceProvider>
 }

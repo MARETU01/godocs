@@ -43,9 +43,9 @@ export default function Tasks() {
     {uploads.length>0 && <section className="section panel task-panel">
       <div className="section-heading"><h2>{t('tasks.uploads')}</h2></div>
       {uploads.map(item=><div className="task-row" key={item.id}>
-        <span className="file-icon"><FileIcon size={19} format={item.file.name.split('.').pop()} /></span>
-        <div className="task-text"><strong>{item.file.name}</strong><p className="muted">{t('upload.state.'+item.status)}{item.error&&' · '+t('error.'+item.error)}</p>
-          {item.status==='running' && <progress aria-label={t('upload.state.running')} max={Math.max(1,item.file.size)} value={item.loaded} />}
+        <span className="file-icon"><FileIcon size={19} format={item.file?.name.split('.').pop()} /></span>
+        <div className="task-text"><strong>{[item.folder,item.file?.name].filter(Boolean).join('/')}</strong><p className="muted">{t('upload.state.'+item.status)}{item.error&&' · '+t('error.'+item.error)}</p>
+          {item.status==='running' && item.file && <progress aria-label={t('upload.state.running')} max={Math.max(1,item.file.size)} value={item.loaded} />}
         </div>
         <div className="button-row">
           {['queued','running'].includes(item.status) && <button aria-label={t('cancel')} className="icon-button" onClick={()=>cancelUpload(item.id)}><X size={17}/></button>}

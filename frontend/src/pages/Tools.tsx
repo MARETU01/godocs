@@ -37,6 +37,10 @@ export default function Tools({mode}: {mode: Mode}) {
   const formats=provider?.inputs ?? selected?.inputs ?? []
   const languages=local ? browserLanguages : caps?.ocrLanguages ?? []
   const loaded = useMemo(() => new Map(catalog.map(doc => [doc.id, doc])),[catalog])
+  const requested = params.get('document')
+  useEffect(()=>{
+    if (requested) setSelection([requested])
+  },[requested])
 
   useEffect(() => {
     const control = new AbortController()
@@ -121,7 +125,10 @@ export default function Tools({mode}: {mode: Mode}) {
         </button>)}
       </aside>
       {selected && <section className="panel tool-form" onDragOver={event=>event.preventDefault()} onDrop={event=>{
+        if (!event.dataTransfer.types.includes('Files') ||
+          Array.from(event.dataTransfer.items).some(item=>item.webkitGetAsEntry?.()?.isDirectory)) return
         event.preventDefault()
+        event.stopPropagation()
         if (!provider?.available) return
         const files=Array.from(event.dataTransfer.files).filter(file=>formats.includes(file.name.split('.').at(-1)?.toLowerCase() ?? ''))
         if (files.length) {addFiles(files,'');notice('toast.queued')}

@@ -1,4 +1,4 @@
-import { EngineWorker } from './worker-client'
+import { EngineWorker, isolatedWorkerURL } from './worker-client'
 import { browserLanguages, MAX_TEXT } from './limits'
 
 export type Report = (stage: string, progress?: number, confidence?: number) => void
@@ -13,7 +13,7 @@ export class OCR {
     this.signal.throwIfAborted()
     if (!this.worker) {
       const root = new URL(__GODOCS_ENGINES__.ocrRoot + '/', location.origin)
-      const worker = new EngineWorker(new Worker(new URL('worker.min.js', root)), this.signal)
+      const worker = new EngineWorker(new Worker(isolatedWorkerURL(new URL('worker.min.js', root))), this.signal)
       this.worker = worker
       // Tesseract.js 7 worker protocol. Owning the native Worker lets us
       // terminate it during initialization as well as while recognizing.

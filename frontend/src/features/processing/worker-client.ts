@@ -1,3 +1,10 @@
+export function isolatedWorkerURL(source: string | URL) {
+  const url = new URL(source,location.origin)
+  // Older GoDocs builds could cache identical worker bytes without the COEP header.
+  url.searchParams.set('coep','1')
+  return url.href
+}
+
 export class EngineWorker {
   private sequence = 0
   private pending?: (code: Error) => void

@@ -47,7 +47,8 @@ type documentName struct {
 func (h Handler) Create(c *gin.Context) {
 	var req struct {
 		documentName
-		Kind string `json:"kind"`
+		Kind    string `json:"kind"`
+		Parents bool   `json:"parents"`
 	}
 	if !decode(c, &req) {
 		return
@@ -62,6 +63,18 @@ func (h Handler) Create(c *gin.Context) {
 			return
 		}
 	case "folder":
+		if req.Parents {
+			if !format.Name(req.Name) || !format.ValidFolder(req.Folder) {
+				h.fail(c, service.ErrInvalid)
+				return
+			}
+			if err := h.Documents.EnsureFolder(c.Request.Context(), path.Join(req.Folder, req.Name)); err != nil {
+				h.fail(c, err)
+				return
+			}
+			c.Status(http.StatusNoContent)
+			return
+		}
 	default:
 		h.fail(c, service.ErrInvalid)
 		return
@@ -132,7 +145,11 @@ func (h Handler) Copy(c *gin.Context) {
 }
 
 func (h Handler) Delete(c *gin.Context) {
-	if err := h.Documents.Delete(c.Param("id")); err != nil {
+	remove := h.Documents.Delete
+	if c.Query("recursive") == "true" {
+		remove = h.Documents.DeleteTree
+	}
+	if err := remove(c.Param("id")); err != nil {
 		h.fail(c, err)
 		return
 	}

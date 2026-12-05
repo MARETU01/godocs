@@ -53,6 +53,16 @@ export async function documents(params: Record<string, unknown> = {}, signal?: A
   return (await http.get<Page<Document>>('/documents', { params, signal })).data
 }
 
+export const createDocument = async (name:string, folder:string, kind:'file'|'folder') =>
+  (await http.post<Document>('/documents',{name,folder,kind})).data
+export const updateDocumentLocation = async (id:string, name:string, folder:string) =>
+  (await http.patch<Document>('/documents/'+id,{name,folder})).data
+export const copyDocument = async (id:string, name:string, folder:string) =>
+  (await http.post<Document>('/documents/'+id+'/copy',{name,folder})).data
+export const deleteDocument = async (id:string, recursive=false) => {
+  await http.delete('/documents/'+id,{params:recursive ? {recursive:true} : undefined})
+}
+
 export async function revisionBytes(input: { document: string; version: string; size: number }, signal: AbortSignal) {
   const path = '/documents/' + encodeURIComponent(input.document) + '/versions/' + encodeURIComponent(input.version) + '/download'
   async function transfer<T>(result: Promise<T>) {
@@ -86,10 +96,15 @@ export async function revisionBytes(input: { document: string; version: string; 
   }
 }
 
-export async function uploadFile(file: File, folder: string, signal: AbortSignal, progress: (loaded: number) => void) {
-  const parts = file.webkitRelativePath.split('/').slice(0, -1)
+export async function ensureUploadFolder(path:string,signal:AbortSignal) {
+  const parts=path.split('/')
+  const name=parts.pop()
+  await http.post('/documents',{name,folder:parts.join('/'),kind:'folder',parents:true},{signal})
+}
+
+export async function uploadFile(file: File, folder: string, signal: AbortSignal, progress: (loaded: number) => void, parents=false) {
   return (await http.post<Document>('/uploads', file, {
-    params: { name: file.name, folder: [folder, ...parts].filter(Boolean).join('/'), parents: parts.length > 0 },
+    params: { name:file.name,folder,parents },
     headers: { 'Content-Type': 'application/octet-stream' },
     signal, onUploadProgress: ({ loaded }) => progress(loaded),
   })).data

@@ -15,6 +15,13 @@
   let writerTextTimer
   const writerActions = []
 
+  // Input can reach Qt before its modify listener reports a new generation.
+  for (const type of ['pointerdown', 'keydown', 'paste', 'compositionstart', 'input', 'drop']) {
+    window.addEventListener(type, event => {
+      if (opened && event.isTrusted) send({type:'office:activity'})
+    }, true)
+  }
+
   function afterWriterText(action) {
     if (applyingText) writerActions.push(action)
     else action()
