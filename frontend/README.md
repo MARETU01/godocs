@@ -13,6 +13,8 @@ GoDocs uses React, strict TypeScript and Vite. The development server proxies `/
 
 Use **+** for the launcher. Drag a tab along the strip to reorder it, onto another pane to move it, or to a pane edge to split. The tab menu also provides these actions and pinning. Pinned tabs stay open when closing other or all tabs. On a narrow screen, the pane selector switches between saved panes. Use arrow keys in the file tree or tab strip and **Shift+F10** for their context menus. Drag separators or focus them and use arrow keys to resize. The status bar links to tasks and engine details.
 
+Use **Close sidebar** at the top of the activity bar to hide the current panel. **Expand sidebar** reopens the last panel. On desktop, its visibility and selection are remembered across reloads.
+
 Open **Chart details** in the activity bar to inspect the focused document. Expand a Markdown entry to view its source line, Mermaid preview and source, or table dimensions and headers. For CSV, the panel displays the row and column counts or an invalid record. The panel uses the current editor content, including unsaved changes.
 
 Drag files or folders into the workbench to upload at the root. Drop them on a folder row or in the file manager’s drop area to upload into that directory. Folder drops preserve nested paths and empty folders. The file tree menu also offers **Choose folder**. Uploads, including conflicts and failed items, appear in **Task center**.

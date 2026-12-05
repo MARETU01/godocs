@@ -1,6 +1,39 @@
 import {expect,test} from '@playwright/test'
 import type {Locator} from '@playwright/test'
 
+test('expands and closes the last sidebar panel with the activity bar control',async({page})=>{
+  await page.goto('/')
+  const rail=page.getByRole('navigation',{name:'Workspace'})
+  const expand=rail.getByRole('button',{name:'Expand sidebar'})
+  const close=rail.getByRole('button',{name:'Close sidebar'})
+  const charts=page.getByRole('complementary',{name:'Chart details'})
+
+  await expect(page.getByRole('complementary',{name:'Documents'})).toBeVisible()
+  await rail.getByRole('button',{name:'Chart details'}).click()
+  await expect(charts).toBeVisible()
+  await expect(close).toHaveAttribute('aria-controls',await charts.getAttribute('id') ?? '')
+  await close.press('Enter')
+  await expect(charts).toHaveCount(0)
+  await expect(expand).toBeFocused()
+  await expect(expand).toHaveAttribute('aria-expanded','false')
+
+  await page.reload()
+  await expect(expand).toBeVisible()
+  await expand.press('Space')
+  await expect(charts).toBeVisible()
+  await expect(close).toHaveAttribute('aria-expanded','true')
+  await page.reload()
+  await expect(charts).toBeVisible()
+
+  await page.setViewportSize({width:390,height:720})
+  await expect(expand).toBeVisible()
+  await expand.click()
+  await expect(charts).toBeVisible()
+  await close.click()
+  await expect(charts).toHaveCount(0)
+  await expect(expand).toBeVisible()
+})
+
 test('shows live Markdown diagrams and table details, and follows the active CSV',async({page,request,browserName})=>{
   const markdown=[
     '# Figures','','```mermaid','flowchart LR','  Start --> Finish','```','',

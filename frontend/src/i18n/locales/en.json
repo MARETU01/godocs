@@ -28,6 +28,8 @@
   "workbench.deleteFolder": "Permanently delete {{name}}, its contents, and all saved versions?",
   "workbench.deleteUnsaved": "Save or close the affected editors before deleting.",
   "workbench.resizeExplorer": "Resize file sidebar",
+  "workbench.expandSidebar": "Expand sidebar",
+  "workbench.closeSidebar": "Close sidebar",
   "workbench.resizePane": "Resize panes",
   "workbench.panes": "Editor panes",
   "workbench.pane_one": "Pane {{count}}",
