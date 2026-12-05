@@ -26,14 +26,10 @@ func web(assets fs.FS) gin.HandlerFunc {
 			c.Status(404)
 			return
 		}
-		officeEntry := strings.HasPrefix(name, "office-editor/") && !strings.Contains(strings.TrimPrefix(name, "office-editor/"), "/")
+		editorEntry := (strings.HasPrefix(name, "office-editor/") || strings.HasPrefix(name, "editor/")) && strings.Count(name, "/") == 1
+		appEntry := editorEntry || name == "" || name == "index.html" || name == "documents" || name == "convert" || name == "pdf" || name == "ocr" || name == "tasks" || name == "settings"
 		officeAsset := strings.HasPrefix(name, "assets/zetaoffice-")
-		if officeEntry || officeAsset {
-			c.Header("Cross-Origin-Opener-Policy", "same-origin")
-			c.Header("Cross-Origin-Embedder-Policy", "require-corp")
-			c.Header("Cross-Origin-Resource-Policy", "same-origin")
-		}
-		if officeEntry || name == "" || name == "documents" || name == "convert" || name == "pdf" || name == "ocr" || name == "tasks" || name == "settings" || strings.HasPrefix(name, "editor/") && !strings.Contains(strings.TrimPrefix(name, "editor/"), "/") {
+		if appEntry {
 			name = "index.html"
 		}
 		if !fs.ValidPath(name) || name == "." {
@@ -44,6 +40,11 @@ func web(assets fs.FS) gin.HandlerFunc {
 		filename := path.Base(name)
 		engineFrame := engineAsset && strings.Count(name, "/") == 2 && filename == "engine.html"
 		officeFrame := officeAsset && strings.Count(name, "/") == 2 && filename == "index.html"
+		if appEntry || officeAsset || engineFrame {
+			c.Header("Cross-Origin-Opener-Policy", "same-origin")
+			c.Header("Cross-Origin-Embedder-Policy", "require-corp")
+			c.Header("Cross-Origin-Resource-Policy", "same-origin")
+		}
 		compressed := engineAsset && path.Base(path.Dir(name)) == "bin" && strings.Count(name, "/") == 3 &&
 			(filename == "soffice.wasm" || filename == "soffice.js" || filename == "soffice.data" || filename == "soffice.data.js.metadata")
 		stored := name
@@ -82,6 +83,7 @@ func web(assets fs.FS) gin.HandlerFunc {
 		case ".js", ".mjs":
 			c.Header("Content-Type", "text/javascript; charset=utf-8")
 			// A same-origin worker gets its policy from its own response.
+			c.Header("Cross-Origin-Embedder-Policy", "require-corp")
 			c.Header("Content-Security-Policy", "default-src 'none'; script-src 'self' 'wasm-unsafe-eval'; connect-src 'self'; worker-src 'self'")
 		case ".wasm":
 			c.Header("Content-Type", "application/wasm")

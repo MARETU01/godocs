@@ -94,12 +94,13 @@ test('ships LibreOffice by default and exports real Office PDFs without external
   expect(response.headers()['content-encoding']).toBe('gzip')
   const frame = await request.head(libreOfficeRoot+'/engine.html')
   expect(frame.headers()['x-frame-options']).toBe('SAMEORIGIN')
+  expect(frame.headers()['cross-origin-embedder-policy']).toBe('require-corp')
   expect(frame.headers()['content-security-policy']).toContain("'wasm-unsafe-eval'")
   expect(frame.headers()['content-security-policy']).not.toContain("'unsafe-eval'")
   const root = await request.head('/')
   expect(root.headers()['x-frame-options']).toBe('DENY')
-  expect(root.headers()['cross-origin-embedder-policy']).toBeUndefined()
-  expect(root.headers()['cross-origin-opener-policy']).toBeUndefined()
+  expect(root.headers()['cross-origin-embedder-policy']).toBe('require-corp')
+  expect(root.headers()['cross-origin-opener-policy']).toBe('same-origin')
 
   const external: string[] = []
   const origin = new URL(baseURL!).origin
@@ -484,7 +485,7 @@ test('cancels a real OCR worker while its model request is pending',async({page,
     await started
     await row.getByRole('button',{name:'Cancel',exact:true}).click()
     await expect(row.getByText('Cancelled',{exact:true})).toBeVisible()
-    await expect.poll(()=>page.workers().filter(worker=>worker.url().endsWith('worker.min.js')).length).toBe(0)
+    await expect.poll(()=>page.workers().filter(worker=>new URL(worker.url()).pathname.endsWith('/worker.min.js')).length).toBe(0)
   } finally {await page.context().unroute('**/*eng.traineddata.gz')}
 })
 
@@ -505,7 +506,7 @@ test('pins input revisions and keeps browser jobs available across route changes
   await page.getByRole('link',{name:'Settings'}).click()
   await expect(page.getByRole('heading',{name:'Settings',exact:true})).toBeVisible()
   unblock()
-  await page.getByRole('link',{name:'Tasks'}).last().click()
+  await page.getByRole('navigation',{name:'Workspace'}).getByRole('link',{name:'Task center'}).click()
   const row=page.locator('.task-row').filter({hasText:'Pinned-'+browserName+'.txt'})
   const pending=page.waitForEvent('download')
   await row.getByRole('link',{name:/Download/}).click()

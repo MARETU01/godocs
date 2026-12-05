@@ -3,12 +3,15 @@ import {useTranslation} from 'react-i18next'
 import {Alert, Loading} from '../../components/common'
 import {errorCode, revisionBytes, saveOffice, type Document} from '../../services/api'
 import {canStartOffice} from '../processing/providers'
+import type {SaveState} from '../workbench/session'
 
 const browserLimit = 64 * 1024 * 1024
 const wait = 90_000
+const backgroundGrace = 30_000
 
-export default function OfficeEditor({source,mime,maxBytes,onSaved,onPending}: {
-  source:Document; mime:string; maxBytes:number; onSaved:(doc:Document)=>void; onPending:(value:boolean)=>void;
+export default function OfficeEditor({source,mime,maxBytes,visible,onSaved,onStatus,onIdle}: {
+  source:Document; mime:string; maxBytes:number; visible:boolean; onSaved:(doc:Document)=>void;
+  onStatus:(status:SaveState)=>void; onIdle:()=>void;
 }) {
   const {t} = useTranslation()
   const [initial,setInitial] = useState(source)
@@ -24,17 +27,28 @@ export default function OfficeEditor({source,mime,maxBytes,onSaved,onPending}: {
   const frame = useRef<HTMLIFrameElement>(null)
   const revision = useRef(initial.version.id)
   const sequence = useRef(0)
-  const pending = useRef<{request:number; timer:number} | undefined>(undefined)
+  const activity = useRef(0)
+  const safeActivity = useRef(0)
+  const modified = useRef(false)
+  const pending = useRef<{request:number; timer:number; activity:number} | undefined>(undefined)
   const available = canStartOffice() && self.crossOriginIsolated && typeof SharedArrayBuffer === 'function'
   const exceedsLimit = initial.version.size > Math.min(browserLimit,maxBytes)
   const receivedRevision = useEffectEvent(onSaved)
-  const reportPending = useEffectEvent(onPending)
+  const reportStatus = useEffectEvent(onStatus)
   const saveFromFrame = useEffectEvent(() => save())
+  const releaseIfIdle = useEffectEvent(() => {
+    if (!visible && !dirty && !saving && !modified.current && activity.current === safeActivity.current) onIdle()
+  })
 
   useEffect(()=>{
-    reportPending(dirty || saving)
-    return () => reportPending(false)
-  },[dirty,saving])
+    reportStatus(saving ? 'saving' : dirty ? saveError ? 'failed' : 'unsaved' : 'saved')
+  },[dirty,saving,saveError])
+
+  useEffect(()=>{
+    if (visible || dirty || saving) return
+    const timer = window.setTimeout(releaseIfIdle,backgroundGrace)
+    return () => window.clearTimeout(timer)
+  },[visible,dirty,saving])
 
   useEffect(()=>{
     if (!available || exceedsLimit) return
@@ -66,8 +80,11 @@ export default function OfficeEditor({source,mime,maxBytes,onSaved,onPending}: {
       } else if (message.type === 'office:opened') {
         window.clearTimeout(startupTimer)
         setReady(true)
+      } else if (message.type === 'office:activity') {
+        activity.current++
       } else if (message.type === 'office:modified') {
         generation = message.generation
+        modified.current = true
         setDirty(true)
         setSaved(false)
         setInputError(false)
@@ -94,6 +111,8 @@ export default function OfficeEditor({source,mime,maxBytes,onSaved,onPending}: {
           receivedRevision(result)
           setUnsaved(undefined)
           if (message.generation === generation) {
+            modified.current = false
+            if (operation.activity === activity.current) safeActivity.current = operation.activity
             setDirty(false)
             setSaved(true)
           }
@@ -122,7 +141,8 @@ export default function OfficeEditor({source,mime,maxBytes,onSaved,onPending}: {
       setSaving(false)
       setSaveError('localTimeout')
     },wait)
-    pending.current = {request,timer}
+    pending.current = {request,timer,activity:activity.current}
+    onStatus('saving')
     setSaveError(undefined)
     setInputError(false)
     setSaving(true)
@@ -158,6 +178,9 @@ export default function OfficeEditor({source,mime,maxBytes,onSaved,onPending}: {
     setDirty(false)
     setSaved(false)
     setUnsaved(undefined)
+    modified.current = false
+    activity.current = 0
+    safeActivity.current = 0
     revision.current = source.version.id
     setInitial(source)
     setAttempt(value=>value+1)
@@ -173,8 +196,8 @@ export default function OfficeEditor({source,mime,maxBytes,onSaved,onPending}: {
     </div>
     <Alert code={startupError ?? saveError ?? (inputError ? 'officeInput' : undefined)} />
     {startupError ? <button onClick={retry}>{t('retry')}</button> : !ready && <Loading />}
-    <div className="office-frame" data-ready={ready} data-modified={dirty} hidden={!!startupError}>
-      {!startupError && <iframe key={attempt} ref={frame} title={t('editor.editOffice')} src={__GODOCS_ENGINES__.officeEditorFrame}
+    <div className="office-frame" data-ready={ready} data-modified={dirty} hidden={!!startupError && !dirty}>
+      {(!startupError || dirty) && <iframe key={attempt} ref={frame} title={t('editor.editOffice')} src={__GODOCS_ENGINES__.officeEditorFrame}
         sandbox="allow-same-origin allow-scripts" allow="clipboard-read; clipboard-write" />}
     </div>
   </div>

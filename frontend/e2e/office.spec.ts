@@ -74,12 +74,16 @@ const formats = [
   {
     ext:'pptx', file:'slides.pptx', part:'ppt/slides/slide1.xml',
     async edit(page:Page,canvas:Locator) {
-      // Enter the first slide's title text in the drawing area.
-      await canvas.dblclick({position:{x:565,y:240}})
-      await page.keyboard.press('End')
-      await page.keyboard.press('Space')
-      await page.keyboard.type(marker)
-      await page.keyboard.press('Escape')
+      // The slide is resized after Impress shows the thumbnails on the left.
+      await expect(async()=>{
+        const bounds = await canvas.boundingBox()
+        await canvas.dblclick({position:{x:Math.round(bounds!.width*.395),y:Math.round(bounds!.height*.398)}})
+        await page.keyboard.press('End')
+        await page.keyboard.press('Space')
+        await page.keyboard.type(marker)
+        await page.keyboard.press('Escape')
+        await expect(page.locator('.office-frame')).toHaveAttribute('data-modified','true',{timeout:900})
+      }).toPass({timeout:12000})
     },
     verify(xml:string) {expect(xml).toContain(marker)},
   },
@@ -107,6 +111,7 @@ for (const format of formats) {
     const workspace = page.locator('.office-frame')
     const canvas = page.frameLocator('.office-frame iframe').locator('#qtcanvas')
     await page.goto('/editor/'+id)
+    expect(await page.evaluate(()=>crossOriginIsolated)).toBe(true)
     await Promise.all([
       page.waitForURL('**/office-editor/'+id),
       page.getByRole('link',{name:'Edit',exact:true}).click(),
@@ -116,6 +121,27 @@ for (const format of formats) {
     await expect.poll(async()=>(await canvas.screenshot()).length,{timeout:15_000}).toBeGreaterThan(15_000)
     await format.edit(page,canvas)
     await expect(workspace).toHaveAttribute('data-modified','true')
+    if (format.ext==='docx' && !process.env.GODOCS_E2E_SAVED_OFFICE) {
+      const instance = await workspace.locator('iframe').elementHandle()
+      await canvas.evaluate(node=>node.setAttribute('data-session-proof','same'))
+      const tab = page.getByRole('tab',{name:/^Office-save-.*\.docx$/})
+      await page.getByRole('button',{name:'Launcher',exact:true}).click()
+      await expect(page.getByRole('heading',{name:'Document workspace'})).toBeVisible()
+      await tab.click({button:'right'})
+      await page.getByRole('menuitem',{name:'Split right'}).click()
+      await expect(page.getByRole('tablist')).toHaveCount(2)
+      expect(await instance!.evaluate(node=>node.isConnected)).toBe(true)
+      await expect(canvas).toHaveAttribute('data-session-proof','same')
+      await expect(workspace).toHaveAttribute('data-modified','true')
+      await page.getByRole('button',{name:/^Close Office-save-.*\.docx$/}).click()
+      await expect(page.getByRole('dialog',{name:'Unsaved documents'})).toBeVisible()
+      await page.getByRole('button',{name:'Cancel',exact:true}).click()
+      await tab.click({button:'right'})
+      await page.getByRole('menuitem',{name:'Move to pane 1'}).click()
+      await page.getByRole('button',{name:'Pane actions'}).last().click()
+      await page.getByRole('menuitem',{name:'Close empty pane'}).click()
+      await page.frameLocator('.office-frame iframe').locator('#writer-input').focus()
+    }
     const saving = page.waitForResponse(response=>new URL(response.url()).pathname===resource+'/office' &&
       response.request().method()==='PUT',{timeout:30_000})
     if (format.ext === 'docx') await page.keyboard.press('Control+s')

@@ -20,6 +20,7 @@ import (
 	"strconv"
 	"strings"
 	"testing"
+	"testing/fstest"
 	"time"
 
 	"github.com/MARETU01/godocs/internal/config"
@@ -177,6 +178,82 @@ func TestDocumentLifecycleAndAuthorization(t *testing.T) {
 	result := decodeResponse[struct{ Items []model.Document }](t, list)
 	if len(result.Items) != 2 {
 		t.Fatalf("unexpected folder after restart: %s", list)
+	}
+}
+
+func TestFolderCopyAndRecursiveDelete(t *testing.T) {
+	a, stop := testApp(t, t.TempDir(), "")
+	defer stop()
+	root := decodeResponse[model.Document](t, a.json("POST", "/documents", map[string]string{"name": "Research", "kind": "folder"}, 201, nil))
+	a.json("POST", "/documents", map[string]string{"name": "Nested", "folder": "Research", "kind": "folder"}, 201, nil)
+	file := a.upload("Notes.txt", []byte("Original"))
+	a.json("PATCH", "/documents/"+file.ID, map[string]string{"name": file.Name, "folder": "Research/Nested"}, 200, nil)
+	a.request("PUT", "/documents/"+file.ID+"/content", []byte("Current"), "text/plain", 200, map[string]string{"If-Match": `"` + file.Version.ID + `"`})
+	a.json("POST", "/documents/"+root.ID+"/copy", map[string]string{"name": "Invalid", "folder": "Research/Nested"}, 400, nil)
+	copy := decodeResponse[model.Document](t, a.json("POST", "/documents/"+root.ID+"/copy", map[string]string{"name": "Backup"}, 201, nil))
+	if copy.ID == root.ID {
+		t.Fatal("folder copy reused the source identity")
+	}
+	data, _ := a.request("GET", "/documents?folder=Backup/Nested", nil, "", 200, nil)
+	rows := decodeResponse[struct{ Items []model.Document }](t, data).Items
+	if len(rows) != 1 || rows[0].ID == file.ID {
+		t.Fatalf("unexpected subtree copy: %s", data)
+	}
+	clone := "/documents/" + rows[0].ID
+	history, _ := a.request("GET", clone+"/versions", nil, "", 200, nil)
+	if len(decodeResponse[[]model.Version](t, history)) != 1 {
+		t.Fatalf("a folder copy needs its own initial version: %s", history)
+	}
+	a.request("DELETE", "/documents/"+root.ID, nil, "", 409, nil)
+	a.request("DELETE", "/documents/"+root.ID+"?recursive=true", nil, "", 204, nil)
+	a.request("GET", "/documents/"+file.ID, nil, "", 404, nil)
+	data, _ = a.request("GET", clone+"/content", nil, "", 200, nil)
+	if string(data) != "Current" {
+		t.Fatalf("removing the source changed the copy: %q", data)
+	}
+}
+
+func TestWorkspaceIsolationOnHTTPS(t *testing.T) {
+	h := handler.Handler{Log: slog.New(slog.DiscardHandler)}
+	assets := fstest.MapFS{
+		"index.html":                               {Data: []byte("<html>Workspace</html>")},
+		"assets/zetaoffice-test/index.html":        {Data: []byte("<html>Office</html>")},
+		"assets/libreoffice-wasm-test/engine.html": {Data: []byte("<html>Conversion</html>")},
+		"assets/worker-test.mjs":                   {Data: []byte("self.onmessage = () => {};")},
+	}
+	server := httptest.NewTLSServer(Setup(h, config.Settings{}, assets))
+	defer server.Close()
+	for _, route := range []string{"/", "/documents", "/convert", "/editor/abc", "/office-editor/abc",
+		"/assets/zetaoffice-test/index.html", "/assets/libreoffice-wasm-test/engine.html"} {
+		t.Run(route, func(t *testing.T) {
+			resp, err := server.Client().Get(server.URL + route)
+			if err != nil {
+				t.Fatal(err)
+			}
+			defer resp.Body.Close()
+			header := resp.Header
+			if resp.StatusCode != 200 || header.Get("Cross-Origin-Opener-Policy") != "same-origin" ||
+				header.Get("Cross-Origin-Embedder-Policy") != "require-corp" || header.Get("Cross-Origin-Resource-Policy") != "same-origin" ||
+				header.Get("Strict-Transport-Security") == "" {
+				t.Fatalf("missing workspace isolation over HTTPS: %d, %v", resp.StatusCode, header)
+			}
+			framing := "DENY"
+			if strings.HasPrefix(route, "/assets/") {
+				framing = "SAMEORIGIN"
+			}
+			if header.Get("X-Frame-Options") != framing || !strings.Contains(header.Get("Content-Security-Policy"), "frame-ancestors") {
+				t.Fatalf("unexpected frame policy: %v", header)
+			}
+		})
+	}
+	worker, err := server.Client().Head(server.URL + "/assets/worker-test.mjs?coep=1")
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer worker.Body.Close()
+	if worker.StatusCode != 200 || worker.Header.Get("Cross-Origin-Embedder-Policy") != "require-corp" ||
+		!strings.Contains(worker.Header.Get("Content-Security-Policy"), "wasm-unsafe-eval") {
+		t.Fatalf("worker response cannot run under workspace isolation: %d, %v", worker.StatusCode, worker.Header)
 	}
 }
 

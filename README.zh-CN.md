@@ -25,7 +25,7 @@ docker compose up -d --build --wait
 ## 功能
 
 - 使用内置浏览器编辑器创建、预览、编辑和保存 DOCX、XLSX、PPTX。用 PDF.js 阅读 PDF，直接编辑 Markdown 和纯文本。
-- 整理文件夹、上传和下载文档、查看和恢复历史版本。
+- 在文件树中整理目录，使用多标签和分屏编辑，并查看或恢复历史版本。[工作台操作](frontend/README.zh-CN.md)
 - Docker 与 `make build` 提供相同的内置引擎。浏览器支持时可在本机使用 LibreOffice 和 Pandoc WebAssembly、PDF 工具和中英文 OCR。
 - PDF 转 Word 支持可编辑版式、整页图片和纯文本三种模式。
 

@@ -5,13 +5,13 @@ import { useTranslation } from 'react-i18next'
 import { Link, useNavigate, useSearchParams } from 'react-router'
 import { Alert, CloseableDialog, FileIcon, Loading } from '../components/common'
 import { useWorkspace } from '../contexts/workspace'
-import { bytes, documentURL, documents, errorCode, http } from '../services/api'
+import { bytes, copyDocument, createDocument, deleteDocument, documentURL, documents, errorCode, updateDocumentLocation } from '../services/api'
 import type { Document, Page } from '../services/api'
 
 type Action = 'create' | 'folder' | 'move' | 'copy' | 'delete'
 const pageSize = 30
 
-export default function Documents() {
+export default function Documents({onChanged,canDelete,onDelete}: {onChanged:(doc:Document,previous?:Document)=>void;canDelete:(id:string)=>boolean;onDelete:(id:string)=>void}) {
   const { t, i18n } = useTranslation()
   const navigate = useNavigate()
   const [params, setParams] = useSearchParams()
@@ -99,24 +99,25 @@ export default function Documents() {
       switch (action.kind) {
         case 'create': {
           const fileName = name.trim().toLowerCase().endsWith('.' + createFormat) ? name.trim() : name.trim() + '.' + createFormat
-          const {data: made} = await http.post<Document>('/documents', {name: fileName, folder, kind:'file'})
+          const made = await createDocument(fileName,folder,'file')
           void navigate('/editor/' + made.id)
           break
         }
         case 'folder':
-          await http.post('/documents', {name: name.trim(), folder, kind:'folder'})
+          await createDocument(name.trim(),folder,'folder')
           break
         case 'move':
-          if (doc) await http.patch('/documents/' + doc.id, {name:name.trim(), folder:target.trim()})
+          if (doc) onChanged(await updateDocumentLocation(doc.id,name.trim(),target.trim()),doc)
           break
         case 'copy':
-          if (doc) await http.post('/documents/' + doc.id + '/copy', {name:name.trim(), folder:target.trim()})
+          if (doc) await copyDocument(doc.id,name.trim(),target.trim())
           break
         case 'delete': {
           const ids = doc ? [doc.id] : selected
+          if (ids.some(id=>!canDelete(id))) {setFormError('unsaved');return}
           const failed: string[] = []
           for (const id of ids) {
-            try { await http.delete('/documents/' + id) }
+            try { await deleteDocument(id);onDelete(id) }
             catch (cause) { failed.push(id); setFormError(errorCode(cause)) }
           }
           setSelected(all => all.filter(id => !ids.includes(id) || failed.includes(id)))

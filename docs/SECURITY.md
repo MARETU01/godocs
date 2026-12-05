@@ -13,7 +13,7 @@ GoDocs 面向一个可信工作区。站点密码授予整个工作区权限。�
 - HTTP cookies are `HttpOnly` and `SameSite=Strict`, and are Secure on TLS. Authenticated APIs cover downloads and task results. Office saves check the browser origin and exact revision, then apply the upload format and size validation.
 - GoDocs supplies no default cloud conversion, telemetry or analytics. Linux CLI processes use a separate workspace, a restricted environment, Landlock, seccomp, time and process limits. Use an isolated host or container when enabling local CLI engines for untrusted files. Native Windows/macOS CLI execution depends on host isolation for filesystem and network restrictions.
 - Keep the process and engine images updated. Configure external volume quotas and monitor disk availability. Document format checks and parser limits reduce exposure to malformed documents. Format validation has separate policies for legacy binary files, XML packages and PDF parsing.
-- A browser draft can contain unpublished text on the device that created it. Do not rely on a shared workstation to retain private draft text.
+- Browser storage retains the workbench layout, open document names and folder identifiers. Local text drafts can contain unpublished content. Clear site data after using a shared workstation.
 
 The editor uses a temporary WebAssembly filesystem, forbids document macro execution and automatic document updates, and allows network requests only to the GoDocs origin through CSP. Keep the browser and embedded engine up to date.
 

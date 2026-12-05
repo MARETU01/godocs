@@ -59,7 +59,7 @@ export async function detectProviders(signal: AbortSignal): Promise<ResourceStat
 
 export function mergeProviders(caps: Capabilities, detected: ResourceStates | undefined): Capabilities {
   const editor = caps.editorProvider
-  const canEdit = canStartOffice()
+  const canEdit = canStartOffice() && window.crossOriginIsolated && typeof SharedArrayBuffer === 'function'
   return {...caps, editorProvider: editor && {...editor,version:__GODOCS_ENGINES__.editorVersion,
     available:canEdit,unavailableReason:canEdit ? undefined : 'browserIncompatible'}, operations:caps.operations.map(op => ({
     ...op, providers:op.providers.map(provider => {

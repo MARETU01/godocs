@@ -132,7 +132,11 @@ func (h Handler) Copy(c *gin.Context) {
 }
 
 func (h Handler) Delete(c *gin.Context) {
-	if err := h.Documents.Delete(c.Param("id")); err != nil {
+	remove := h.Documents.Delete
+	if c.Query("recursive") == "true" {
+		remove = h.Documents.DeleteTree
+	}
+	if err := remove(c.Param("id")); err != nil {
 		h.fail(c, err)
 		return
 	}

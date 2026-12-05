@@ -37,6 +37,10 @@ export default function Tools({mode}: {mode: Mode}) {
   const formats=provider?.inputs ?? selected?.inputs ?? []
   const languages=local ? browserLanguages : caps?.ocrLanguages ?? []
   const loaded = useMemo(() => new Map(catalog.map(doc => [doc.id, doc])),[catalog])
+  const requested = params.get('document')
+  useEffect(()=>{
+    if (requested) setSelection([requested])
+  },[requested])
 
   useEffect(() => {
     const control = new AbortController()

@@ -25,7 +25,7 @@ For a standalone installation, use the Windows, Linux or macOS archive for your 
 ## Features
 
 - Create, preview, edit and save DOCX, XLSX and PPTX with the bundled browser editor. Read PDFs with PDF.js and edit Markdown and plain text in the workspace.
-- Organize folders, upload and download documents, and restore earlier versions.
+- Organize folders in the file tree, work in tabbed and split editors, and restore earlier versions. [Workbench controls](frontend/README.md)
 - Convert with the same built-in engines in Docker and `make build`. Use LibreOffice and Pandoc WebAssembly, PDF tools, and English and Simplified Chinese OCR in the browser where supported.
 - Convert PDF to Word in editable layout, page image or plain text mode.
 

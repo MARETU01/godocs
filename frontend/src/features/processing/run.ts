@@ -4,7 +4,8 @@ import { archive, checkOutput, textBytes, word } from './files'
 import { MAX_FILES, MAX_INPUT, MAX_OUTPUT, MAX_TEXT, MAX_TOTAL_INPUT } from './limits'
 import { OCR } from './ocr'
 import type { Report } from './ocr'
-import { EngineWorker } from './worker-client'
+import { EngineWorker, isolatedWorkerURL } from './worker-client'
+import pandocWorker from './pandoc.worker.ts?worker&url'
 import { canvasFor, encodeCanvas } from './canvas'
 
 export interface PinnedInput {
@@ -67,7 +68,7 @@ export async function runBrowser(run: BrowserRun, jobSignal: AbortSignal, report
       let initialization: Promise<unknown> | undefined
       if (request.providerId === 'pandoc-wasm' && !pandoc) {
         report('localInitializing')
-        pandoc = new EngineWorker(new Worker(new URL('./pandoc.worker.ts',import.meta.url),{type:'module'}),signal)
+        pandoc = new EngineWorker(new Worker(isolatedWorkerURL(pandocWorker),{type:'module'}),signal)
         initialization = pandoc.call('initialize', {})
       }
       const [data] = await Promise.all([revisionBytes(input,signal),initialization])

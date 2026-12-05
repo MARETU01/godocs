@@ -13,8 +13,8 @@ Business routes use `/api/v1`. JSON errors carry `code`, `message`, and `request
 | `POST /documents` | `{name,folder,kind}` where kind is `file` or `folder`. Returns 201. |
 | `POST /uploads?name=…&folder=…&parents=true` | Raw file body. Parent creation is optional. Returns 201. |
 | `GET /documents/:id` | Metadata and current version |
-| `PATCH /documents/:id`, `POST /documents/:id/copy` | `{name,folder}`. Copy is for files. |
-| `DELETE /documents/:id` | Delete the file and its version references or an empty folder |
+| `PATCH /documents/:id`, `POST /documents/:id/copy` | `{name,folder}`. Copy creates fresh document IDs and one initial version per copied file, including descendants of a copied folder. |
+| `DELETE /documents/:id` | Delete a file or an empty folder. Pass `recursive=true` to delete a folder, its descendants and their version references together. |
 | `POST /documents/:id/opened` | Track recent documents |
 | `GET /documents/:id/content`, `PUT /documents/:id/content` | UTF-8 text and ETag. PUT accepts `text/plain` for Markdown, TXT and CSV, and requires `If-Match`. CSV writes are checked for valid quoting. |
 | `GET /documents/:id/preview`, `GET /documents/:id/download` | Inline safe preview or attachment. Supports Range and ETags. |
