@@ -10,9 +10,7 @@ import (
 	"net"
 	"net/http"
 	"os"
-	"os/exec"
 	"os/signal"
-	"runtime"
 	"strings"
 	"syscall"
 	"time"
@@ -37,6 +35,7 @@ func main() {
 	}
 	path := flag.String("config", "config/config.yaml", "path to the GoDocs YAML configuration")
 	probe := flag.Bool("healthcheck", false, "check the configured local HTTP or HTTPS endpoint")
+	open := flag.Bool("open", false, "override open_browser for builds with the embedded frontend")
 	flag.Parse()
 	if *probe {
 		if err := healthcheck(context.Background(), *path); err != nil {
@@ -47,16 +46,25 @@ func main() {
 	}
 	ctx, stop := signal.NotifyContext(context.Background(), os.Interrupt, syscall.SIGTERM)
 	defer stop()
-	if err := run(ctx, *path); err != nil {
+	var openOverride *bool
+	flag.Visit(func(f *flag.Flag) {
+		if f.Name == "open" {
+			openOverride = open
+		}
+	})
+	if err := run(ctx, *path, openOverride); err != nil {
 		slog.Error("startup or server failed", "error", err)
 		os.Exit(1)
 	}
 }
 
-func run(ctx context.Context, file string) error {
+func run(ctx context.Context, file string, openOverride *bool) error {
 	s, err := config.Load(file)
 	if err != nil {
 		return err
+	}
+	if openOverride != nil {
+		s.OpenBrowser = *openOverride
 	}
 	var certificate tls.Certificate
 	if s.TLSCert != "" {
@@ -119,6 +127,15 @@ func run(ctx context.Context, file string) error {
 		})
 		go func() { finished <- quic.Serve(udp) }()
 	}
+	browserCtx, stopBrowser := context.WithCancel(ctx)
+	defer stopBrowser()
+	if s.OpenBrowser && assets != nil {
+		if command := browserCommand(browserURL(s)); command != nil {
+			ready := make(chan struct{})
+			listener = &readyListener{Listener: listener, ready: ready}
+			go openBrowserWhenReady(browserCtx, ready, log, command)
+		}
+	}
 	go func() {
 		if server.TLSConfig != nil {
 			finished <- server.ServeTLS(listener, "", "")
@@ -127,15 +144,11 @@ func run(ctx context.Context, file string) error {
 		finished <- server.Serve(listener)
 	}()
 	log.Info("GoDocs listening", "address", s.Address(), "embedded", assets != nil, "http3", s.HTTP3)
-	if s.OpenBrowser && assets != nil {
-		if err := browser(s); err != nil {
-			log.Warn("could not open browser")
-		}
-	}
 	select {
 	case err = <-finished:
 	case <-ctx.Done():
 	}
+	stopBrowser()
 	shutdown, cancel := context.WithTimeout(context.Background(), 12*time.Second)
 	defer cancel()
 	if quic != nil {
@@ -155,33 +168,4 @@ func run(ctx context.Context, file string) error {
 		return nil
 	}
 	return err
-}
-
-func browser(s config.Settings) error {
-	target := s.PublicOrigin
-	if target == "" {
-		host := s.Host
-		if host == "0.0.0.0" || host == "::" {
-			host = "127.0.0.1"
-		}
-		scheme := "http"
-		if s.TLSCert != "" {
-			scheme = "https"
-		}
-		target = scheme + "://" + net.JoinHostPort(host, fmt.Sprint(s.Port))
-	}
-	var command *exec.Cmd
-	switch runtime.GOOS {
-	case "windows":
-		command = exec.Command("rundll32.exe", "url.dll,FileProtocolHandler", target)
-	case "darwin":
-		command = exec.Command("open", target)
-	default:
-		command = exec.Command("xdg-open", target)
-	}
-	if err := command.Start(); err != nil {
-		return err
-	}
-	go func() { _ = command.Wait() }()
-	return nil
 }

@@ -56,7 +56,7 @@ func (s Settings) Status() Status {
 }
 
 func Load(path string) (Settings, error) {
-	s := Settings{Host: "127.0.0.1", Port: 9816, DataDir: "data", LogLevel: "info", MaxUploadMiB: 64, Workers: 2, QueueSize: 50, TaskTimeoutSeconds: 180, ResultHours: 48, KeepVersions: 30, OCRLanguages: "eng"}
+	s := Settings{Host: "127.0.0.1", Port: 9816, DataDir: "data", LogLevel: "info", MaxUploadMiB: 64, Workers: 2, QueueSize: 50, TaskTimeoutSeconds: 180, ResultHours: 48, KeepVersions: 30, OpenBrowser: true, OCRLanguages: "eng"}
 	b, err := os.ReadFile(path)
 	if err == nil {
 		if err := yaml.UnmarshalWithOptions(b, &s, yaml.Strict()); err != nil {

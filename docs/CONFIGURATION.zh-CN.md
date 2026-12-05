@@ -18,7 +18,8 @@
 | `public_origin` | `PUBLIC_ORIGIN` | 浏览器完整 Origin，HTTPS 反代时使用 |
 | `trusted_proxies` | `TRUSTED_PROXIES` | 默认空。可填逗号分隔的直接相连的可信 IP 或 CIDR |
 | `tls_cert`, `tls_key`, `http3` | `TLS_CERT`, `TLS_KEY`, `HTTP3` | PEM 文件路径。HTTP/3 绑定同端口 UDP |
-| `open_browser`, `auto_engines` | `OPEN_BROWSER`, `AUTO_ENGINES` | 默认都关闭。可启用 CLI 自动发现以搜索 `PATH` |
+| `open_browser` | `OPEN_BROWSER` | 内嵌前端的版本默认开启。Docker 镜像设置 `GODOCS_OPEN_BROWSER=false`。 |
+| `auto_engines` | `AUTO_ENGINES` | 默认关闭。开启后在 `PATH` 中自动查找未配置的 CLI 引擎。 |
 | `libreoffice`, `pandoc` | `LIBREOFFICE`, `PANDOC` | 可执行文件名或绝对路径 |
 | `pdftotext`, `pdftoppm`, `tesseract` | `PDFTOTEXT`, `PDFTOPPM`, `TESSERACT` | 可执行文件名或绝对路径 |
 | `ocr_languages` | `OCR_LANGUAGES` | 已配置的服务端 OCR 默认使用 `eng`，多个语言代码以 `+` 分隔 |
@@ -30,3 +31,9 @@ Compose 使用 `GODOCS_BIND_ADDRESS`（127.0.0.1）和 `GODOCS_HOST_PORT`（9816
 数据卷需支持硬链接和排他锁，临时目录在数据卷下的 `temp`。文本编辑上限 4 MiB，转换任务最多 16 个输入，合计输入和输出各限 256 MiB。Linux CLI 需 seccomp 和 Landlock ABI 3 或更新版本。Windows 可指定包括 `soffice.com` 在内的 CLI 路径并使用 Job Object 资源限制，开发部署的网络和文件系统隔离由运行环境提供。
 
 浏览器 Pandoc、LibreOffice 与 OCR 支持本机运行，浏览器引擎资源和中英文 OCR 模型独立于 CLI 配置。[格式支持](FORMATS.zh-CN.md)
+
+## 启动时打开浏览器
+
+独立可执行文件会在 HTTP 或 HTTPS 就绪后打开系统默认浏览器。配置了 `public_origin` 时打开该地址，否则使用配置的协议、主机和端口。通配监听地址会换成本机回环地址。Linux 桌面支持 X11 和 Wayland 会话。
+
+单次运行可加 `-open` 开启，或加 `-open=false` 关闭。命令行参数优先于 YAML 和 `GODOCS_OPEN_BROWSER`。已有配置中的 `open_browser: false` 仍会关闭自动打开。

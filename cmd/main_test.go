@@ -58,7 +58,7 @@ func TestTLSAndHTTP3(t *testing.T) {
 	ctx, cancel := context.WithTimeout(t.Context(), 12*time.Second)
 	defer cancel()
 	done := make(chan error, 1)
-	go func() { done <- run(ctx, "config/config.yaml") }()
+	go func() { done <- run(ctx, "config/config.yaml", nil) }()
 	defer func() {
 		cancel()
 		select {

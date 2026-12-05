@@ -40,3 +40,32 @@ func TestDeploymentConfiguration(t *testing.T) {
 		})
 	}
 }
+
+func TestOpenBrowserConfiguration(t *testing.T) {
+	for _, item := range []struct {
+		name, env, yaml string
+		want            bool
+	}{
+		{"default", "", "{}", true},
+		{"yaml", "", "open_browser: false", false},
+		{"env-enables", "true", "open_browser: false", true},
+		{"env-disables", "false", "open_browser: true", false},
+	} {
+		t.Run(item.name, func(t *testing.T) {
+			file := filepath.Join(t.TempDir(), "settings.yaml")
+			if err := os.WriteFile(file, []byte(item.yaml+"\n"), 0600); err != nil {
+				t.Fatal(err)
+			}
+			t.Setenv("GODOCS_OPEN_BROWSER", item.env)
+			if item.env == "" {
+				if err := os.Unsetenv("GODOCS_OPEN_BROWSER"); err != nil {
+					t.Fatal(err)
+				}
+			}
+			s, err := Load(file)
+			if err != nil || s.OpenBrowser != item.want {
+				t.Fatalf("open_browser = %t, want %t, error: %v", s.OpenBrowser, item.want, err)
+			}
+		})
+	}
+}
