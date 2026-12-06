@@ -16,7 +16,12 @@ GoDocs 是一个可自行部署的浏览器文档工作台。你可以**在线�
 
 ### 目标用户
 
-GoDocs 面向经常处理中英文课程资料、撰写报告或准备小组汇报的大学生。例如，一门双语课程要求提交 PDF，学生需要先修改 Word 报告里的英文标题和中文正文，再导出提交版，同时保留可继续编辑的 Word 稿。
+GoDocs 的核心目标用户是大学生，尤其是有以下需求的同学。
+
+- **需要整理课程资料的学生。** 整理教师课件、PDF 教材、扫描讲义和课堂截图，摘录重点并做成自己的复习笔记。
+- **具有中英双语学习需求的学生。** 在双语教学环境中阅读英文教材，整理英文专业术语与中文解释，并提取双语海报中的信息。
+- **需要撰写论文和课程作业的学生。** 阅读参考资料、摘录文字、编辑 Word 稿件、整理数据，并按课程要求转换提交格式。
+- **参加社团活动和小组项目的学生。** 整理活动海报、编辑策划书和报名表格、准备汇报 PPT，并管理小组共用的文档。
 
 ### 实际问题
 
@@ -54,7 +59,12 @@ GoDocs is a self-hosted document workbench. You can **edit Word (DOCX), Excel (X
 
 ### Target users
 
-GoDocs is for university students who work with Chinese and English course materials, write reports, or prepare group presentations. In a bilingual course that requires PDF submissions, for example, a student may need to revise a Word report with an English heading and Chinese body text, then submit a PDF while keeping the editable draft.
+GoDocs is designed primarily for university students with four common needs.
+
+- **Students organizing course materials.** They need to pull key points from lecture slides, PDF textbooks, scanned handouts, and classroom screenshots and turn them into study notes.
+- **Students learning in Chinese and English.** In bilingual courses, they need to read English textbooks, organize English technical terms alongside Chinese explanations, and extract information from bilingual posters.
+- **Students writing papers and completing assignments.** They need to read and excerpt source materials, edit Word drafts, organize data, and convert their work to the required submission format.
+- **Students taking part in clubs and group projects.** They need to organize event posters, edit proposals and registration forms, prepare PowerPoint presentations, and manage documents their group uses.
 
 ### Problem
 
