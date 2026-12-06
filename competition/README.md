@@ -88,6 +88,11 @@ GoDocs 的核心目标用户是大学生，尤其是有以下需求的同学。
 - **改进工作台。** 参考 JupyterLab 的标签页与分屏交互，将页面式界面重构为多标签文档工作台。新增标签拖拽和固定功能，浏览器会记住分屏布局，切换标签时保留正在编辑的内容。 [多标签与分屏工作台](https://github.com/MARETU01/godocs/pull/17)
 - **改进价值。** 学生可以在一侧查阅课程资料，在另一侧编辑笔记或报告，同时打开转换工具，减少为对照内容而反复重新打开文档的操作。
 
+#### 用户 C · 多人实时协作
+
+- **反馈。** 希望加入类似腾讯文档或 WPS 在线文档的多人实时协作功能，让小组成员能同时编辑同一份文档，并实时看到彼此的修改，用于小组作业和协同办公。
+- **状态。** 待改进。
+
 ## English
 
 GoDocs is a self-hosted document workbench. You can **edit Word (DOCX), Excel (XLSX), and PowerPoint (PPTX) files in the browser** and save changes in their original formats. In the same workspace, you can **export Word, Excel, and PowerPoint files to PDF, convert PDF to Word, or convert between Markdown and Word**.
@@ -165,3 +170,8 @@ Course papers and group reports can accumulate first drafts, revisions, and mult
 - **Conversion changes.** Updated the conversion workflow to load the source file while Pandoc initializes and reuse Office PDF previews for the same document revision. After finding a WebKit compatibility issue during this work, restored on-demand startup for the browser's LibreOffice engine when a conversion begins. [Loading and preview improvements](https://github.com/MARETU01/godocs/pull/14) · [WebKit startup change](https://github.com/MARETU01/godocs/pull/15)
 - **Workspace changes.** Used JupyterLab's tabs and split panes as a reference when redesigning the workspace. Students can now drag and pin tabs. The browser remembers the pane layout and keeps edits in progress when switching tabs. [Tabbed workspace and split panes](https://github.com/MARETU01/godocs/pull/17)
 - **Benefit.** Students can read course materials in one pane, edit notes or reports in another, and keep conversion tools open without repeatedly reopening documents to compare them.
+
+#### User C · Real-time collaboration
+
+- **Feedback.** The user asked for real-time collaboration like Tencent Docs or WPS's online document editor. Group members want to edit the same document at the same time and see one another's changes as they happen, for group assignments and shared office work.
+- **Status.** Open feature request.
