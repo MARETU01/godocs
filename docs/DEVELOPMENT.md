@@ -1,37 +1,86 @@
 # Development
 
-[简体中文](DEVELOPMENT.zh-CN.md)
+English | [简体中文](DEVELOPMENT.zh-CN.md)
 
-Install Go 1.27.4, Node.js 26.14.0 and npm 11.21.3, pinned by the repository version files and frontend manifest. Use GNU Make on Linux, macOS or Windows Git Bash. In PowerShell use `node scripts/build.mjs build` and `node scripts/dev.mjs` (after `node scripts/build.mjs deps`) when Make is unavailable.
+[Documentation index](README.md) · [Project README](../README.md)
+
+## Requirements
+
+| Tool | Version or use |
+| --- | --- |
+| Go | 1.27.4, pinned in [`.go-version`](../.go-version) and [`go.mod`](../go.mod) |
+| Node.js | 26.14.0, pinned in [`.nvmrc`](../.nvmrc) and the frontend manifest |
+| npm | 11.21.3, pinned in [`frontend/package.json`](../frontend/package.json) |
+| GNU Make and POSIX shell | Run recipes in a POSIX shell, such as Git Bash on Windows |
+| Additional tools | A C compiler for the race detector, Playwright browsers for E2E, Docker for container verification, and Python 3 for release packaging |
+
+Run commands from the repository root unless stated otherwise. The checked-in npm lockfile controls dependency versions.
+
+## Build and Run
 
 ```sh
 make install
-make dev
-make -j2 build check
+make build
+cd release
+./godocs
 ```
 
-`make backend` runs Go in development mode; `make frontend` runs Vite separately. Vite proxies the API to `http://127.0.0.1:9816` by default; override with `GODOCS_DEV_API_TARGET`. `make` stages the frontend and writes the embedded binary under `release/` with its configuration template beside it. It preserves an existing template. Override `GO`, `NODE`, `NPM`, `OUT_DIR` or `OUTPUT` as needed. `OUTPUT` also selects the E2E binary. Default executable suffix follows target `GOOS`. The npm dependency marker lives under `frontend/node_modules` and changes with lockfile, manifest, npm settings and toolchain. Run `make clean` separately. It removes known generated paths and keeps user data, configuration, dependencies and custom outputs.
+Run `.\godocs.exe` in PowerShell on Windows. The executable serves the embedded UI at <http://127.0.0.1:9816> by default. Run it from its output directory to use its sibling `config/config.yaml` and separate runtime data. [Configuration](CONFIGURATION.md)
+
+Use `make dev` to build and supervise the Go backend and Vite together. Alternatively, run `make backend` and `make frontend` in separate terminals. Open the URL printed by Vite. The development backend serves the API, and Vite proxies `/api` to `http://127.0.0.1:9816`. Set `GODOCS_DEV_API_TARGET` to point Vite at another backend.
+
+Without Make, use the Node entry points from PowerShell or another shell.
+
+```powershell
+node scripts/build.mjs build
+node scripts/dev.mjs
+```
+
+When starting development on a fresh checkout without building first, run `node scripts/build.mjs deps` before `node scripts/dev.mjs`.
+
+## Dependencies and Embedded Assets
+
+`make build` prepares dependencies, builds Vite, stages assets for `embedweb`, and produces a binary under `release/`. The first Vite start or production build stages hash-verified browser engines under `frontend/.engines/`. The dependency marker under `frontend/node_modules/` tracks the manifest, lockfile, npm settings, platform, and toolchain. A frontend-only build updates `frontend/dist/`; use the embedded build to refresh the executable.
+
+Set `GO`, `NODE`, `NPM`, `OUT_DIR`, or `OUTPUT` in Make as needed. `OUTPUT` also supplies the binary for Make-driven E2E. The default suffix follows target `GOOS`. The build copies the default config next to the executable when the local config is absent. Run `make clean` separately from builds and tests. It removes known generated files and retains local data, config, dependencies, and custom outputs.
+
+## Checks and Continuous Integration
 
 | Command | Coverage |
 | --- | --- |
-| `make test` | Oxlint, TypeScript, Vitest, and Go test/vet in ordinary and embedweb modes |
-| `make check` | Test, Markdown relative links/anchors, toolchain pin checks and build-tool regression tests |
-| `make test-race` | Go race suites in both modes; requires CGO and a compatible C compiler |
-| `make lint`, `make fmt` | Lint and typecheck or format Go files |
-| `make test-e2e` | Chromium and WebKit against a temporary embedded workspace |
+| `make test` | Frontend build, Oxlint, TypeScript, Vitest, and Go test and vet in ordinary and `embedweb` modes |
+| `make check` | `make test`, documentation checks, and Node tooling tests |
+| `make test-race` | Go race suites in both modes with CGO and a compatible C compiler |
+| `make lint` / `make fmt` | Lint and typecheck, or format Go sources |
+| `make test-e2e` | Playwright in Chromium and WebKit with a disposable embedded workspace |
+| `make test-office` | Live Chromium Office edits and saves |
 
-Install browser dependencies with `npm --prefix frontend exec -- playwright install chromium webkit`; on Linux use `playwright install --with-deps chromium webkit` through the same npm entry point. For screenshots run the Chromium `screenshots.spec.ts` with `GODOCS_CAPTURE_DOCS=1`; it creates synthetic documents.
+CI runs ordinary Go formatting, tests, vet, and build on Linux, Windows, and macOS. The embedded and browser jobs run on Linux. The embedded job checks docs, tooling, race behavior, image tag rules, the Compose archive, and workflows. CI also scans Go and npm dependencies. PR, tag, and manually dispatched runs exercise Compose on Linux amd64 and arm64. See [CI workflow](../.github/workflows/ci.yml) for the exact selection.
 
-Set the executable paths from [Configuration](CONFIGURATION.md), then run `GODOCS_TEST_EXTERNAL=1 go test ./internal/router -run TestExternalConversions -v -count=1`. Fixtures include a DOCX with a table, image and Chinese text, XLSX formulas, a multi-slide PPTX and a scanned PDF. Regenerate with `uv run testdata/generate.py`. For fidelity regressions compare page counts, extracted text, OOXML parts, formulas and rendered pages with matched fonts and engine versions.
+### Targeted Checks
 
-Run `go run golang.org/x/vuln/cmd/govulncheck@v1.10.0 ./...` and `npm --prefix frontend audit` for dependency checks. PowerShell sets environment variables with `$env:NAME = 'value'`. [Frontend guide](../frontend/README.md) · [Release guide](RELEASE.md)
+For a documentation change, install the locked frontend dependencies with `node scripts/build.mjs deps`. Run `node scripts/check-docs.mjs`, `node --test scripts/*.test.mjs`, and `git diff --check`. The checker reuses the frontend's Markdown and HTML parsers. Check command examples and deployment claims against the affected source. Run native or browser tests where they verify a documented behavior. [Repository checks by task](../AGENTS.md#read-and-verify-by-task)
 
-## Test browser processing
+For browser setup and filtered runs, see [Frontend development](../frontend/README.md#browser-workflow-tests). To reproduce the dependency checks, use `go run golang.org/x/vuln/cmd/govulncheck@v1.10.0 ./...` and `npm --prefix frontend audit --audit-level=moderate`.
 
-After the default build, run `npm --prefix frontend run test:e2e -- processing.spec.ts`. It uses real synthetic PDF, PNG and DOCX content. Tests can deny off-origin browser requests while allowing the GoDocs origin. To regenerate the mixed image, set `GODOCS_TEST_CJK_FONT` to an installed CJK font and run the fixture generator.
+## Test Document Engines
 
-The first frontend build or Vite startup stages the pinned browser engine assets in `frontend/.engines`. The preparation script checks SHA-256 on both refreshed and cached files. End-to-end tests use the normal embedded executable and block requests to third-party origins when verifying Pandoc, LibreOffice conversion, and browser Office edits. Run `make test-office` for a live Chromium edit and save against the embedded executable. [Licenses](LICENSES.md)
+### External CLI Engines
 
-The interactive Office build uses a hash-pinned snapshot from ZetaOffice's rolling download endpoint. When refreshing that snapshot, update the asset digests and the recorded source revision together, then verify DOCX, XLSX, and PPTX round trips before updating the bundled version.
+Configure the executable paths, then enable the optional conversion test in a POSIX shell.
 
-Regenerate the synthetic PDF-to-Word fixture with `node testdata/generate-pdf-word.mjs`. Run `npm --prefix frontend run test:e2e -- processing.spec.ts --grep 'PDF layout|PDF Word modes'` against the default build. The layout test checks editable OOXML, mixed-page OCR and selected reference text. The visual test opens each generated DOCX in LibreOffice, checks the page count and compares measured positions with the original PDF. Playwright attaches the DOCX, page comparison and measurements. [Formats](FORMATS.md)
+```sh
+GODOCS_TEST_EXTERNAL=1 go test ./internal/router -run TestExternalConversions -v -count=1
+```
+
+PowerShell uses `$env:GODOCS_TEST_EXTERNAL = '1'` before the Go command. Tests use synthetic DOCX, XLSX, PPTX, and scanned PDF files. Regenerate base fixtures with `uv run testdata/generate.py`. For fidelity work compare pages, OOXML parts, formulas, extracted text, and rendered output with matched fonts and engine versions. [Configuration](CONFIGURATION.md#processing-engines)
+
+### Browser Engines and Office
+
+Build the embedded app, then select the processing suite with `npm --prefix frontend run test:e2e -- processing.spec.ts`. The suite uses real synthetic documents and verifies same-origin operation with requests to other origins blocked where applicable. For a live edit and save, run `make test-office`. The ZetaOffice asset preparation pins the rolling-download snapshot by hash. When replacing it, update the recorded upstream source and verify DOCX, XLSX, and PPTX round trips. [License inputs](LICENSES.md)
+
+Regenerate the PDF-to-Word fixture with `node testdata/generate-pdf-word.mjs`. Run `npm --prefix frontend run test:e2e -- processing.spec.ts --grep 'PDF layout|PDF Word modes'` against the embedded build. Browser tests check editable OOXML and mixed-page OCR. On browsers with JSPI, the fidelity test also opens the result in the bundled LibreOffice converter and compares pagination and positions. [Format matrix](FORMATS.md)
+
+## GitHub Releases
+
+Build-only runs produce archives for inspection. Publishing a version requires the release gates and owner approval. See [Release and verification](RELEASE.md) for the artifact matrix, checksums, Docker Hub settings, and draft review.

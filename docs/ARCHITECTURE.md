@@ -1,36 +1,44 @@
 # Architecture
 
-[简体中文](ARCHITECTURE.zh-CN.md)
+English | [简体中文](ARCHITECTURE.zh-CN.md)
 
-GoDocs follows the GoThrough architecture reviewed at [commit d6344dc](https://github.com/MARETU01/gothrough/tree/d6344dcfb4646dafd86c237ac5adb2f525f6bd4c). The projects share Go and Gin, React and Vite, YAML plus environment settings, an application-level upload queue, revision checks, platform storage locking and build-tagged SPA embedding.
+[Documentation index](README.md) · [Project README](../README.md)
 
-| Path | Responsibility |
+GoDocs pairs a Go/Gin API with a React and TypeScript workbench. The same embedded web app is served by the standalone executable and the Docker image.
+
+## Responsibilities
+
+| Location | Responsibility |
 | --- | --- |
-| `cmd/`, `internal/config/` | Startup, TLS and optional QUIC, validated configuration and shutdown |
-| `internal/router/`, `internal/handler/` | Gin routes, access gate, same-origin admission, streaming and transport errors |
-| `internal/model/`, `internal/format/` | Wire types, file-type admission and blank documents |
-| `internal/storage/`, `internal/service/` | Confined file access, document index, versions and task scheduling |
-| `internal/engine/` | Conversion registry, PDF and external adapters, browser processing descriptors |
-| `internal/webassets/` | `embedweb` filesystem |
-| `frontend/src/` | Routes, views, editor modules, localization, API client and upload/task state |
-| `testdata/`, `scripts/`, `.github/` | Synthetic documents, build/smoke commands and workflows |
+| [`cmd/`](../cmd/) and [`internal/config/`](../internal/config/) | Read and validate startup settings, bind listeners, assemble services, and shut them down |
+| [`internal/router/`](../internal/router/) and [`internal/handler/`](../internal/handler/) | Browser origin and password checks, request admission, streaming responses, and transport errors |
+| [`internal/model/`](../internal/model/) and [`internal/format/`](../internal/format/) | Wire types, format identification, validation, and blank documents |
+| [`internal/storage/`](../internal/storage/) and [`internal/service/`](../internal/service/) | Confined storage, document catalog, version publication, and persistent tasks |
+| [`internal/engine/`](../internal/engine/) | Capability registry, Go conversions, PDF tools, and optional executable adapters |
+| [`internal/webassets/`](../internal/webassets/) and [`frontend/`](../frontend/) | Build-tagged SPA embedding, browser workbench, localization, and browser engines |
 
-Startup validates configuration and certificates before preparing storage. The process holds an exclusive OS lock on the data directory. Document bytes live in `versions/` as immutable blobs. The version and SHA-256 are assigned during staging. A replacement of `documents/catalog.json` publishes document metadata, the active version and its history together. Mutations use one coordinator. Restoring a revision creates a current revision with a conditional check. Startup checks catalog references and sizes, then removes orphaned blobs and interrupted staging files.
+## Startup and Storage
 
-A conversion holds hard links to its exact input revisions under `jobs/<id>/`, so later edits or deletion leave queued work readable. Its JSON record stores options and status. PDF passwords stay in memory. A fixed pool runs tasks under per-task contexts. Output is validated before a result is published in `results/`. Interrupted work is exposed for retry. Queued work with persisted parameters can resume and expired jobs and pins are removed. Job events carry status and stages through SSE with current-state replay. The frontend also polls when streams disconnect.
+Startup validates configuration and loads any PEM certificate and key. It binds TCP and the optional HTTP/3 UDP listener before opening storage. The process opens the data directory as an `os.Root` and holds an exclusive OS lock. The document and task services share that root. HTTP and HTTP/3 share the router and authentication state. Shutdown closes both listeners within the shared HTTP shutdown deadline, then closes tasks and storage. Automatic browser launch is available in embedded builds after the listener is ready. [Configuration](CONFIGURATION.md)
 
-The browser keeps uploads and tasks above the workbench. The workbench stores its pane tree, tab order, active tabs, pins, sidebar width and expanded folders in browser storage. Each open document has one view keyed by its document ID. React keeps those views in a stable DOM container while the layout changes their positions. This preserves editor state and the Office iframe through tab moves. The workspace uses existing routes for direct links and browser history. Text editing uses ETags and local draft recovery.
+## Revisions and Recovery
 
-All workspace entry pages use cross-origin isolation. The workbench starts ZetaOffice WebAssembly and its workers when an Office editing tab first becomes visible. The browser loads the selected immutable revision, edits it in a temporary filesystem, and sends the exported OOXML to GoDocs with an ETag. GoDocs validates and publishes a revision through its ordinary document store. The embedded executable and the default single-container deployment use the same path. [Office editing](EDITORS.md)
+Document bytes live in immutable version blobs. A replacement of `documents/catalog.json` publishes metadata, the current version, and history together. One document coordinator serializes mutations. ETag checks prevent a stale write from replacing newer content. Restoring a revision publishes a new current version, and document IDs survive path changes. Startup checks catalog references and sizes and removes unreferenced version blobs and interrupted staging files. [HTTP API](API.md)
 
-## Recovery and engine selection
+## Tasks and Resource Release
 
-Persisted queued jobs can resume with their original input pins and options. Interrupted jobs or jobs requiring lost in-memory credentials need retry or resubmission. The capability registry combines built-in operations with configured or discovered CLI adapters. Each external job uses a private working directory, bounded context and minimal environment. Linux adds Landlock and seccomp. GoDocs inspects the output before publication. [Formats](FORMATS.md)
+The server pins each exact input version with a hard link under `jobs/<id>/`. A task can still read its sources after a document is edited or removed. A bounded worker pool uses per-task contexts and validates output before publication in `results/`. JSON task records store parameters and state. PDF passwords remain in memory. Persisted queued tasks can resume with their pins after restart. Interrupted work and work requiring lost credentials need retry or resubmission. Expiration releases task data, results, and pins. SSE sends task snapshots, and the frontend can poll after a disconnect.
 
-## Hybrid processing
+External adapters use private working directories, time limits, and a restricted environment. Linux adds Landlock and seccomp. The capability registry describes which server engines are available and which formats and options they support. [Formats and limits](FORMATS.md) · [Security](SECURITY.md)
 
-Each operation exposes provider descriptors alongside the original server capability. The frontend checks browser APIs and locally served resources, then selects an available provider under the user’s preference. Provider choices never route a browser engine into a Go task. Browser work runs in an application-level single active queue, streams immutable revision downloads by ID and produces local object URLs, which expire during the session. [Architecture decision](adr/0003-browser-processing.md)
+## Frontend State
 
-The default build embeds Pandoc's WASI module and LibreOffice's cooperative WebAssembly runtime. Pandoc starts in a worker while GoDocs reads the pinned input. LibreOffice starts on demand after reading and validating the pinned input, using a short-lived same-origin headless frame with resource-specific security headers. Speculative LibreOffice initialization is disabled to reduce the risk of blocking task navigation in WebKit.
+The application keeps uploads and tasks above routes. The workbench saves panes, active and pinned tabs, sidebar preferences, and expanded folders in browser storage. Each open document has one view keyed by its ID. Pane changes reposition stable DOM views, preserving edit state and Office iframes. Routes support direct links and browser history. Text editing uses conditional writes and local drafts. [Frontend development](../frontend/README.md)
 
-PDF to Word uses PDF.js viewport coordinates, text items, font objects, tagged structure and drawing operators to build positioned spans and graphic regions. Tesseract TSV contributes word boxes for scanned areas. A cancellable layout worker groups spans by baseline, recovers word boundaries, splits column lanes and table cells, and writes editable paragraphs and OOXML relationships. The writer positions Word line boxes using the source baselines and can place page breaks inside recognized paragraph continuations. The appearance mode uses the same page geometry and embeds one raster per page. [Formats](FORMATS.md)
+The browser loads the selected immutable Office revision and starts the same-origin ZetaOffice editor on demand. It sends exported OOXML back with the version ETag. The server validates the package and publishes it through the document store. Workbench routes and editor resources carry the isolation headers needed by the embedded engine. [Office editing](EDITORS.md)
+
+## Browser Processing
+
+Operation descriptors list browser providers alongside server capability. The frontend checks browser APIs and local assets and selects an available provider based on the user's preference. A browser queue processes one job at a time per tab. Device jobs read immutable revision downloads and expose results as temporary local URLs. [Browser processing decision](adr/0003-browser-processing.md)
+
+The default build serves Pandoc WASI, a cooperative LibreOffice WASM converter, PDF.js, and Tesseract resources. Pandoc runs in a worker. LibreOffice PDF conversion starts a short-lived same-origin frame after input validation. PDF-to-Word layout reconstruction uses PDF.js text and graphics, OCR word boxes, and a cancellable worker to produce editable OOXML. Page appearance mode embeds rendered pages using the PDF geometry. [Conversion behavior and limits](FORMATS.md)

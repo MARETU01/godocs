@@ -1,70 +1,108 @@
 # Docker 部署
 
-[English](DOCKER.md)
+[English](DOCKER.md) | 简体中文
 
-## 启动 GoDocs
+[文档索引](README.zh-CN.md) · [项目 README](../README.zh-CN.md)
 
-从仓库根目录运行，需要 Docker、Buildx 和 Compose v2.24.4 或更新版本。
+使用 Docker Engine 和 Compose v2.24.4 或更新版本，本地构建还需 Buildx。镜像运行一个 GoDocs 进程，提供与独立构建相同的内嵌前端、Office 编辑器和浏览器引擎。
 
-~~~sh
+## 使用 Compose
+
+在源码目录构建镜像并启动工作区。
+
+```sh
 docker compose up -d --build --wait
-~~~
+```
 
-打开 [http://localhost:9816](http://localhost:9816)。GoDocs 镜像打包与 `make build` 相同的内嵌可执行文件和配置模板。可执行文件包含 Go 原生工具、ZetaOffice 编辑器、LibreOffice 与 Pandoc WebAssembly，以及中英文浏览器 OCR。Debian 运行环境提供系统证书和时区数据。
+使用发布版时，解压 Compose 部署包并在该目录执行 `docker compose up -d --wait`。部署包固定镜像版本。从源码目录也可通过镜像覆盖文件启动指定的 Docker Hub 版本。
 
-旧版 Office 格式转换、Markdown 转 PDF 等依赖 CLI 的操作，需要在自定义镜像中安装并配置对应引擎。[格式矩阵](FORMATS.zh-CN.md)
-
-从 GitHub Releases 解压 Compose 发布包后运行 `docker compose up -d --wait`，会使用该发布版本的 Docker Hub 镜像。在源码目录也可以使用镜像覆盖文件，应选择已采用此架构的版本。
-
-~~~sh
+```sh
 GODOCS_IMAGE=maretu01/godocs:vX.Y.Z docker compose -f compose.yaml -f compose.image.yaml up -d --wait
-~~~
+```
 
-PowerShell 先执行 `$env:GODOCS_IMAGE = 'maretu01/godocs:vX.Y.Z'`。未指定镜像时覆盖文件使用 Docker Hub 的稳定标签。
+将 `vX.Y.Z` 换为实际发布标签。在 PowerShell 中先设置 `$env:GODOCS_IMAGE = 'maretu01/godocs:vX.Y.Z'` 再运行 Compose。使用镜像覆盖文件而未指定镜像时，Compose 使用 `maretu01/godocs:latest`。
 
-## 配置端口、存储和资源
+打开 <http://localhost:9816>。通过 `docker compose ps` 查看状态，通过 `docker compose logs --tail 100 godocs` 查看启动日志。 [日志](LOGGING.zh-CN.md)
 
-默认只绑定 IPv4 回环地址。下面展示如何使用可选环境变量或 `.env` 更改访问端口和指定网卡地址。宿主机应持有所填地址，远程传输通过 HTTPS 反向代理保护。
+## 持久化数据
 
-~~~dotenv
-GODOCS_BIND_ADDRESS=192.168.1.20
-GODOCS_HOST_PORT=9826
-GODOCS_PASSWORD=replace-with-a-unique-password
-GODOCS_PUBLIC_ORIGIN=https://docs.example.net
-~~~
+Compose 将 `godocs-data` 卷挂载到 `/app/data`。若用目录绑定挂载，设置 `GODOCS_DATA_MOUNT=/srv/godocs/data`，并为 UID/GID `10001:10001` 授予读、写和遍历目录的权限。命名卷的初始权限来自镜像目录。请整体挂载数据目录，版本、临时文件和固定的任务输入需要在同一个文件系统上使用硬链接。 [数据目录](CONFIGURATION.zh-CN.md#数据目录)
 
-容器监听默认使用 `GODOCS_PORT=9816` 和 `GODOCS_HOST=0.0.0.0`。支持 IPv6 回环的宿主机可绑定 `::1`。需挂载自定义配置时，设置 `GODOCS_CONFIG_PATH` 并运行 `docker compose -f compose.yaml -f compose.config.yaml up -d --build --wait`。镜像覆盖与配置覆盖可以一起使用。
+## 配置端口、存储及资源
 
-设置 `GODOCS_DATA_MOUNT=/srv/godocs/data` 可挂载自定义目录，使 UID/GID 10001 对其具有读、写和搜索权限。命名卷首次创建时沿用镜像中的目录权限。编辑和浏览器转换使用浏览器设备的内存和 CPU。容器的 CPU 和内存限制见 [.env.example](../.env.example)。
+| Compose 设置 | 默认值 | 用途 |
+| --- | --- | --- |
+| `GODOCS_BIND_ADDRESS` | `127.0.0.1` | Docker 宿主机的绑定地址 |
+| `GODOCS_HOST_PORT` | `9816` | 宿主机发布的 TCP 端口 |
+| `GODOCS_HOST`、`GODOCS_PORT` | `0.0.0.0`、`9816` | 容器内监听地址和端口。Compose 将流量转发到同一个内部 TCP 端口。 |
+| `GODOCS_DATA_MOUNT` | `godocs-data` | 映射到 `/app/data` 的目录或卷 |
+| `GODOCS_MEMORY_LIMIT`、`GODOCS_CPU_LIMIT` | `3g`、`2` | 容器资源限制。浏览器引擎使用客户端资源。 |
+| `TZ` | `UTC` | 容器时区 |
 
-## 配置 HTTPS
+可以在 Shell 环境或 `.env` 中设置覆盖值，示例见 [`.env.example`](../.env.example)。Compose 通过环境变量提供容器监听地址和端口，因此这两个值优先于 YAML。挂载自定义配置时，将 `GODOCS_CONFIG_PATH` 指向已存在的 YAML 文件，然后执行下面的命令。镜像与配置覆盖文件可同时使用。
 
-设置浏览器访问的完整 Origin，在反向代理终止 TLS。代理在宿主机运行时可保持 GoDocs 绑定回环地址，代理在容器中运行时应限制能访问 GoDocs 的网络。宿主机 Caddy 示例：
+```sh
+docker compose -f compose.yaml -f compose.config.yaml up -d --build --wait
+```
 
-~~~caddyfile
+### 使用 HTTPS
+
+反向代理在 Docker 宿主机运行时，可继续绑定回环地址。设置 `GODOCS_PUBLIC_ORIGIN=https://docs.example.net` 和强 `GODOCS_PASSWORD`。宿主机上的 Caddy 配置示例如下。
+
+```caddyfile
 docs.example.net {
     reverse_proxy 127.0.0.1:9816
 }
-~~~
+```
 
-反向代理须保留浏览器 Host，转发 Office 编辑页面和资源时也须保留 GoDocs 的跨源隔离响应头。配置了公开 Origin 后无需再配可信代理 CIDR。若使用转发头确定浏览器 Origin，只信任直接相连的代理地址，并让代理覆盖这些头。也可挂载证书由 GoDocs 终止 TLS。应用直连 HTTP/3 需要通过 Compose 覆盖文件同时映射 UDP 端口。[配置](CONFIGURATION.zh-CN.md) · [安全](SECURITY.zh-CN.md)
+保留浏览器 Host、工作台及编辑器资源的跨源隔离响应头。代理也在容器中时，应限制内部网络上可访问 GoDocs 监听器的服务。依赖转发主机与协议时，只信任直连代理，并让它覆盖入站转发头。 [安全](SECURITY.zh-CN.md)
 
-## 备份、升级和恢复
+### 直接使用 TLS 和 HTTP/3
 
-升级时沿用 Compose 项目名与 `godocs-data` 卷或绑定目录。先保存并关闭编辑器，停服后备份工作区数据、自定义配置和挂载定义。
+使用应用自身的 TLS 时，挂载可读的 PEM 证书和私钥，并填写容器内的路径。启用 HTTP/3 时，通过 Compose 覆盖文件为同一个内部端口增加 UDP 映射，并在防火墙按需开放 TCP 和 UDP。 [HTTPS 与 HTTP/3 配置](CONFIGURATION.zh-CN.md#https-与-http3)
 
-下面是 POSIX shell 中备份已停止应用命名卷的示例，替换实际卷名并事先创建受保护的备份目录。
+## 构建镜像
 
-~~~sh
+```sh
+docker build -t godocs:local .
+```
+
+BuildKit 分阶段安装 npm 依赖、准备浏览器资源并构建内嵌 Go 可执行文件。最终的 Debian 镜像包含 CA 证书、时区数据和发行许可声明。需额外 CLI 引擎时，例如用服务器 LibreOffice 转换旧 Office 格式，应在自定义镜像中安装并配置相应程序。 [格式与引擎](FORMATS.zh-CN.md)
+
+## 启动容器
+
+使用发布镜像时，将 `vX.Y.Z` 替换为实际版本标签。运行上述本地构建时，使用 `godocs:local`。
+
+```sh
+docker run -d --name godocs --stop-timeout 40 -p 127.0.0.1:9816:9816 --mount type=volume,source=godocs-data,target=/app/data maretu01/godocs:vX.Y.Z
+```
+
+镜像使用 UID/GID `10001:10001` 并运行 `godocs -healthcheck` 检查容器是否健康。通过 `docker run` 启动时，用 `docker logs --tail 100 godocs` 查看日志。Compose 进一步配置只读根文件系统、能力限制、临时挂载、资源限制和日志轮转。
+
+## 多架构构建
+
+Dockerfile 根据 Buildx 的目标平台交叉编译 Go。构建本地 arm64 镜像可执行以下命令。
+
+```sh
+docker buildx build --platform linux/arm64 -t godocs:arm64 --load .
+```
+
+运行镜像需要兼容的宿主机或模拟环境。发布清单和 Docker Hub 审批见[发布与验证](RELEASE.zh-CN.md)。
+
+## 备份、升级与恢复
+
+备份前保存正在编辑的文档并停止容器。升级时保留同一 Compose 项目和数据卷或绑定目录，并私下备份自定义配置与挂载设置。下面是 POSIX Shell 的命名卷备份示例，先创建本地 `backup/` 目录，并将示例中的卷名替换为实际名称。
+
+```sh
 docker run --rm --mount type=volume,src=godocs_godocs-data,dst=/data,readonly \
   --mount "type=bind,src=$PWD/backup,dst=/backup" alpine:3.22 \
   tar -czf /backup/godocs-data.tar.gz -C /data .
-~~~
+```
 
-恢复时先停服务，将各归档解包到对应的空卷，保留属主和权限。在切回正式入口前验证下载、历史版本和编辑器。如需回滚，重新使用旧 Compose 和镜像，遇到格式不兼容时恢复升级前的备份。升级时运行普通的 `docker compose down` 可保留数据卷。
+停服后将备份还原到空卷，并保留所有权和权限。切换流量前核对下载、版本历史和编辑器访问。回退时使用旧镜像与 Compose 文件，必要时恢复升级前的备份。升级期间执行 `docker compose down` 时请保留数据卷。
 
-### 迁移旧部署
+### 迁移旧版 Office 部署
 
-1. 沿用 GoDocs 项目名和工作区挂载，保留文档 ID、历史版本、文件夹与任务。
-2. 从挂载的 YAML 删除旧的 `onlyoffice_*` 和 `office_timeout_seconds` 字段，并清理旧 Office 环境变量。GoDocs 会在启动时校验配置字段。
-3. 启动新的 GoDocs 容器，使用同一项目运行 `docker compose up -d --wait --remove-orphans` 清理退役容器。Compose 保留原命名卷供回滚使用。确认最新版本可下载，并打开三种 Office 格式验证编辑器。[Office 编辑](EDITORS.zh-CN.md)
+1. 保留原 GoDocs 项目名称和数据挂载。
+2. 移除已废弃的 `onlyoffice_*` 和 `office_timeout_seconds` YAML 字段及旧 Office 相关环境变量。当前内嵌编辑器使用同一个 GoDocs 入口。
+3. 使用原项目运行 `docker compose up -d --wait --remove-orphans`。被移除容器的命名卷仍可用于回退。核对已有版本，并分别打开三种 Office 文件。 [Office 编辑](EDITORS.zh-CN.md)

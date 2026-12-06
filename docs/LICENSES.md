@@ -1,8 +1,12 @@
-# Licenses and redistribution / 许可证与分发
+# Licenses and Redistribution
 
-[简体中文](https://github.com/MARETU01/godocs/blob/main/docs/LICENSES.zh-CN.md) · [Release SBOM and dependency information](https://github.com/MARETU01/godocs/blob/main/docs/RELEASE.md)
+English | [简体中文](LICENSES.zh-CN.md)
+
+[Documentation index](README.md) · [Project README](../README.md)
 
 The repository and release archives include the MIT terms for GoDocs in `LICENSE`. Third-party dependencies and separate engine deployments retain their own terms.
+
+## Bundled Components
 
 | Component | License or distribution boundary |
 | --- | --- |
@@ -17,9 +21,11 @@ The repository and release archives include the MIT terms for GoDocs in `LICENSE
 | Tesseract.js and language models | Apache-2.0 upstream and individual model notices. |
 | GoDocs PPTX blank template | Generated with the MIT-licensed python-pptx distribution’s base template. See [upstream license](https://github.com/scanny/python-pptx/blob/master/LICENSE). |
 
-The GoDocs image aggregates Debian packages, with license notices under `/usr/share/doc`. The repository owner reviews bundled notices, source availability, trademark use and commercial editor terms before public distribution or branding changes. [Local storage and engine boundaries](https://github.com/MARETU01/godocs/blob/main/docs/adr/0001-local-store-and-engines.md)
+The GoDocs image aggregates Debian packages, with license notices under `/usr/share/doc`. The repository owner reviews bundled notices, source availability, trademark use and commercial editor terms before public distribution or branding changes. [Local storage and engine boundaries](adr/0001-local-store-and-engines.md)
 
 The GoDocs image includes the available license and notice files shipped with the Go toolchain, locked Go modules and installed production npm dependencies. The image places the collected texts and the Debian runtime package inventory under `/usr/share/doc/godocs`.
+
+## Browser Engines and Source
 
 Browser distribution adds Tesseract.js and its Core under Apache-2.0. The npm model wrappers declare MIT, and the trained model notice is bundled from Tesseract's Apache-2.0 model source. PDF.js is Apache-2.0 and its shipped decoder, character map and font notices are included. The project source retains MIT. [Tesseract model license](https://github.com/tesseract-ocr/tessdata_best/blob/4.1.0/LICENSE) · [PDF.js license](https://github.com/mozilla/pdf.js/blob/master/LICENSE)
 
@@ -27,8 +33,12 @@ GoDocs verifies that the Pandoc binary in the npm package matches the upstream 3
 
 The browser LibreOffice distribution uses the v0.2.0 assets. Its corresponding upstream inputs include LibreOffice core revision `7528c0d406012e10c6ce34c3f24bf277302ec695` and the packager patches and build recipe at revision `f01a1827a39d4d9edede31a3512b9c9151ca31b9`. GoDocs applies the same-origin worker loading and static Emscripten bindings in `frontend/prepare-engines.mjs`. [LibreOffice core](https://github.com/LibreOffice/core/tree/7528c0d406012e10c6ce34c3f24bf277302ec695) · [LibreOffice WASM patches and recipe](https://github.com/eze-paz/libreoffice-wasm/tree/f01a1827a39d4d9edede31a3512b9c9151ca31b9/build)
 
-Before public distribution, record the installed Debian package versions and make complete corresponding source available for the distributed GPL, LGPL and MPL binaries, including required dependencies and build inputs. Audit the browser WASM builds against the distributed image. Confirm source access and notices before enabling distribution approval. [GPL version 2, section 3](https://www.gnu.org/licenses/old-licenses/gpl-2.0.en.html) · [Mozilla MPL FAQ](https://www.mozilla.org/en-US/MPL/2.0/FAQ/)
-
 The interactive ZetaOffice runtime reports LibreOffice revision `efaf0670b4d055f838a2849becb10f08aa06a257`. GoDocs ships upstream license texts alongside the editor, applies a CSP-compatible JavaScript binding adapter at build time and includes the Noto Sans CJK SC fallback font. [Exact LibreOffice source](https://github.com/LibreOffice/core/tree/efaf0670b4d055f838a2849becb10f08aa06a257) · [ZetaOffice build inputs](https://github.com/allotropia/zetajs#building-zetaoffice) · [Noto source](https://github.com/notofonts/noto-cjk/tree/523d033d6cb47f4a80c58a35753646f5c3608a78)
 
 [LibreOffice licenses](https://www.libreoffice.org/about-us/licenses/) · [Pandoc distribution](https://pandoc.org/installing.html) · [Tesseract project](https://github.com/tesseract-ocr/tesseract)
+
+## Review Before Distribution
+
+Before public distribution, record the installed Debian package versions and make complete corresponding source available for the distributed GPL, LGPL and MPL binaries, including required dependencies and build inputs. Audit the browser WASM builds against the distributed image. Confirm source access and notices before enabling distribution approval. [GPL version 2, section 3](https://www.gnu.org/licenses/old-licenses/gpl-2.0.en.html) · [Mozilla MPL FAQ](https://www.mozilla.org/en-US/MPL/2.0/FAQ/)
+
+[Release and verification](RELEASE.md)

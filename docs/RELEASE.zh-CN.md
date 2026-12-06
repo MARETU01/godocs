@@ -1,8 +1,12 @@
 # 发布与验证
 
-[English](RELEASE.md)
+[English](RELEASE.md) | 简体中文
 
-GoDocs 在 Docker Hub 发布支持 Linux amd64 和 arm64 的镜像。GitHub Release 草稿包含六个独立可执行文件包、固定镜像版本的 Compose 部署包和统一的 `SHA256SUMS.txt`。
+[文档索引](README.zh-CN.md) · [项目 README](../README.zh-CN.md)
+
+## 发布制品
+
+项目在 Docker Hub 发布支持 Linux amd64 和 arm64 的镜像。GitHub Release 草稿包含六个独立压缩包、一个固定镜像版本的 Compose 部署包及 `SHA256SUMS.txt`。
 
 | 系统 | 架构 | 压缩包名称后缀 |
 | --- | --- | --- |
@@ -10,29 +14,38 @@ GoDocs 在 Docker Hub 发布支持 Linux amd64 和 arm64 的镜像。GitHub Rele
 | Linux | amd64、arm64 | `linux-<arch>.tar.gz` |
 | macOS | amd64（Intel）、arm64（Apple 芯片） | `darwin-<arch>.tar.gz` |
 
-每个压缩包包含内嵌可执行文件、配置模板和许可声明。解压后进入目录，运行 `./godocs`。Windows 使用 `.\godocs.exe`。可执行文件内置浏览器 Office 编辑器。可用 `SHA256SUMS.txt` 中对应的条目核对下载文件。
+每个独立包包含内嵌可执行文件、配置模板和许可声明。解压并在输出目录运行。用 `SHA256SUMS.txt` 核对各压缩包的 SHA-256。例如将全部制品放在同一目录运行 `sha256sum --check SHA256SUMS.txt`，或在 Windows 用 `Get-FileHash -Algorithm SHA256` 核对单个下载文件。 [快速开始](../README.zh-CN.md#下载后直接运行)
 
 ## 构建与验证
 
-可复用的 CI 在 Linux、Windows、macOS 运行后端测试，运行内置资源的浏览器回归和依赖检查，在两种 Linux 架构构建镜像并验证临时 Compose 项目。amd64 任务还在默认地址和自定义端口运行合成 DOCX、XLSX、PPTX 的浏览器编辑保存测试。六个发布构建复用验证过的前端资源，并在打包前校验可执行文件的平台。在分支上手动运行发布工作流并关闭 `publish`，即可在工作流的 Artifacts 中下载六个包。
+在 Actions 中打开 [Build and release GoDocs](../.github/workflows/release.yml)，选择一个分支并关闭 `publish`。工作流运行可复用 CI，暂存已验证的网页资源和许可声明，并交叉编译六个目标。打包程序核对每个可执行文件的格式与架构，可从运行记录的 Artifacts 下载独立包。交叉编译和压缩包检查验证打包，原生冒烟另行验证实际运行行为。
 
-使用 Python 3 在本地打包并检查部署配置。
+CI 在 Linux、Windows 和 macOS 运行 Go 检查。Compose 门禁在 Linux amd64 与 arm64 构建镜像并验证数据持久化。amd64 任务还验证浏览器转换与 DOCX、XLSX、PPTX 的实际编辑保存，覆盖自定义端口和 HTTPS 来源。 [检查与持续集成](DEVELOPMENT.zh-CN.md#检查与持续集成)
 
-~~~sh
+使用 Python 3 在本地打包并检查 Compose 部署包。
+
+```sh
 python3 scripts/release.py stack v0.0.0-dev docker.io/maretu01/godocs:v0.0.0-dev artifacts
-unzip -d artifacts/compose artifacts/godocs-v0.0.0-dev-compose.zip
+python3 -m zipfile -e artifacts/godocs-v0.0.0-dev-compose.zip artifacts/compose
 docker compose -f artifacts/compose/compose.yaml config --quiet
-~~~
+```
 
-## 发布
+## Docker Hub 设置
 
-版本标签使用指向 main 提交的 SemVer。经授权推送标签，或手动选择已有标签并启用发布，才会触发发布检查。在 GitHub 仓库 **Settings → Secrets and variables → Actions** 设置以下内容。
+所有者授权发布时，在 GitHub 仓库 **Settings → Secrets and variables → Actions** 设置以下值。
 
 | 类型 | 名称 | 用途 |
 | --- | --- | --- |
 | Secret | `DOCKERHUB_USERNAME` | Docker Hub 账户 |
-| Secret | `DOCKERHUB_TOKEN` | 有推送权限的 Docker Hub 访问令牌 |
-| Variable | `DOCKERHUB_REPOSITORY` | 可选，格式为 `namespace/name` |
-| Variable | `DOCKERHUB_DISTRIBUTION_APPROVED` | 仓库所有者完成镜像的对应源码和声明审查后设为 `true` |
+| Secret | `DOCKERHUB_TOKEN` | 有推送权限的 Docker Hub 令牌 |
+| Variable | `DOCKERHUB_REPOSITORY` | 可选 `namespace/name`，默认使用 Docker Hub 用户名和 GitHub 仓库名并转为小写 |
+| Variable | `DOCKERHUB_DISTRIBUTION_APPROVED` | 所有者完成对应源码和声明审查后设为 `true` |
 
-工作流验证版本与提交，向 Docker Hub 推送带 SBOM 和来源证明的版本清单。重试会检查各架构标签的镜像版本和源提交，并更新 Git SHA 和符合条件的稳定别名。草稿要求六个可执行文件包和 Compose 部署包齐全。验证压缩包与镜像后，再单独授权发布 GitHub Release 草稿。[许可证审查](LICENSES.zh-CN.md) · [部署](DOCKER.zh-CN.md)
+[许可审查](LICENSES.zh-CN.md#发布前审查)
+
+## 发布版本
+
+1. 完成本地检查并取得所有者授权后，推送未使用的、带 `v` 前缀的 SemVer 标签，指向 `main` 历史中的提交。重试时选择既有标签，手动启用 `publish` 运行。
+2. Docker 发布需通过 CI 和独立包构建。工作流发布带 SBOM 和来源证明的版本清单。重试会核对现有镜像的两种架构、版本及提交标签。清单提供 `sha-<完整提交 SHA>` 别名，只有 Git 标签中最高的稳定版本会更新 `latest`。
+3. 镜像发布后，工作流生成 Compose 包、校验七个压缩包，再创建或更新 Release 草稿。带连字符的预发行版本标记为预发行草稿。草稿使用仓库内置令牌创建，已发布 Release 的制品受保护。
+4. 核对上传的压缩包、镜像和生成的说明后，由所有者单独授权发布 GitHub Release。 [Docker 部署](DOCKER.zh-CN.md)

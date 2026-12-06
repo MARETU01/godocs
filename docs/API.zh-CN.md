@@ -1,8 +1,12 @@
 # HTTP API
 
-[English](API.md)
+[English](API.md) | 简体中文
+
+[文档索引](README.zh-CN.md) · [项目 README](../README.zh-CN.md)
 
 接口前缀为 `/api/v1`。JSON 错误包含 `code`、`message`、`requestId`，响应也提供 `X-Request-ID`。启用工作区密码时需要保留登录返回的 HTTP-only Cookie。浏览器写操作执行同源检查。列表使用 `offset` 与 `limit`（1–100）。
+
+## 接口列表
 
 | 方法与路径 | 输入与输出 |
 | --- | --- |
@@ -11,7 +15,7 @@
 | `GET /capabilities`、`GET /settings` | 格式能力、引擎运行状态、操作、OCR 语言、限制及可公开的运行配置 |
 | `GET /documents` | `folder`、`q`、`format`、`sort`、`recent`、`recursive`、`offset`、`limit`，返回 `{items,total}` |
 | `POST /documents` | `{name,folder,kind}`，`kind` 为 `file` 或 `folder`，返回 201。传入 `kind: "folder"` 和 `parents: true` 时，确保目录及其父目录存在并返回 204。 |
-| `POST /uploads?name=…&folder=…&parents=true` | 文件原始请求体，可自动创建父目录 |
+| `POST /uploads?name=…&folder=…&parents=true` | 文件原始请求体，可自动创建父目录，返回 201 |
 | `GET /documents/:id` | 文档元数据与当前版本 |
 | `PATCH /documents/:id`、`POST /documents/:id/copy` | `{name,folder}`。复制会创建新 ID，并为每个文件建立一个初始版本。复制文件夹时包括后代条目。 |
 | `DELETE /documents/:id` | 删除文件或空文件夹。传入 `recursive=true` 可一次删除文件夹、后代条目及其版本引用。 |
@@ -27,9 +31,13 @@
 | `GET /tasks/:id/events`、`GET /tasks/:id/result` | SSE 任务事件和结果下载 |
 | `POST /tasks/:id/cancel`、`POST /tasks/:id/retry` | 取消或重试，重试提供 `{}` 或 `{password}` |
 
-保存和恢复的 `If-Match` 为带引号的版本 ID。基于旧版本提交不同内容返回 409。文件改名或移动时 ID 保持稳定。文件夹需为空才能删除。
+## 版本与条件写入
 
-转换参数由注册表提供。相应工具会接受 `filename`、`pages`、`rotation`、`dpi`、`language`、`text` 或 `password`。图片渲染支持一个页码或一个连续范围，其余页面工具接受逗号分隔的页码和范围。SSE 会传送当前快照，断线后连接会获取最新状态，也可轮询任务资源。任务状态包括 `queued`、`running`、`succeeded`、`failed`、`cancelled`、`interrupted`。
+保存和恢复的 `If-Match` 为带引号的版本 ID。缺少版本时返回 428，格式无效时返回 400，基于过期版本提交不同内容时返回 409。未发生中间变更时，重复提交已发布的相同内容会返回当前版本。文件改名或移动时 ID 保持稳定。删除非空文件夹需显式传入 `recursive=true`。
+
+## 转换与任务
+
+转换参数由注册表提供。相应工具会接受 `filename`、`pages`、`rotation`、`dpi`、`language`、`text` 或 `password`。图片渲染支持一个页码或一个连续范围，其余页面工具接受逗号分隔的页码和范围。SSE 会传送当前快照，断线后连接会获取最新状态，也可轮询任务资源。任务状态包括 `queued`、`running`、`succeeded`、`failed`、`cancelled`、`interrupted`。SSE 在任务终止或连接达到空闲期限时结束，无法取得百分比时显示处理阶段。
 
 可通过响应的 `X-Request-ID` 对照调试日志中的路由模板。`/api/v1/health` 成功响应表示应用就绪；上传、保存、下载和转换需分别做冒烟测试。[日志](LOGGING.zh-CN.md)
 

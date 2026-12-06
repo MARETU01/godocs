@@ -1,15 +1,21 @@
-## Changes and motivation / 改动与动机
+## What does this PR do?
 
-<!-- Explain the behavior and why it changes. 说明改动及原因。 -->
+<!-- Describe what changed and the resulting behavior. 说明改动及其结果。 -->
 
-## Verification / 验证
+## Motivation
 
-<!-- List commands, results and unverified environments. 记录命令、结果和未验证的环境。 -->
+<!-- Explain the problem and link related issues when relevant. 说明具体问题，并关联适用的 Issue。 -->
 
-## Risk and compatibility / 风险和兼容性
+## Additional Notes
 
-<!-- Cover persisted data, configuration, edition and upgrade concerns where applicable. 如适用，说明数据、配置、版本和升级影响。 -->
+### Verification / 验证
 
-## Screenshots / 截图
+<!-- Record the checks, results, and unverified environments. 记录已运行的检查、结果和未验证的环境。 -->
 
-<!-- Include synthetic examples for visual changes. Remove passwords, cookies, JWTs, signed URLs and personal data. 界面改动请使用合成样例并移除敏感信息。 -->
+### Compatibility / 兼容性
+
+<!-- Include data, configuration, or upgrade implications where relevant. 如适用，说明数据、配置或升级影响。 -->
+
+### Screenshots / 截图
+
+<!-- Use synthetic documents and remove credentials or private data. 使用合成文档，并移除凭据和私有数据。 -->

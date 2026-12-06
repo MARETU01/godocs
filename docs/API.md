@@ -1,8 +1,12 @@
 # HTTP API
 
-[简体中文](API.zh-CN.md)
+English | [简体中文](API.zh-CN.md)
+
+[Documentation index](README.md) · [Project README](../README.md)
 
 Business routes use `/api/v1`. JSON errors carry `code`, `message`, and `requestId`. Regular responses include `X-Request-ID`. With the site password enabled, sign in first and retain the HTTP-only session cookie. Browser mutations enforce same-origin checks. Collection routes accept `offset` and `limit` (1–100).
+
+## Endpoints
 
 | Method and path | Input or result |
 | --- | --- |
@@ -28,7 +32,11 @@ Business routes use `/api/v1`. JSON errors carry `code`, `message`, and `request
 | `GET /tasks/:id/result` | Download validated result (Range supported) |
 | `POST /tasks/:id/cancel`, `POST /tasks/:id/retry` | Cancel or retry pinned input. Retry accepts `{}` or `{password}` for password tasks. |
 
-Document identity remains stable after a move. `If-Match` must contain the quoted version ID returned by the API. A stale distinct write returns 409. Repeating the same published content without intervening changes returns the current version. Folders must be empty before deletion.
+## Versions and Conditional Writes
+
+Document identity remains stable after a move. `If-Match` must contain the quoted version ID returned by the API. Missing versions return 428, invalid values return 400, and a stale distinct write returns 409. Repeating the same published content without intervening changes returns the current version. Deleting a non-empty folder requires `recursive=true`.
+
+## Conversions and Tasks
 
 Operations enumerate supported fields in `GET /capabilities`. Available options include `filename`, `pages`, `rotation`, `dpi`, `language`, `text`, and `password` where relevant. For image conversion specify one page or a contiguous range. For other page operations specify a comma-separated list of page numbers and ranges. Upload and result bodies are streamed.
 
@@ -36,7 +44,7 @@ Task states include `queued`, `running`, `succeeded`, `failed`, `cancelled`, and
 
 Use the response’s `X-Request-ID` to correlate failures with the route template in debug logs. A successful `/api/v1/health` response verifies readiness. Run upload, save, download and conversion smoke checks separately. [Logging](LOGGING.md)
 
-## Processing providers
+## Processing Providers
 
 The operation’s top-level `available` and `engine` still describe its server converter. Each `providers` item carries `id`, `executionTarget`, engine and status plus optional versions, constraints and alternate options. `editorProvider` describes the bundled ZetaOffice editor for DOCX, XLSX and PPTX. Browser descriptors report `available:false` and `browserCheck` until the frontend checks its environment. Server task submissions may include `providerId` for the selected server converter. Browser IDs are rejected by the server registry.
 

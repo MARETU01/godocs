@@ -1,24 +1,68 @@
-# 前端
+# GoDocs 前端
 
-[English](README.md) · [开发指南](../docs/DEVELOPMENT.zh-CN.md)
+[English](README.md) | 简体中文
 
-GoDocs 使用 React、严格模式 TypeScript 和 Vite。开发服务器将 `/api` 代理至 GoDocs，生产构建将 Vite 产物嵌入 Go 可执行文件。
+[文档索引](../docs/README.zh-CN.md) · [项目 README](../README.zh-CN.md)
 
-- `src/features/workbench/` 管理活动栏、文件树、启动器、分屏布局和编辑会话。
-- `src/pages/` 存放路由页面，`src/features/` 存放按需加载的编辑器和预览模块。
-- `src/services/api.ts` 管理传输逻辑与 API 类型，页面组件通过服务调用 API。
-- `src/contexts/` 在切换路由时保留上传和任务状态。任务使用 SSE，断开时回退到轮询。
-- `src/i18n/locales/` 提供英文和简体中文资源，修改时同步两套键。
-- `e2e/` 使用新建数据目录测试嵌入式二进制，或连接明确配置的一次性 Office 工作区。
+浏览器工作台使用 React、严格模式 TypeScript 和 Vite。使用方法见[工作台指南](../docs/WORKBENCH.zh-CN.md)，编辑状态边界见[架构](../docs/ARCHITECTURE.zh-CN.md#前端状态)。
 
-点击 **+** 打开启动器。沿标签栏拖动可排序，拖到另一分屏可移动，拖到分屏边缘可创建新分屏。右键菜单也提供这些操作和固定功能。关闭其他或全部标签时，固定的标签会保留。窄屏可通过分屏选择器切换已保存的分屏。文件树和标签栏支持方向键导航，按 **Shift+F10** 打开菜单。可拖动分隔条，也可聚焦后用方向键调整大小。状态栏可打开任务与引擎详情。
+## 本地开发与检查
 
-使用活动栏顶部的**关闭侧栏**隐藏当前面板，再点击**展开侧栏**恢复上次打开的面板。桌面端刷新后会保留面板选择及开合状态。
+安装[固定版本的工具](../docs/DEVELOPMENT.zh-CN.md#环境要求)。在源码根目录使用 `make dev` 同时启动两个服务，也可分别在两个终端运行 `go run ./cmd` 和以下命令。
 
-点击活动栏中的**图表详情**查看当前文档。展开 Markdown 条目可查看所在行、Mermaid 预览与源码，或表格的行列数和表头。CSV 文档显示行列数或无效记录。面板会更新未保存的编辑内容。
+```sh
+npm --prefix frontend ci
+npm --prefix frontend run dev
+```
 
-将文件或文件夹拖入工作台可上传到根目录。放在文件树中的文件夹行或文件管理器的拖放区，可上传到指定目录。拖入的文件夹会保留层级和空目录。文件树菜单也提供**选择文件夹**。上传进度、名称冲突及失败项目可在**任务中心**查看。
+Vite 默认将 `/api` 代理到 `http://127.0.0.1:9816`，可通过 `GODOCS_DEV_API_TARGET` 指向其他后端。生产环境由内嵌 Go 可执行文件提供网页。前端构建同时校验并暂存固定版本的浏览器引擎资源。
 
-Dockview 提供停靠布局、序列化和常驻面板渲染模式。GoDocs 用现有 React 实现所需布局，使 iframe 位置和编辑器释放遵循同一套会话规则，避免引入额外依赖。工作台在浏览器本地保存标签及目录元数据，文本编辑器单独管理草稿内容。[Dockview 渲染文档](https://dockview.dev/docs/core/panels/rendering)
+```sh
+npm --prefix frontend run lint
+npm --prefix frontend run typecheck
+npm --prefix frontend test
+npm --prefix frontend run build
+```
 
-前端变更后从仓库根目录运行 `make check` 和 `make test-e2e`。可单独执行 `npm --prefix frontend run lint`、`npm --prefix frontend run typecheck` 和 `npm --prefix frontend test`。使用键盘和窄屏验证关键流程。[系统架构](../docs/ARCHITECTURE.zh-CN.md)
+单元与组件测试使用 Vitest、jsdom 和 Testing Library。运行 `make check` 执行全仓库检查。 [检查与持续集成](../docs/DEVELOPMENT.zh-CN.md#检查与持续集成)
+
+## 代码入口
+
+| 路径 | 职责 |
+| --- | --- |
+| [`src/pages/`](src/pages/) | 文档、工具、预览、编辑和设置的路由页面 |
+| [`src/features/workbench/`](src/features/workbench/) | 活动栏、文件树、启动器、分屏布局与文档会话 |
+| [`src/contexts/WorkspaceProvider.tsx`](src/contexts/WorkspaceProvider.tsx) | 跨路由保留的应用级上传与任务状态 |
+| [`src/services/api.ts`](src/services/api.ts) | API 请求与接口类型 |
+| [`office-editor/`](office-editor/) | 同源 Office 编辑框架及 Worker 控制源码 |
+| [`src/i18n/`](src/i18n/) | 语言选择与字典 |
+| [`e2e/`](e2e/) | 浏览器流程、合成测试文档及截图脚本 |
+
+API 请求由服务层管理，上传和任务状态位于文档路由之上。任务使用 SSE，断开后回退到轮询。工作台用 React 管理分屏布局，切换标签时保持文档视图的 DOM 位置稳定。独立的草稿状态保留文本修改。Office iframe 按需加载，由编辑会话规则决定何时释放后台的干净实例。 [Office 会话生命周期](../docs/EDITORS.zh-CN.md#标签页与恢复)
+
+## 浏览器流程测试
+
+在源码根目录安装浏览器环境，然后用内嵌可执行文件运行测试。
+
+```sh
+npm --prefix frontend exec -- playwright install chromium webkit
+make test-e2e
+```
+
+Linux 缺少系统依赖时，可在 Playwright 安装命令中加 `--with-deps`。Playwright 创建临时配置和数据，在 19816 端口启动 GoDocs。可用 `GODOCS_E2E_PORT` 更改端口，或用 `GODOCS_E2E_BINARY` 指定已有嵌入构建。通过 `GODOCS_E2E_BASE_URL` 可连接已运行的一次性部署，测试可能修改其中的文件。
+
+Office 真实编辑流程使用 Chromium。排查问题时可指定浏览器与测试文件。修改工作台时请验证键盘操作和窄屏布局，Playwright 的视口测试使用浏览器模拟。
+
+```sh
+npm --prefix frontend run test:e2e -- --project=chromium tabbed-workspace.spec.ts
+```
+
+更新 README 截图时，先构建可执行文件，再用 Chromium 截图测试连接本地隔离服务。测试使用合成文档，生成两种语言的图片。请核对图片及对应的替代文本。
+
+```sh
+GODOCS_CAPTURE_DOCS=1 npm --prefix frontend run test:e2e -- --project=chromium screenshots.spec.ts
+```
+
+## 国际化
+
+`src/i18n/index.ts` 按已保存的选择或浏览器语言切换简体中文和英文，并更新 HTML `lang`。组件使用 `useTranslation()` 和命名键，`src/i18n/locales/en.json` 和 `zh-CN.json` 的键与插值参数保持一致。任务状态和提示在渲染时翻译，保证已打开的视图能随语言切换更新。检查窄屏上的长文案，并通过 `npm --prefix frontend test` 运行语言相关测试。

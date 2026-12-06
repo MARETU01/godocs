@@ -1,11 +1,19 @@
 # ADR 0001 — 本地存储与进程边界
 
-[English](0001-local-store-and-engines.md)
+[English](0001-local-store-and-engines.md) | 简体中文
 
-GoDocs 沿用 GoThrough 默认分支 `d6344dcfb4646dafd86c237ac5adb2f525f6bd4c` 的 Go/Gin 组装、React/Vite、YAML 覆盖层级和嵌入方式。业务使用文档目录、不可变版本、限定编辑会话和持久任务。
+[文档索引](../README.zh-CN.md) · [项目 README](../../README.zh-CN.md)
 
-本地 JSON 目录支持轻量读取，并将文件夹操作一并发布。文档内容与任务结果存放在独立的受限路径中。操作系统锁保证同一数据目录只有一个运行实例。若大型文档库需要更高的独立写入吞吐，再考虑事务型嵌入索引及兼容迁移。
+## 背景
 
-Goldmark、Excelize 和 pdfcpu 提供内置转换。LibreOffice、Pandoc、Poppler、Tesseract 通过 CLI 适配器在 Linux 隔离环境运行。ONLYOFFICE 保留独立健康状态和认证保存边界。当前 PDF 转 Word 聚焦可编辑文字与逐页 OCR 恢复。复杂阅读顺序及版式复原需要专门引擎与保真度验收。
+GoDocs 的原始设计沿用了 GoThrough 提交 `d6344dcfb4646dafd86c237ac5adb2f525f6bd4c` 中的 Go/Gin 服务组装、React/Vite 前端、YAML 优先级及嵌入式构建。文档工作台需要保留历史版本与持久化处理任务。
 
-项目保留 MIT 授权及上游依赖声明。公开分发 Full 前由所有者确认适用的二进制对应源代码和声明要求。对外提供 Office 前确认版本和许可，并遵守上游商标条款。[许可与分发](../LICENSES.zh-CN.md)
+## 决策
+
+用本地 JSON 目录统一发布文档元数据及文件夹变更。文档内容和任务结果保存在受限路径下。使用操作系统排他锁，每个数据目录只运行一个实例。如果未来的工作区规模或并发写入需要事务型嵌入索引，应考虑兼容现有数据的迁移路径。
+
+轻量转换使用 Go 库，可选命令行适配器使用明确的进程边界。分发组件的许可审查独立于 GoDocs 源码的 MIT 授权。
+
+## 状态
+
+存储决策仍然有效。早期实现使用独立 ONLYOFFICE 集成，PDF 转 Word 以提取文字为主。现行发行版内嵌 ZetaOffice，浏览器引擎和 PDF 重建以当前指南为准。 [架构](../ARCHITECTURE.zh-CN.md) · [浏览器处理](0003-browser-processing.zh-CN.md) · [许可](../LICENSES.zh-CN.md)
