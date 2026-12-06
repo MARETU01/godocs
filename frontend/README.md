@@ -1,24 +1,68 @@
-# Frontend
+# GoDocs Frontend
 
-[简体中文](README.zh-CN.md) · [Development](../docs/DEVELOPMENT.md)
+English | [简体中文](README.zh-CN.md)
 
-GoDocs uses React, strict TypeScript and Vite. The development server proxies `/api` to GoDocs. Production builds embed the Vite output in the Go executable.
+[Documentation index](../docs/README.md) · [Project README](../README.md)
 
-- `src/features/workbench/` owns the activity bar, file tree, launcher, pane layout and editor session controls.
-- `src/pages/` contains route views and `src/features/` contains lazy editor and preview modules.
-- `src/services/api.ts` owns transport and API types. Keep requests out of view components.
-- `src/contexts/` retains upload and task state across routes. Tasks use SSE with polling fallback.
-- `src/i18n/locales/` contains matching English and Simplified Chinese resources. Keep both key sets in sync.
-- `e2e/` runs against an embedded binary and fresh data directory, or the explicitly configured disposable Office workspace.
+The browser workbench uses React, strict TypeScript, and Vite. See the [workbench guide](../docs/WORKBENCH.md) for user controls and the [architecture](../docs/ARCHITECTURE.md#frontend-state) for editor state boundaries.
 
-Use **+** for the launcher. Drag a tab along the strip to reorder it, onto another pane to move it, or to a pane edge to split. The tab menu also provides these actions and pinning. Pinned tabs stay open when closing other or all tabs. On a narrow screen, the pane selector switches between saved panes. Use arrow keys in the file tree or tab strip and **Shift+F10** for their context menus. Drag separators or focus them and use arrow keys to resize. The status bar links to tasks and engine details.
+## Development and Checks
 
-Use **Close sidebar** at the top of the activity bar to hide the current panel. **Expand sidebar** reopens the last panel. On desktop, its visibility and selection are remembered across reloads.
+Install the [pinned tools](../docs/DEVELOPMENT.md#requirements). From the repository root, run `make dev` to start both services, or run `go run ./cmd` and the following in separate terminals.
 
-Open **Chart details** in the activity bar to inspect the focused document. Expand a Markdown entry to view its source line, Mermaid preview and source, or table dimensions and headers. For CSV, the panel displays the row and column counts or an invalid record. The panel uses the current editor content, including unsaved changes.
+```sh
+npm --prefix frontend ci
+npm --prefix frontend run dev
+```
 
-Drag files or folders into the workbench to upload at the root. Drop them on a folder row or in the file manager’s drop area to upload into that directory. Folder drops preserve nested paths and empty folders. The file tree menu also offers **Choose folder**. Uploads, including conflicts and failed items, appear in **Task center**.
+Vite proxies `/api` to `http://127.0.0.1:9816` by default. Set `GODOCS_DEV_API_TARGET` for another backend. Production serves the SPA from the embedded Go executable. The frontend build also verifies and stages the pinned browser assets.
 
-Dockview provides a docking grid, persistence and an always-mounted panel renderer. GoDocs implements the required layout in React so stable iframe placement and editor release follow the same session rules without another dependency. The persisted layout stores tab and folder metadata locally. Text editors manage draft content separately. [Dockview renderer](https://dockview.dev/docs/core/panels/rendering)
+```sh
+npm --prefix frontend run lint
+npm --prefix frontend run typecheck
+npm --prefix frontend test
+npm --prefix frontend run build
+```
 
-Run `make check` and `make test-e2e` from the root for frontend changes. For focused checks, use `npm --prefix frontend run lint`, `npm --prefix frontend run typecheck` and `npm --prefix frontend test`. Verify key flows with a keyboard and a narrow viewport. [Architecture](../docs/ARCHITECTURE.md)
+Unit and component tests use Vitest, jsdom, and Testing Library. Use `make check` for the repository-wide checks. [Checks and CI](../docs/DEVELOPMENT.md#checks-and-continuous-integration)
+
+## Code Entry Points
+
+| Path | Responsibility |
+| --- | --- |
+| [`src/pages/`](src/pages/) | Route views for documents, tools, previews, editing, and settings |
+| [`src/features/workbench/`](src/features/workbench/) | Activity bar, explorer, launcher, pane layout, and document sessions |
+| [`src/contexts/WorkspaceProvider.tsx`](src/contexts/WorkspaceProvider.tsx) | Application upload and task state across navigation |
+| [`src/services/api.ts`](src/services/api.ts) | API requests and wire types |
+| [`office-editor/`](office-editor/) | Source for the same-origin Office editor frame and worker controls |
+| [`src/i18n/`](src/i18n/) | Language selection and dictionaries |
+| [`e2e/`](e2e/) | Browser flows, synthetic test documents, and screenshot capture |
+
+Keep API transport in services. Keep upload and task state above document routes. Tasks use SSE with a polling fallback. The workbench manages pane layout in React and keeps document views mounted in stable DOM positions during tab changes. Separate draft state preserves text edits. Office frames mount on demand, and the editor session controls determine when a clean background frame can be released. [Office session lifecycle](../docs/EDITORS.md#tabs-and-recovery)
+
+## Browser Workflow Tests
+
+From the repository root, install the browser runtimes and run the suite against the embedded executable.
+
+```sh
+npm --prefix frontend exec -- playwright install chromium webkit
+make test-e2e
+```
+
+On Linux, add `--with-deps` to the Playwright install command when system dependencies are needed. Playwright creates temporary configuration and data and starts a local GoDocs binary on port 19816. `GODOCS_E2E_PORT` selects another port, and `GODOCS_E2E_BINARY` selects an existing embedded build. `GODOCS_E2E_BASE_URL` opts into an already running disposable deployment. Tests can modify its files.
+
+Use Chromium for the live Office suite. Select a browser and spec directly when debugging an affected flow. Test keyboard navigation and narrow layouts when changing the workbench. Playwright's viewport tests use browser simulation.
+
+```sh
+npm --prefix frontend run test:e2e -- --project=chromium tabbed-workspace.spec.ts
+```
+
+To update the README images, build the executable and run the Chromium capture spec against the isolated local server. The spec writes both language images with synthetic documents. Review both images and their descriptions.
+
+```sh
+GODOCS_CAPTURE_DOCS=1 npm --prefix frontend run test:e2e -- --project=chromium screenshots.spec.ts
+```
+
+## Internationalization
+
+`src/i18n/index.ts` selects English or Simplified Chinese from the saved choice or browser language, and updates the HTML `lang`. Use `useTranslation()` and named keys in components. Keep matching keys and interpolation parameters in `src/i18n/locales/en.json` and `zh-CN.json`. Translate displayed task status and notices at render time so that language changes reach currently open views. Review long labels on narrow screens and run the locale tests with `npm --prefix frontend test`.

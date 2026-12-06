@@ -1,12 +1,42 @@
-# Configuration
+# Server and Data Directory Configuration
 
-[简体中文](CONFIGURATION.zh-CN.md)
+English | [简体中文](CONFIGURATION.zh-CN.md)
 
-The order is built-in defaults, YAML, then `GODOCS_*` environment variables. GoDocs loads [`config/config.yaml`](../config/config.yaml) from the working directory if it exists. `-config /path/to/settings.yaml` selects a different required file. Relative data and TLS paths are resolved from the process working directory. Restart the process for YAML changes and recreate the affected Compose services for environment or mount changes.
+[Documentation index](README.md) · [Project README](../README.md)
 
-The template groups settings under `server`, `auth`, `storage`, `tasks`, `logging` and `engines`. Existing flat YAML files continue to load. When both forms specify the same setting, the grouped value takes precedence. For example, `server.open_browser` takes precedence over a top-level `open_browser`.
+The standalone executable listens at <http://127.0.0.1:9816> by default. Docker listens inside the container and Compose publishes the port on host loopback. [Docker deployment](DOCKER.md)
 
-The browser's **Settings** page saves the theme, interface language and default conversion engine preference on the current browser. Expand **Engine status** to check engine availability and versions when available.
+## LAN and Internet Access
+
+To accept LAN traffic, bind the executable to a LAN address with `server.host`, or change the host mapping in Compose with `GODOCS_BIND_ADDRESS`. Set a strong workspace password. Serve remote traffic over HTTPS. Set `server.public_origin` to the externally visible browser origin, including a non-default port if needed and omitting paths or credentials. [HTTPS setup](DOCKER.md#use-https) · [Security](SECURITY.md)
+
+## Opening the Browser on Startup
+
+Embedded builds can open the default browser after the listener accepts connections. The launcher uses `server.public_origin` when configured. Otherwise it uses the listener's scheme, host, and port, replacing a wildcard host with a loopback address. Linux requires a usable desktop environment such as X11 or Wayland. The Docker image turns launch off through `GODOCS_OPEN_BROWSER=false`.
+
+Set `server.open_browser` to `false` to disable automatic launch. Use `-open` or `-open=false` to override YAML and `GODOCS_OPEN_BROWSER` for one run.
+
+## Access Password
+
+Set `auth.password` or `GODOCS_PASSWORD` to require sign-in for the workspace. Sessions are held in memory and users sign in again after restart. Unlocked users share access to documents and processing results. Keep proxy headers and cookies protected in transit with HTTPS.
+
+For a deployment relying on forwarded headers, list only directly connected proxy IPs or CIDRs under `auth.trusted_proxies`. Use one YAML list item per address or CIDR. The proxy must overwrite incoming forwarded host and scheme headers. [Origin and cookies](SECURITY.md)
+
+## Configuration File
+
+GoDocs reads [`config/config.yaml`](../config/config.yaml) from the current working directory. If the default file is absent, it uses built-in defaults. Use `-config /path/to/settings.yaml` to select another required file. Unknown fields and malformed YAML are rejected. The process reads environment variables from its own environment. Compose can separately read `.env` for interpolation.
+
+Field precedence is **environment variables > YAML > built-in defaults**. The grouped YAML keys take precedence over equivalent flat keys when both are specified. For example, `server.open_browser` takes precedence over top-level `open_browser`. Relative data and TLS paths are resolved from the process working directory. Restart GoDocs after a YAML or environment change and recreate Compose containers after changing their mounts or environment.
+
+## Data Directory
+
+`storage.data_dir` defaults to `data`. In the image the working directory is `/app` and Compose mounts the data volume at `/app/data`. Keep the entire data root on one filesystem with hard-link and exclusive-lock support. It contains `.lock`, the catalog under `documents/`, immutable blobs in `versions/`, task records and pinned inputs in `jobs/`, task results in `results/`, and temporary files in `temp/`.
+
+Stop GoDocs before backing up or moving the data directory. Keep the lock file in place while the service is running. A second GoDocs process against the same data directory fails at the storage lock. [Backup, upgrade, and restore](DOCKER.md#backup-upgrade-and-restore)
+
+## Environment Variables
+
+Prefix each suffix below with `GODOCS_`. The same setting can be supplied through its YAML key.
 
 | YAML | Environment suffix after `GODOCS_` | Default or range |
 | --- | --- | --- |
@@ -28,22 +58,29 @@ The browser's **Settings** page saves the theme, interface language and default 
 | `engines.pdftotext`, `engines.pdftoppm`, `engines.tesseract` | `PDFTOTEXT`, `PDFTOPPM`, `TESSERACT` | Executable name or absolute path |
 | `engines.ocr_languages` | `OCR_LANGUAGES` | `eng` for configured server OCR. Separate language codes with `+`. |
 
-The file system must support hard links and exclusive locking. Temporary files live under `data/temp` so result publication stays on the same volume. Additional limits include 4 MiB text editing, 16 sources per job and 256 MiB per job output or combined input. Install fonts in the engine environment for CJK PDF export. Set `TESSDATA_PREFIX` to an absolute, trusted model directory if Tesseract needs it.
+Compose's host binding, published port, storage mount, and resource variables are listed in the [Docker guide](DOCKER.md#configure-ports-storage-and-resources). Log messages and container log retention are described in [Logging](LOGGING.md).
 
-On Linux, CLI processing requires amd64 or arm64 with Landlock ABI 3 or newer and seccomp. Windows uses configured executable paths, including `soffice.com` for a console conversion runner, and applies Job Object process and memory limits. Native Windows and macOS execution relies on the deployment for filesystem and network isolation.
+## Startup Examples
 
-## Opening the browser on startup
+Run from the directory that contains the executable. This POSIX-shell example selects a config file outside the default location and overrides the port.
 
-The standalone executable opens the default browser once the HTTP or HTTPS listener is ready. It uses `server.public_origin` when set. Otherwise it uses the configured scheme, host and port, with a loopback address for a wildcard host. Linux opens the browser when an X11 or Wayland session is available.
+```sh
+GODOCS_PORT=9820 ./godocs -config ./config/local.yaml -open=false
+```
 
-Set `server.open_browser` to `false` to disable automatic launch. Use `-open` to enable the launch for one run or `-open=false` to disable it. Both override YAML and `GODOCS_OPEN_BROWSER`.
+PowerShell equivalent:
 
-## Deployment precedence
+```powershell
+$env:GODOCS_PORT = '9820'
+.\godocs.exe -config ./config/local.yaml -open=false
+```
 
-Compose uses `GODOCS_BIND_ADDRESS` (127.0.0.1) and `GODOCS_HOST_PORT` (9816) for host publishing. `GODOCS_HOST` (0.0.0.0) and `GODOCS_PORT` (9816) configure the container listener and take precedence over mounted YAML. `GODOCS_DATA_MOUNT` maps persistent storage to `/app/data`. `TZ` defaults to `UTC`. Compose sets resource limits and rotates container logs at 10 MiB with three files. For CLI operations, extend the image with the required executables and configure their paths or enable discovery. [Docker](DOCKER.md) · [Logging](LOGGING.md)
+## HTTPS and HTTP/3
 
-The browser editor uses same-origin assets and the configured upload limit. For remote use, configure `server.public_origin` to match the HTTPS browser address, or configure the directly connected trusted proxies under `auth.trusted_proxies`. [Editor guide](EDITORS.md)
+Provide both `server.tls.cert_file` and `server.tls.key_file` as PEM files readable by the process. Enable `server.http3.enabled` to use HTTP/3 on the same configured port over UDP. Direct HTTP/3 needs both TCP and UDP access, including firewall and Docker mappings. Behind a TLS-terminating proxy, configure HTTPS and any HTTP/3 listeners at the proxy. [Docker HTTPS setup](DOCKER.md#use-https)
 
-## Browser engines
+## Processing Engines
 
-Device processing needs no additional application YAML. Engine preference is stored in the browser and can be overridden per conversion. Pandoc and LibreOffice WebAssembly are included in the image and embedded developer builds. The two bundled OCR models are independent of the server’s `OCR_LANGUAGES` and `TESSDATA_PREFIX`. [Formats](FORMATS.md)
+`engines.auto_discover` allows GoDocs to look for unconfigured CLI engines on `PATH`. Set an executable name or absolute path to use an explicit runner. Linux CLI processing requires amd64 or arm64, Landlock ABI 3 or later, and seccomp. Windows can use `soffice.com` and applies Job Object process and memory limits. Windows and macOS rely on the deployment for filesystem and network isolation. Install fonts in the conversion environment for CJK export. Set `TESSDATA_PREFIX` to an absolute trusted model directory if the server Tesseract needs it.
+
+Browser engines use bundled assets and need no additional YAML. **Settings** stores the theme, interface language, and default conversion provider preference in the current browser. Expand **Engine status** to see availability and known versions. A conversion can override the preferred provider. Bundled OCR models are independent of `GODOCS_OCR_LANGUAGES` and `TESSDATA_PREFIX`. [Formats and processing limits](FORMATS.md)

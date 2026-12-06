@@ -1,8 +1,12 @@
-# Release and verification
+# Release and Verification
 
-[简体中文](RELEASE.zh-CN.md)
+English | [简体中文](RELEASE.zh-CN.md)
 
-GoDocs publishes a Docker Hub image for Linux amd64 and arm64. The GitHub Release draft collects six standalone executable archives, the version-pinned Compose archive and a shared `SHA256SUMS.txt`.
+[Documentation index](README.md) · [Project README](../README.md)
+
+## Release Artifacts
+
+The project publishes Docker images to Docker Hub for Linux amd64 and arm64. The GitHub Release draft collects six standalone archives, one version-pinned Compose archive, and `SHA256SUMS.txt`.
 
 | Platform | Architectures | Archive suffix |
 | --- | --- | --- |
@@ -10,29 +14,38 @@ GoDocs publishes a Docker Hub image for Linux amd64 and arm64. The GitHub Releas
 | Linux | amd64, arm64 | `linux-<arch>.tar.gz` |
 | macOS | amd64 (Intel), arm64 (Apple silicon) | `darwin-<arch>.tar.gz` |
 
-Each archive includes the embedded executable, configuration template and license notices. Extract it, open the extracted directory and run `./godocs` or `.\godocs.exe` on Windows. The executable includes the browser Office editor. Compare the archive's SHA-256 with its entry in `SHA256SUMS.txt`.
+Each standalone archive includes the embedded executable, configuration template, and notices. Extract and run from the output directory. Check the archive against its SHA-256 in `SHA256SUMS.txt`. For example, run `sha256sum --check SHA256SUMS.txt` with all release archives in the same directory, or compare an individual Windows download using `Get-FileHash -Algorithm SHA256`. [Quick start](../README.md#download-a-release)
 
-## Build and verify
+## Build and Verify
 
-The reusable CI checks backend tests on Linux, Windows and macOS, runs embedded browser tests and dependency scans, builds the image on both Linux architectures, and exercises a disposable Compose project. The amd64 runner also runs synthetic DOCX, XLSX and PPTX browser edit/save tests on default and custom ports. The six release builds reuse the validated frontend assets and check the executable target before packaging. Run the release workflow on a branch with `publish` disabled to download the six archives from the workflow's Artifacts.
+From Actions, run [Build and release GoDocs](../.github/workflows/release.yml) with a branch selected and `publish` disabled. The workflow runs reusable CI, stages the validated web assets and notices, and cross-compiles all six targets. The packager checks each executable's format and architecture. Download the standalone archives from the run's Artifacts. Cross-compilation and archive inspection cover packaging; native smoke tests verify runtime behavior.
 
-To package a stack locally for inspection, use Python 3.
+CI runs Go checks across Linux, Windows, and macOS. The Compose gate builds the image on Linux amd64 and arm64 and tests persistence. It runs browser conversion and live DOCX, XLSX, and PPTX editing and saving on amd64, including custom ports and an HTTPS origin. [Checks and CI](DEVELOPMENT.md#checks-and-continuous-integration)
 
-~~~sh
+To package and inspect a local Compose archive with Python 3:
+
+```sh
 python3 scripts/release.py stack v0.0.0-dev docker.io/maretu01/godocs:v0.0.0-dev artifacts
-unzip -d artifacts/compose artifacts/godocs-v0.0.0-dev-compose.zip
+python3 -m zipfile -e artifacts/godocs-v0.0.0-dev-compose.zip artifacts/compose
 docker compose -f artifacts/compose/compose.yaml config --quiet
-~~~
+```
 
-## Publish
+## Docker Hub Settings
 
-Version tags must be SemVer tags on main. An authorized tag push, or manually selecting an existing tag and enabling publication, runs the release gates. Set the following in GitHub repository **Settings → Secrets and variables → Actions**.
+In GitHub repository **Settings → Secrets and variables → Actions**, configure the following for owner-authorized publication.
 
 | Kind | Name | Purpose |
 | --- | --- | --- |
 | Secret | `DOCKERHUB_USERNAME` | Docker Hub account |
-| Secret | `DOCKERHUB_TOKEN` | Docker Hub access token with push access |
-| Variable | `DOCKERHUB_REPOSITORY` | Optional repository in `namespace/name` form |
-| Variable | `DOCKERHUB_DISTRIBUTION_APPROVED` | Set to `true` after the owner completes the corresponding-source and notice review for the distributed image |
+| Secret | `DOCKERHUB_TOKEN` | Docker Hub token with push access |
+| Variable | `DOCKERHUB_REPOSITORY` | Optional `namespace/name`; defaults to the Docker Hub username and GitHub repository name, lowercased |
+| Variable | `DOCKERHUB_DISTRIBUTION_APPROVED` | Set to `true` after the owner reviews corresponding source and notices |
 
-The workflow validates the version and commit, publishes the versioned manifest with SBOM and provenance, verifies architecture and revision labels on retries, and updates the Git SHA and eligible stable aliases. The draft requires all six native archives and the Compose archive. Approve publication of the GitHub Release draft separately after verifying the archives and image. [License review](LICENSES.md) · [Deploy](DOCKER.md)
+[License review](LICENSES.md#review-before-distribution)
+
+## Publish a Version
+
+1. After owner authorization and verification, push an unused SemVer tag with a `v` prefix pointing to a commit in `main` history. To retry, dispatch the workflow on the existing tag with `publish` enabled.
+2. CI and successful native packaging gate Docker publication. The workflow publishes a versioned manifest with SBOM and provenance. A retry verifies the existing image's two architectures, version, and commit labels. A `sha-<full-commit-sha>` alias points to that manifest. Only the highest stable version among Git tags updates `latest`.
+3. After image publication, the workflow builds the Compose archive, verifies checksums for all seven archives, and creates or updates a draft release. Hyphenated prerelease versions create prerelease drafts. The workflow uses the repository's built-in token for the draft and refuses to replace assets of an already published release.
+4. Verify the uploaded archives, image, and generated notes before the owner separately approves publishing the GitHub Release. [Docker deployment](DOCKER.md)

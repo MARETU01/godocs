@@ -1,70 +1,108 @@
-# Docker deployment
+# Docker Deployment
 
-[简体中文](DOCKER.zh-CN.md)
+English | [简体中文](DOCKER.zh-CN.md)
 
-## Start GoDocs
+[Documentation index](README.md) · [Project README](../README.md)
 
-Run from the repository root with Docker, Buildx and Compose v2.24.4 or later.
+Use Docker Engine, Buildx for local builds, and Compose v2.24.4 or later. The image runs one GoDocs process with the same embedded frontend, Office editor, and browser engines as the standalone build.
 
-~~~sh
+## Use Compose
+
+From the repository root, build the image and start the workspace.
+
+```sh
 docker compose up -d --build --wait
-~~~
+```
 
-Open [http://localhost:9816](http://localhost:9816). The GoDocs image packages the embedded executable and configuration template used by `make build`. The executable includes native Go tools, ZetaOffice editing, LibreOffice and Pandoc WebAssembly, and English and Simplified Chinese browser OCR. The Debian runtime supplies system certificates and time-zone data.
+For a released version, extract the Compose archive and run `docker compose up -d --wait` from that directory. The archive supplies a version-pinned image. A source checkout can start a specific Docker Hub version with the image override.
 
-Operations that require CLI engines, such as legacy Office conversion or Markdown to PDF, require a custom image with those engines installed and configured. [Format matrix](FORMATS.md)
-
-An unpacked GitHub Release Compose archive uses its versioned image and can be started with `docker compose up -d --wait`. From a repository checkout use the prebuilt override. Choose a version that includes this stack.
-
-~~~sh
+```sh
 GODOCS_IMAGE=maretu01/godocs:vX.Y.Z docker compose -f compose.yaml -f compose.image.yaml up -d --wait
-~~~
+```
 
-For PowerShell, set `$env:GODOCS_IMAGE = 'maretu01/godocs:vX.Y.Z'` before running Compose. Omitting the image in the override uses the Docker Hub stable alias.
+Replace `vX.Y.Z` with the release tag. In PowerShell set `$env:GODOCS_IMAGE = 'maretu01/godocs:vX.Y.Z'` before running Compose. With the image override and no tag override, Compose uses `maretu01/godocs:latest`.
 
-## Configure ports, storage and resources
+Open <http://localhost:9816>. Run `docker compose ps` to inspect state and `docker compose logs --tail 100 godocs` to inspect startup. [Logging](LOGGING.md)
 
-The default host binding is IPv4 loopback. For a different local port, or to publish on a specific LAN address, set these optional Compose variables in your environment or `.env`. The example expects the host to own the specified IP and assumes HTTPS terminates upstream for remote use.
+## Persistent Data
 
-~~~dotenv
-GODOCS_BIND_ADDRESS=192.168.1.20
-GODOCS_HOST_PORT=9826
-GODOCS_PASSWORD=replace-with-a-unique-password
-GODOCS_PUBLIC_ORIGIN=https://docs.example.net
-~~~
+Compose mounts the `godocs-data` volume at `/app/data`. To use a bind mount, set `GODOCS_DATA_MOUNT=/srv/godocs/data` and grant UID/GID `10001:10001` read, write, and directory traversal access. A named volume takes its initial permissions from the image. Use the complete data root as a single mount. Versions, temporary files, and pinned job inputs require hard links on one filesystem. [Data directory](CONFIGURATION.md#data-directory)
 
-Keep `GODOCS_PORT=9816` and `GODOCS_HOST=0.0.0.0` for the container listener unless internal routing requires a change. Use `::1` for a host with IPv6 loopback enabled. The YAML override accepts a mounted configuration file via `GODOCS_CONFIG_PATH`. Its Compose invocation is `docker compose -f compose.yaml -f compose.config.yaml up -d --build --wait`. The image and config overrides can be used together.
+## Configure Ports, Storage, and Resources
 
-For a bind mount, set `GODOCS_DATA_MOUNT=/srv/godocs/data`. Prepare the directory for UID/GID 10001 with read, write and search permissions. A named volume initially uses the image directory permissions. The browser supplies the memory and CPU used for editing and browser conversions. Adjust container resource limits using the memory and CPU variables in [.env.example](../.env.example).
+| Compose setting | Default | Purpose |
+| --- | --- | --- |
+| `GODOCS_BIND_ADDRESS` | `127.0.0.1` | IP address on the Docker host |
+| `GODOCS_HOST_PORT` | `9816` | TCP port published on the host |
+| `GODOCS_HOST`, `GODOCS_PORT` | `0.0.0.0`, `9816` | Listener in the container. Compose uses the same internal TCP port for port forwarding. |
+| `GODOCS_DATA_MOUNT` | `godocs-data` | Bind mount or volume mapped to `/app/data` |
+| `GODOCS_MEMORY_LIMIT`, `GODOCS_CPU_LIMIT` | `3g`, `2` | Container limits. Browser engines use client resources. |
+| `TZ` | `UTC` | Container time zone |
 
-## Use HTTPS
+Set overrides in your shell or `.env`. See [`.env.example`](../.env.example) for supported examples. Compose supplies the container host and port as environment variables, so they override YAML. To mount a different configuration set `GODOCS_CONFIG_PATH` to an existing local YAML file and run the following. The image and config overrides can be combined.
 
-Set the full browser origin and terminate TLS at a reverse proxy. Keep the container mapping on loopback if the proxy runs on the same host. For a containerized proxy, restrict what can reach the GoDocs listener. Example Caddy configuration on the Docker host:
+```sh
+docker compose -f compose.yaml -f compose.config.yaml up -d --build --wait
+```
 
-~~~caddyfile
+### Use HTTPS
+
+For a reverse proxy on the Docker host, keep the loopback mapping. Set `GODOCS_PUBLIC_ORIGIN=https://docs.example.net` and a strong `GODOCS_PASSWORD`. Example Caddy configuration on the host:
+
+```caddyfile
 docs.example.net {
     reverse_proxy 127.0.0.1:9816
 }
-~~~
+```
 
-The proxy must preserve the browser Host and GoDocs' cross-origin isolation response headers on the office editor page and assets. A trusted proxy CIDR is optional if you configure the public origin. If you rely on forwarded host and scheme, configure only the directly connected proxy addresses and ensure the proxy overwrites the headers. Direct application TLS is available with mounted certificates. For direct HTTP/3, add a UDP mapping via a Compose override. [Configuration](CONFIGURATION.md) · [Security](SECURITY.md)
+Preserve the browser Host and isolation headers on the workbench and editor resources. For a containerized proxy, control access to the GoDocs listener on the internal network. If relying on forwarded host and scheme, only trust the directly connected proxies and configure them to overwrite incoming headers. [Security](SECURITY.md)
 
-## Backup, upgrade and restore
+### Use Direct TLS and HTTP/3
 
-Keep the same Compose project name and `godocs-data` volume or bind mount. Save active documents before closing editors. Stop the app to make a consistent backup of the data and keep a copy of any custom configuration and mounts.
+For direct TLS, mount readable PEM files and set the certificate and key paths inside the container. With HTTP/3 enabled, add a UDP port mapping in a Compose override for the same internal port. Open TCP and UDP at the firewall where needed. [HTTPS and HTTP/3 settings](CONFIGURATION.md#https-and-http3)
 
-For instance, from a POSIX shell, back up a stopped named data volume by replacing the source name with the one from inspection and using a private backup directory.
+## Build the Image
 
-~~~sh
+```sh
+docker build -t godocs:local .
+```
+
+BuildKit prepares npm dependencies, browser assets, and the embedded Go executable in separate stages. The final Debian image includes CA certificates, time-zone data, and release notices. Extra CLI converters such as a server LibreOffice for legacy Office conversion require a custom image plus executable configuration. [Formats and engines](FORMATS.md)
+
+## Start a Container
+
+With a published image, replace `vX.Y.Z` with its version tag. Use `godocs:local` for the local build above.
+
+```sh
+docker run -d --name godocs --stop-timeout 40 -p 127.0.0.1:9816:9816 --mount type=volume,source=godocs-data,target=/app/data maretu01/godocs:vX.Y.Z
+```
+
+The image uses UID/GID `10001:10001` and runs `godocs -healthcheck` for container health. Use `docker logs --tail 100 godocs` for logs when using `docker run`. The Compose file adds a read-only root filesystem, capability drops, a temporary mount, resource limits, and log rotation.
+
+## Multi-Architecture Builds
+
+The Dockerfile cross-compiles Go for Buildx's target platform. To build a local arm64 image, run:
+
+```sh
+docker buildx build --platform linux/arm64 -t godocs:arm64 --load .
+```
+
+Running the target requires a compatible host or emulation. Published manifests and Docker Hub approval are described in [Release and verification](RELEASE.md).
+
+## Backup, Upgrade, and Restore
+
+Save active documents and stop the container before taking a consistent backup. Keep the same Compose project and data volume or bind mount when upgrading. Keep a private copy of custom configuration and mount settings. To back up a named volume from a POSIX shell, create the local `backup/` directory and replace the source below with the actual volume name.
+
+```sh
 docker run --rm --mount type=volume,src=godocs_godocs-data,dst=/data,readonly \
   --mount "type=bind,src=$PWD/backup,dst=/backup" alpine:3.22 \
   tar -czf /backup/godocs-data.tar.gz -C /data .
-~~~
+```
 
-To restore, unpack each archive into its own empty volume while services are stopped, preserving ownership and permissions. Validate downloads, history and editor access before changing production traffic. For rollback, use the old Compose files and image tags with a pre-upgrade backup if the restored service expects an older data format. Use `docker compose down` without volume deletion during an upgrade.
+Restore a backup into an empty volume with services stopped and preserve ownership and permissions. Check downloads, revision history, and editor access before switching traffic. For rollback use the old image and Compose files with a pre-upgrade backup if necessary. Use `docker compose down` without volume deletion during upgrades.
 
-### Migrate an existing deployment
+### Migrate an Older Office Deployment
 
-1. Keep the GoDocs project name and data mount so that document IDs, revisions, folders, and tasks keep their existing paths.
-2. Remove legacy `onlyoffice_*` and `office_timeout_seconds` fields from mounted YAML and clear the old Office-related environment variables. GoDocs validates configuration keys on startup.
-3. Start the updated GoDocs container and use `docker compose up -d --wait --remove-orphans` with the same project to remove retired containers. Compose keeps their named volumes for possible rollback. Verify the latest revisions and open each Office format. [Office editing](EDITORS.md)
+1. Keep the original GoDocs project name and data mount.
+2. Remove retired `onlyoffice_*` and `office_timeout_seconds` YAML fields and old Office-related environment settings. The current embedded editor uses the same GoDocs endpoint.
+3. Run `docker compose up -d --wait --remove-orphans` with the same project. Named volumes of removed containers remain available for rollback. Verify the existing revisions and open each Office format. [Office editing](EDITORS.md)

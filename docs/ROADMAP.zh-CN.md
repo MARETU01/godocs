@@ -1,33 +1,40 @@
-# 路线图与验收
+# 路线图与历史验收
 
-[English](ROADMAP.md)
+[English](ROADMAP.md) | 简体中文
 
-当前范围覆盖本地文档管理、条件保存、历史版本、固定输入的可恢复任务、PDF 工具、OCR、文档转换、内置浏览器 Office 编辑，以及嵌入式构建和容器部署。[架构](ARCHITECTURE.zh-CN.md) · [工程升级记录](adr/0002-build-and-release.zh-CN.md)
+[文档索引](README.zh-CN.md) · [项目 README](../README.zh-CN.md)
 
-## 历史验收
+## 当前范围
 
-Windows amd64（Go 1.27.4、Node 26.14.0）曾以 LibreOffice 26.8.3.1 验证 DOCX、XLSX、PPTX、Markdown、HTML 的真实 PDF 输出与页数。Poppler 26.09.0 验证 PDF 图像输出与可编辑 Word 文字。Pandoc 3.14 验证 Markdown 与 DOCX、EPUB 往返。Tesseract 5.5.3.20260724 验证扫描 PDF 中的英文提取并生成可编辑的 Word 内容。Chromium、WebKit 共通过八项嵌入式浏览器测试。
+GoDocs 提供文档工作台、条件保存与历史版本、固定输入的服务器任务、PDF 和 OCR 工具，以及浏览器 Office 编辑和转换。当前行为、要求与验证方法见[架构](ARCHITECTURE.zh-CN.md)、[格式](FORMATS.zh-CN.md)和[开发指南](DEVELOPMENT.zh-CN.md)。
 
-历史 Actions 在 Linux 验证轻量与完整 Compose、沙箱内 LibreOffice PDF 和 Pandoc DOCX。ONLYOFFICE 10.0.0 在 Chromium 编辑 Word，处理保存回调，并在所下载的 Word XML 中核对文字。[容器 CI](https://github.com/MARETU01/godocs/actions/runs/46920623649) · [Office 集成](https://github.com/MARETU01/godocs/actions/runs/46920623890)
+## 后续工作
 
-历史保存测试在 Windows amd64、Go 1.27.4、Intel Core i5-1240P 和本地临时文件系统运行。使用 55,296 字节的正文及其基础版本。统计包含冲突和准入限制的尝试。命令为 `go test ./internal/service -run '^$' -bench TextSaveParallel -cpu 1,2,4 -benchtime 250ms -benchmem`。
+- 扩展复杂 Office 版式往返、大型工作簿及冲突恢复的测试。
+- 改进多图片、复杂表格和混合分栏 PDF 的 Word 重建，单独评估 PDF 转 XLSX 和 PPTX。
+- 使用多语言扫描件扩展 OCR 和字体保真度覆盖，评估可搜索 PDF 输出、PDF/A、版式与工作表选择及文档缩略图。
+- 评估可续传上传、汇总配额、主动完整性检查、工作区元数据导入导出和多用户隔离。
+
+## 历史引擎与部署验证
+
+以下结果对应早期构建和环境。本版本的验证方法见[开发指南](DEVELOPMENT.zh-CN.md#检查与持续集成)。
+
+此前在 Windows amd64 上用 Go 1.27.4 和 Node.js 26.14.0 运行了外部引擎检查。LibreOffice 26.8.3.1 验证 DOCX、XLSX、PPTX、Markdown 和 HTML 的真实 PDF 输出及页数。Poppler 26.09.0 验证 PDF 图像导出及可编辑 Word 文字。Pandoc 3.14 验证 Markdown 与 DOCX、EPUB 往返。Tesseract 5.5.3.20260724 从纯图像 PDF 中识别英文。当时的内嵌应用通过八项 Chromium 和 WebKit 测试。
+
+早期 Actions 验证了已退役的轻量版和完整版 Compose 配置，包括在 Linux 沙箱中运行 LibreOffice 和 Pandoc。ONLYOFFICE 10.0.0 测试在 Chromium 检查旧版保存回调，并核对保存后的 Word XML。当前编辑器使用内嵌 ZetaOffice。 [历史容器运行](https://github.com/MARETU01/godocs/actions/runs/46920623649) · [历史 Office 运行](https://github.com/MARETU01/godocs/actions/runs/46920623890)
+
+早期浏览器引擎实验使用合成样例记录了 Pandoc、LibreOffice 和 OCR 的结果。 [历史引擎测量](adr/0003-browser-processing.zh-CN.md#windows-amd64-历史测量)
+
+## 历史保存基准
+
+基准在 Windows amd64、Go 1.27.4、Intel Core i5-1240P 和本地临时文件系统上运行，使用 55,296 字节正文及其基础版本。尝试次数包含冲突和准入限制。
+
+```sh
+go test ./internal/service -run '^$' -bench TextSaveParallel -cpu 1,2,4 -benchtime 250ms -benchmem
+```
 
 | 并发数 | 尝试数 | 平均耗时 |
 | ---: | ---: | ---: |
 | 1 | 13 | 22.44 ms |
 | 2 | 24 | 12.48 ms |
 | 4 | 42 | 7.43 ms |
-
-## 后续范围
-
-- 扩展内置 Office 的版式往返、大型工作簿和冲突恢复测试。
-- 改进图片、复杂表格和多栏 PDF 的 Word 重建，单独评估 PDF 转 XLSX 与 PPTX。
-- 扩大 OCR、多语言扫描和字体保真语料，验证可搜索 PDF 导出、PDF/A、版式、工作表选择及文档缩略图。
-- 评估可续传上传、汇总配额、主动完整性检查、工作区元数据导入导出以及多用户隔离。
-- 按发布工作流验证版本化 Compose 部署包，公开分发镜像前完成所有者授权和许可审查。[发布](RELEASE.zh-CN.md)
-
-## 浏览器文档引擎
-
-默认嵌入构建提供设备内 PDF 提取与导出、图片和 PDF OCR、文本转 DOCX、Pandoc 六项转换和 LibreOffice 的 DOCX、XLSX、PPTX 转 PDF。Chromium 和 WebKit 在阻断第三方请求后验证了默认的 Pandoc 与 LibreOffice 引擎。[引擎决策与实测](adr/0003-browser-processing.zh-CN.md)
-
-PDF 转 Word 提供智能版式还原、原版式保留和纯文本。合成回归样例覆盖论文封面、正文、带边框表格、分栏、横向页面及同页文字与扫描件。浏览器验收检查生成的 Word 结构，并对比原页与独立 LibreOffice 渲染结果。[开发指南](DEVELOPMENT.zh-CN.md)

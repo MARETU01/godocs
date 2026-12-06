@@ -1,34 +1,68 @@
 # AGENTS.md
 
-## Project and sources of truth
+English | [简体中文](AGENTS.zh-CN.md)
 
-GoDocs is a self-hosted document workbench. Start with the [documentation index](docs/README.md) and [architecture](docs/ARCHITECTURE.md). Treat schemas, lockfiles, core tests and the running application as the source of truth. Confirm external engine and deployment behavior with real synthetic documents.
+[Documentation index](docs/README.md) · [Project README](README.md)
 
-| Work | Read first | Verify |
+## Project and Scope
+
+GoDocs is a self-hosted document workbench with a Go/Gin server and a React/TypeScript browser client. The embedded executable and single-container deployment serve the same workspace, document editors, processing engines, and job interface. Read the relevant guide and implementation before changing a subsystem. [Architecture](docs/ARCHITECTURE.md)
+
+## Sources of Truth
+
+| Subject | Authority |
+| --- | --- |
+| Build, toolchains, dependency locks | [Makefile](Makefile), [Go module](go.mod), [Node pin](.nvmrc), [frontend manifest](frontend/package.json), [npm lockfile](frontend/package-lock.json) |
+| Startup, configuration, and ports | [`cmd/`](cmd/), [`internal/config/`](internal/config/), [template](config/config.yaml), [Compose](compose.yaml) |
+| API, origin checks, and format admission | [router](internal/router/), [handlers](internal/handler/), [wire models](internal/model/), [formats](internal/format/) |
+| Storage, revisions, job lifecycle, and engine options | [storage](internal/storage/), [services](internal/service/), [engines](internal/engine/), [synthetic fixtures](testdata/) |
+| Browser routes, locales, and Office assets | [frontend guide](frontend/README.md), [frontend source](frontend/src/), [Office bridge](frontend/office-editor/) |
+| CI, packaging, and release rules | [workflows](.github/workflows/), [scripts](scripts/), [release guide](docs/RELEASE.md) |
+
+Treat schemas, locks, tests, and observed behavior as authorities. Check actual outputs with synthetic documents when changing engine behavior. Verify the implementation before resolving discrepancies in docs.
+
+## Read and Verify by Task
+
+Run commands from the repository root unless stated otherwise.
+
+| Task | Read first | Relevant verification |
 | --- | --- | --- |
-| API, config, authentication | `cmd/`, `internal/config/`, `internal/router/`, `internal/model/`, [API](docs/API.md), [security](docs/SECURITY.md) | `make test`, route integration and TLS tests |
-| Storage, revisions, tasks | `internal/storage/`, `internal/service/`, their tests, [architecture](docs/ARCHITECTURE.md) | `make test`, `make test-race`, restart/retry and exact revision checks |
-| Conversion and PDF | `internal/engine/`, `internal/format/`, `testdata/`, [formats](docs/FORMATS.md) | `make test`, real external conversion, output structure checks |
-| Office | `frontend/office-editor/`, editor handlers, `compose.yaml`, [editors](docs/EDITORS.md) | Service/router tests and live Office saves in the embedded executable and disposable Compose workspace |
-| Frontend | [frontend guide](frontend/README.md), `frontend/src/services/`, route and state modules | `make check`, relevant Chromium/WebKit E2E and keyboard/narrow-screen flows |
-| Build, Compose, CI, release | `Makefile`, `scripts/`, `.github/`, [development](docs/DEVELOPMENT.md), [Docker](docs/DOCKER.md), [release](docs/RELEASE.md) | `make -j2 build check`, actionlint, Compose validation and smoke, build-only release artifacts where applicable |
+| API, configuration, or authentication | [HTTP API](docs/API.md), [Configuration](docs/CONFIGURATION.md), [Security](docs/SECURITY.md) | `make test`, route integration, TLS, same-origin and configuration checks |
+| Storage, revisions, or jobs | [Architecture](docs/ARCHITECTURE.md), service and storage tests | `make test`, `make test-race`, restart and exact-version retry checks |
+| Conversion, PDF, or OCR | [Formats](docs/FORMATS.md), engine registry and fixtures | `make test`, real conversions with synthetic fixtures, output structure checks |
+| Office | [Editors](docs/EDITORS.md), the editor bridge and save handlers | Service and router tests, `make test-office`, live saves in a disposable Compose workspace |
+| Frontend | [Frontend guide](frontend/README.md), relevant service and route modules | `make check`, targeted Chromium and WebKit E2E, keyboard and narrow layouts |
+| Build, Compose, or release | [Development](docs/DEVELOPMENT.md), [Docker](docs/DOCKER.md), [Release](docs/RELEASE.md) | `make -j2 build check`, actionlint, Compose validation and smoke, build-only native archives where applicable |
+| Documentation | The owning source files and both languages | `node scripts/check-docs.mjs`, tooling tests, command and fact checks, `git diff --check` |
 
-## Environment and architecture
+Report the checks that ran and environments still unverified. Cross-compilation and browser simulation cover different behavior from native runtime tests.
 
-Use Go 1.27.4, Node.js 26.14.0 and npm 11.21.3 with the checked-in lockfiles. Keep the app assembly in `cmd`, settings in `internal/config`, routes in `internal/router`, wire types in `internal/model`, engine integrations in `internal/engine`, and lifecycle coordination in `internal/service`. Keep changes within the requested scope.
+## Environment, Development, and Generated Files
 
-## Storage and processing
+- Use Go 1.27.4, Node.js 26.14.0, and npm 11.21.3 with the checked-in locks. See [development setup](docs/DEVELOPMENT.md#requirements) for POSIX and PowerShell commands.
+- Build with `make build` or `node scripts/build.mjs build`. Prepare assets before Go checks with `embedweb`. Use `make dev` for the supervised Go/Vite development pair.
+- Treat `config/config.yaml` as the tracked template and `release/config/config.yaml` as local runtime configuration. Preserve existing local settings. Keep user data, generated assets, local config, logs, certificates, and binaries out of commits.
 
-Preserve cross-platform exclusive storage locking, `os.Root` confinement, immutable version blobs, atomic metadata publication and ETag conditional writes with conflict detection. Pin exact task input revisions until their release. Keep cancellation, timeout, asynchronous context propagation, recovery and shutdown behavior working.
+## Backend, Paths, and Data Rules
 
-Use the capability registry to gate accepted formats, options and availability. Check actual output structure before publication and surface conversion limitations to users. Preserve CLI process isolation and resource budgets. Verify formats with actual fixtures.
+- Keep startup assembly in `cmd/`, configuration in `internal/config/`, routes in `internal/router/`, wire types in `internal/model/`, processing adapters in `internal/engine/`, and lifecycle state in `internal/service/`.
+- Preserve exclusive platform storage locks, `os.Root` confinement, immutable version blobs, atomic metadata updates, and conditional writes with ETag conflict detection.
+- Pin exact task input revisions until release. Maintain cancellation, timeouts, asynchronous context propagation, retry, recovery, and orderly shutdown.
+- Gate formats, options, and availability through the capability registry. Inspect outputs before publication, describe fidelity limits, and preserve CLI process isolation and resource budgets.
+- Keep Office editor resources and requests same-origin. Preserve access checks, package validation, replay and conflict handling, and immutable revision downloads. Keep documents, credentials, and private URLs out of logs and traces. [Logging](docs/LOGGING.md)
 
-Keep Office editor assets and requests same-origin. Preserve authentication, format validation, replay/conflict checks and immutable revision downloads. Keep documents, passwords, credentials and private URLs out of logs and traces. Use only synthetic documents in published reports. [Logging](docs/LOGGING.md)
+## Frontend and UI Rules
 
-## UI and documentation
+- Keep API requests in `frontend/src/services/`, with transfer and task state above routes. Maintain stable editor sessions and accurate save feedback across tab switches. Keep dirty Office state alive.
+- Maintain matching locale keys and interpolation in English and Simplified Chinese. Preserve keyboard operation, accessible names, visible focus, and responsive layouts.
+- Keep untrusted document content in approved preview and sanitization paths. Preserve same-origin iframe assets and isolation headers. Use synthetic content in public screenshots.
 
-Keep API calls in `frontend/src/services` and app-wide transfer/task state above routes. Maintain aligned English and Simplified Chinese locale keys, responsive layouts and keyboard access. Update both documentation languages alongside changed behavior. Keep command examples, paths and ports in sync.
+## Git, PRs, and Releases
 
-## Git and release
+- Check the branch and worktree before editing. Use a task branch and focused commits. Open a PR into `main` after local verification. Preserve unrelated user changes.
+- Explain the actual changes, compatibility, and verification in the PR. Only report CI jobs as passed once their results are available. Use disposable Compose projects for verification that removes volumes.
+- Version tags, public releases, image publication, and merges require explicit owner authorization. Image distribution also requires a third-party license review. Preserve the MIT license and shipped notices. [Release and verification](docs/RELEASE.md)
 
-Use a task branch and focused commits. Keep `data/`, local config, logs, generated frontend assets, temporary files, secrets and binaries outside commits. Preserve the MIT license and third-party notices. Verify local results before opening a PR. Use disposable Compose projects for volume cleanup. Version tags, public releases, image publication and merge require explicit owner authorization. Image distribution also requires third-party license review.
+## Documentation and Scope
+
+Update the owning guide and its English and Simplified Chinese counterpart together. Use relative links for repository files, consistent language and index navigation, parallel heading structure, and fenced examples with a language identifier. Keep command examples, file paths, ports, and limits in sync with the code. Use the task index as the entry point and label dated validation as historical. Preserve the project's architecture and dependencies for documentation-only work.
