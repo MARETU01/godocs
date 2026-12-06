@@ -12,36 +12,36 @@ The Chinese University of Hong Kong, Shenzhen
 
 ## 简体中文
 
-GoDocs 是一个可在个人电脑运行、也可自行部署的浏览器文档工作台。它把文件管理、Office 与 Markdown 编辑、PDF 处理、格式转换、文字识别和版本历史集中到同一个工作区。
+GoDocs 是一个可自行部署的浏览器文档工作台。你可以**在线编辑 Word（DOCX）、Excel（XLSX）和 PowerPoint（PPTX）文件**，在原格式中保存修改。也可以在同一个工作区**把 Word、Excel 和 PowerPoint 转为 PDF，把 PDF 转为 Word，或在 Markdown 和 Word 之间转换**。
 
 ### 目标用户
 
-GoDocs 的参赛场景面向在中英双语环境中学习的大学生。他们经常需要把扫描讲义、课堂截图和 PDF 教材整理成复习笔记。例如，学生想从跨文化交流课的截图中摘录「高语境沟通（high-context communication）」及其解释，并保留原图以便以后核对。
+GoDocs 面向经常处理中英文课程资料、撰写报告或准备小组汇报的大学生。例如，一门双语课程要求提交 PDF，学生需要先修改 Word 报告里的英文标题和中文正文，再导出提交版，同时保留可继续编辑的 Word 稿。
 
 ### 实际问题
 
-截图和没有可选中文字的扫描件需要手动抄录或先做文字识别。使用单独的识别工具时，学生还要在原图、识别结果和笔记软件之间切换。通过 GoDocs，学生可以在同一个工作区查看原图、运行文字识别、核对并编辑笔记，还能通过版本历史找回以前保存的内容。
-
-自行部署时，用户可以选择原件和笔记存放在哪个 GoDocs 实例。使用内置 Tesseract 时，文字识别在浏览器中执行。以下演示使用合成样例。
+同一份课程作业经常涉及多种格式：阅读 PDF 资料，在 Word 中改稿，再导出 PDF 提交。如果编辑和转换分散在不同工具里，学生需要反复上传和下载，也容易把旧稿转成提交版。用 GoDocs 可以打开原件、在线编辑并保存可编辑稿，再用同一工作区里的已保存版本发起转换。需要回看修改时，可从**版本历史**下载或恢复旧稿。自行部署时，用户可以选择文件存放在本机还是自管服务器。
 
 ### 使用方法
 
-以「把一张双语图片整理成可编辑、可继续修改的复习笔记」为例。
+**在线修改课程报告并导出 PDF**
 
-1. **导入资料。** 打开 GoDocs，将下载好的[中英双语合成样例](../testdata/ocr-bilingual.png)拖入工作台。如果工作区已有 `ocr-bilingual.png`，直接选用。
-2. **识别文字。** 在左侧活动栏打开**文字识别**，选择**图片转文本**，勾选 `ocr-bilingual.png`。将**识别语言**设为**英文与简体中文**，点击**开始处理**。
-3. **下载并核对。** 在**任务中心**等任务显示**已完成**，点击**下载**取得 `.txt` 文件。对照原图核对专有名词、数字和标点。模糊的图片可能出现漏字或错字。
-4. **整理笔记。** 点击 `+` 打开启动器，用**新建文档**创建 Markdown 笔记。粘贴核对后的文字，再按自己的理解整理成标题和要点，点击**保存**。
-5. **继续维护。** 保留原图和笔记，方便后续补充资料。需要检查之前的修改时，在**版本历史**中下载旧版本，或将其恢复为当前版本。
+1. **导入报告。** 将[合成 Word 报告样例](../testdata/report.docx)拖入 GoDocs，从文件树打开 `report.docx`。
+2. **在线修改并保存。** 点击**编辑**，修改报告标题或正文，然后点击**保存**。看到新版本已保存的提示后，再导出提交版。
+3. **转换为 PDF。** 从左侧打开**格式转换**，选择**Word 转 PDF**，勾选 `report.docx`，点击**开始处理**。
+4. **下载并核对。** 在**任务中心**等任务显示**已完成**，点击**下载**。打开导出的 PDF，确认包含刚才的修改，并核对分页和版式。需要继续修改时，回到工作区中的 Word 稿。
+
+- **从 PDF 开始改稿。** 选择 **PDF 转 Word**。用**智能版式还原**重建可编辑段落和简单表格，用**原版式保留**把各页作为图片放进 Word，或用**纯文本**提取可编辑文字。下载并重新上传生成的 DOCX，即可在浏览器继续编辑。复杂版式需对照原件核对。
+- **处理其他课程资料。** 可以合并或拆分 PDF，或对[双语合成图片](../testdata/ocr-bilingual.png)使用**文字识别**，提取英文和简体中文，再把核对后的文字加入 Word 或 Markdown。
 
 ### AI 工具
 
-- **ChatGPT** 协助分析 GoDocs 的定位、梳理双语学习场景，并提出试用指标，例如完成笔记所需的时间、切换工具的次数和是否需要提示。参赛者将这份分析作为修订本 README 的参考。
-- **OpenAI Codex** 协助检查仓库和实现，核对实际界面名称、识别结果的下载方式和版本恢复操作，并将经核对的内容写入双语 README。开发阶段的具体分工和人工参与待根据原始协作记录补充。
+- **ChatGPT** 协助分析 GoDocs 的定位和课程资料处理场景，并建议记录任务用时、工具切换次数和是否需要提示。参赛者将这份分析作为修订本 README 的参考。
+- **OpenAI Codex** 协助检查仓库，核对在线编辑、保存版本、格式转换和下载的实际操作，并修订双语说明。开发阶段的具体分工和人工参与待根据原始协作记录补充。
 
 ### 真实用户反馈与改进
 
-计划邀请两位需要整理双语课程资料的学生。征得同意后，请每位同学用平时的方法和 GoDocs 各完成一次任务，用难度相近的合成图片，各摘录一段中文和一段英文并保存到笔记。记录完成用时、切换工具的次数、摘录与原图的差异，以及是否需要提示。根据实际反馈修改后，用同类任务复测。
+计划邀请两位大学生。征得同意后，请每位同学用平时的方法和 GoDocs 各完成一次任务，用难度相近的合成报告修改指定段落，保存可编辑稿并导出 PDF。记录完成用时、切换工具次数、导出的 PDF 是否包含修改，以及是否需要提示。根据实际反馈改进后，用同类任务复测。
 
 | 用户 | 试用观察与实际反馈 | 已实施的改进 | 复测结果 |
 | --- | --- | --- | --- |
@@ -50,36 +50,36 @@ GoDocs 的参赛场景面向在中英双语环境中学习的大学生。他们�
 
 ## English
 
-GoDocs is a self-hosted document workbench that runs in a browser and can be hosted on a personal computer or server. It brings file management, Office and Markdown editing, PDF tools, format conversion, OCR, and version history into one workspace.
+GoDocs is a self-hosted document workbench. You can **edit Word (DOCX), Excel (XLSX), and PowerPoint (PPTX) files in the browser** and save changes in their original formats. In the same workspace, you can **export Word, Excel, and PowerPoint files to PDF, convert PDF to Word, or convert between Markdown and Word**.
 
 ### Target users
 
-The competition entry focuses on university students who study in both Chinese and English. They often turn scanned handouts, lecture screenshots, and PDF textbooks into study notes. A student in an intercultural communication course, for example, might want to copy the term “high-context communication” (高语境沟通) and its explanation from a slide screenshot, then keep the image for later reference.
+GoDocs is for university students who work with Chinese and English course materials, write reports, or prepare group presentations. In a bilingual course that requires PDF submissions, for example, a student may need to revise a Word report with an English heading and Chinese body text, then submit a PDF while keeping the editable draft.
 
 ### Problem
 
-Screenshots and scans without selectable text require transcription or optical character recognition (OCR). With a separate OCR tool, students have to move between the source image, the extracted text, and their note editor. In GoDocs, students can view the source, run OCR, check and edit their notes, and recover earlier revisions in the same workspace.
-
-When self-hosting, users choose the GoDocs instance that stores their source files and notes. The built-in Tesseract engine runs OCR in the browser. The walkthrough below uses a synthetic sample.
+A single assignment often spans several formats. Students read PDF sources, revise a Word draft, and submit a PDF. Switching between editing and conversion tools means moving files back and forth and can lead to exporting an older draft. In GoDocs, students can open the source, edit and save the draft in the browser, and convert the saved version from the same workspace. They can download or restore older drafts from **Version history**. When self-hosting, users choose whether to store files on their own computer or a server they control.
 
 ### How to use it
 
-Turn a bilingual image into a study note you can edit and build on later.
+**Edit a course report in the browser and export it to PDF**
 
-1. **Import the source.** Open GoDocs and drag the downloaded [synthetic bilingual sample](../testdata/ocr-bilingual.png) into the workspace. If `ocr-bilingual.png` is already there, use that copy.
-2. **Extract the text.** Open **OCR** from the activity bar on the left, choose **Image to text**, and select `ocr-bilingual.png`. Set **OCR language** to **English and Simplified Chinese** and click **Start task**.
-3. **Download and check the text.** In **Task center**, wait for the task to show **Completed**, then click **Download** to get a `.txt` file. Check proper names, numbers, and punctuation against the image. Blurry images can produce missing or incorrect characters.
-4. **Organize the note.** Click `+` to open the launcher and use **New document** to create a Markdown note. Paste the checked text, organize it into headings and key points, and click **Save**.
-5. **Keep working on it.** Keep the image and note together so you can add to them later. Use **Version history** to download an earlier revision or restore it as the current version.
+1. **Import the report.** Drag the [synthetic Word report](../testdata/report.docx) into GoDocs and open `report.docx` from the file tree.
+2. **Edit and save in the browser.** Click **Edit**, revise the title or body, and click **Save**. Wait for GoDocs to confirm that it saved a new version before exporting.
+3. **Convert to PDF.** Open **Convert** on the left, choose **Word to PDF**, select `report.docx`, and click **Start task**.
+4. **Download and check the result.** In **Task center**, wait for **Completed**, then click **Download**. Open the PDF to check that it contains your latest changes and review pagination and layout. Return to the Word file in the workspace for further edits.
+
+- **Start with a PDF.** Choose **PDF to Word**. Use **Smart layout** to reconstruct editable paragraphs and simple tables, **Preserve page appearance** to insert page images into Word, or **Plain text** to extract editable text. Download and re-upload the resulting DOCX to edit it in the browser. Check complex layouts against the original.
+- **Work with other course materials.** Merge or split PDFs, or run **OCR** on the [synthetic bilingual image](../testdata/ocr-bilingual.png) to extract English and Simplified Chinese. Check the text before adding it to Word or Markdown.
 
 ### AI tools
 
-- **ChatGPT** helped clarify the project's purpose, outline a bilingual study scenario, and suggest test measures such as time to save a note, how often users switch tools, and whether they need prompts. The entrant supplied that analysis as a reference for revising this README.
-- **OpenAI Codex** inspected the repository and implementation, checked interface labels and the steps for downloading OCR output and restoring revisions, and incorporated those details into this bilingual README. Details of who did what during development, including manual work, are pending review of the original collaboration records.
+- **ChatGPT** helped analyze the project's purpose and student workflows. It suggested measuring completion time, how often students switch tools, and whether they need prompts. The entrant supplied that analysis as a reference for revising this README.
+- **OpenAI Codex** inspected the repository, checked the steps for editing in the browser, saving revisions, converting files, and downloading results, and revised the bilingual guide. Details of who did what during development, including manual work, are pending review of the original collaboration records.
 
 ### User feedback and improvements
 
-The plan is to invite two students who work with bilingual course materials. With their consent, each student will save one Chinese excerpt and one English excerpt in a note twice, once with their usual tools and once with GoDocs, using synthetic images of similar difficulty. Record the time taken, how often they switch tools, any differences between the excerpts and the source, and whether they need help. After making changes in response to their feedback, repeat the task with a similar sample.
+The plan is to invite two university students. With their consent, each student will revise a specified paragraph, save an editable draft, and export a PDF twice, once with their usual tools and once with GoDocs, using synthetic reports of similar difficulty. Record completion time, tool switches, whether the exported PDF includes the edit, and whether the student needs help. After making changes in response to their feedback, repeat the task with a similar sample.
 
 | User | Observations and actual feedback | Improvement made | Retest result |
 | --- | --- | --- | --- |
