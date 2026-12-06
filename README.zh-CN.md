@@ -9,7 +9,7 @@
 
 GoDocs 是可自托管的文档工作台。运行独立程序或一个 Docker 容器，即可浏览共享工作区、编辑 Office 文件，以及用服务器或浏览器引擎处理文档。
 
-[下载 Windows、macOS 或 Linux 版](https://github.com/MARETU01/godocs/releases/latest) · [用 Docker 启动](#用-docker-启动) · [English](README.md)
+[下载 Windows、macOS 或 Linux 版](https://github.com/MARETU01/godocs/releases/latest) · [用 Docker 启动](#用-docker-启动) · [参赛材料](competition/README.md) · [English](README.md)
 
 <img src="docs/images/workspace.zh-CN.png" alt="GoDocs 分屏工作台，显示示例文件树、Markdown 预览和启动器" width="680">
 

@@ -9,7 +9,7 @@
 
 GoDocs is a self-hosted document workbench. Run the standalone executable or one Docker container to browse a shared workspace, edit Office files, and process documents with server or browser engines.
 
-[Download for Windows, macOS, or Linux](https://github.com/MARETU01/godocs/releases/latest) · [Run with Docker](#run-with-docker) · [简体中文](README.zh-CN.md)
+[Download for Windows, macOS, or Linux](https://github.com/MARETU01/godocs/releases/latest) · [Run with Docker](#run-with-docker) · [Competition entry](competition/README.md) · [简体中文](README.zh-CN.md)
 
 <img src="docs/images/workspace.en.png" alt="GoDocs file tree, Markdown preview, and launcher in a split workspace with synthetic documents" width="680">
 
