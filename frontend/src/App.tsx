@@ -4,6 +4,7 @@ import type { FormEvent } from 'react'
 import { useTranslation } from 'react-i18next'
 import { BrowserRouter } from 'react-router'
 import { Alert, Loading } from './components/common'
+import { CompetitionAttribution } from './components/CompetitionAttribution'
 import { WorkspaceProvider } from './contexts/WorkspaceProvider'
 import { Workbench } from './features/workbench/Workbench'
 import { errorCode, http } from './services/api'
@@ -66,7 +67,7 @@ export default function App() {
   }
 
   if (!auth) return <main className="access"><Alert code={error} />{error ? <button onClick={() => window.location.reload()}>{t('retry')}</button> : <Loading />}</main>
-  if (auth.required && !auth.authenticated) return <main className="access">
+  if (auth.required && !auth.authenticated) return <main className="access access-login">
     <form className="panel access-panel" onSubmit={login}>
       <div className="tool-icon green"><LockKeyhole size={22} /></div>
       <h1>{t('auth.title')}</h1>
@@ -75,6 +76,9 @@ export default function App() {
       <Alert code={error} />
       <button className="primary" disabled={pending}>{t('auth.login')}</button>
     </form>
+    <footer className="access-competition">
+      <CompetitionAttribution/>
+    </footer>
   </main>
   return <WorkspaceProvider><BrowserRouter><Workbench theme={theme} setTheme={setTheme} logout={auth.required ? logout : undefined} /></BrowserRouter></WorkspaceProvider>
 }
