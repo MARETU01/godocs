@@ -2,6 +2,7 @@ import {FilePlus2, FolderTree, Upload} from 'lucide-react'
 import {useEffect, useState} from 'react'
 import {useTranslation} from 'react-i18next'
 import {FileIcon,useOperationLabel} from '../../components/common'
+import {CompetitionAttribution} from '../../components/CompetitionAttribution'
 import {quickTools} from '../../config/features'
 import {useWorkspace} from '../../contexts/workspace'
 import {documents,type Document} from '../../services/api'
@@ -39,5 +40,9 @@ export function Launcher({create,upload,open,showFiles,tool,visible}: {
     {recent.length>0 && <section className="launcher-section"><h2>{t('home.recent')}</h2>
       <div className="launcher-recent">{recent.map(doc=><button key={doc.id} className="plain" title={doc.name} onClick={()=>open(doc)}><FileIcon size={16} format={doc.format}/>{doc.name}</button>)}</div>
     </section>}
+    <section className="launcher-section launcher-competition" aria-label={t('home.competition')}>
+      <h2>{t('home.competition')}</h2>
+      <CompetitionAttribution/>
+    </section>
   </div>
 }
