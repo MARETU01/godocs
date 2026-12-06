@@ -75,12 +75,18 @@ GoDocs 的核心目标用户是大学生，尤其是有以下需求的同学。
 
 ### 真实用户反馈与改进
 
-计划邀请两位大学生。征得同意后，请每位同学用平时的方法和 GoDocs 各完成一次任务，用难度相近的合成报告修改指定段落，保存可编辑稿并导出 PDF。记录完成用时、切换工具次数、导出的 PDF 是否包含修改，以及是否需要提示。根据实际反馈改进后，用同类任务复测。
+#### 用户 A · 中文输入与 Office 文档兼容性
 
-| 用户 | 试用观察与实际反馈 | 已实施的改进 | 复测结果 |
-| --- | --- | --- | --- |
-| 用户 A | 待补 | 待补 | 待补 |
-| 用户 B | 待补 | 待补 | 待补 |
+- **反馈。** 在线编辑 DOCX 时，中文输入法无法正常输入，影响中文及中英双语文档的撰写。部分 PPTX 课件上传失败，无法导入工作区。
+- **改进。** 修复浏览器 Office 编辑器对输入法（IME）组字、候选词确认和文字插入的处理，让确认后的中文写入 DOCX 文档的当前光标位置或选区。更新 PPTX 格式校验，允许图表引用内嵌的 Excel 工作簿，并继续校验工作簿和文档包。增加了 DOCX 中文输入与保存、PPTX 内嵌工作簿校验的自动化回归测试。 [修复与测试](https://github.com/MARETU01/godocs/pull/11)
+- **改进价值。** 学生可以在浏览器里直接撰写中文或双语文档，也可以导入校验通过的带图表课件。
+
+#### 用户 B · 多文档处理与转换性能
+
+- **反馈。** 部分文档转换等待较久，影响连续处理文件。原有界面一次只能查看或编辑一份文档，对照课程资料、撰写笔记和整理报告时需要频繁切换页面。
+- **改进转换流程。** 让源文件读取和 Pandoc 转换引擎初始化并行进行，并复用同一文档版本的 Office PDF 预览结果，减少重复处理。针对性能调整过程中发现的 WebKit 兼容问题，将浏览器版 LibreOffice 改回在转换任务启动时按需加载。 [加载与预览优化](https://github.com/MARETU01/godocs/pull/14) · [WebKit 启动调整](https://github.com/MARETU01/godocs/pull/15)
+- **改进工作台。** 参考 JupyterLab 的标签页与分屏交互，将页面式界面重构为多标签文档工作台。新增标签拖拽和固定功能，浏览器会记住分屏布局，切换标签时保留正在编辑的内容。 [多标签与分屏工作台](https://github.com/MARETU01/godocs/pull/17)
+- **改进价值。** 学生可以在一侧查阅课程资料，在另一侧编辑笔记或报告，同时打开转换工具，减少为对照内容而反复重新打开文档的操作。
 
 ## English
 
@@ -147,9 +153,15 @@ Course papers and group reports can accumulate first drafts, revisions, and mult
 
 ### User feedback and improvements
 
-The plan is to invite two university students. With their consent, each student will revise a specified paragraph, save an editable draft, and export a PDF twice, once with their usual tools and once with GoDocs, using synthetic reports of similar difficulty. Record completion time, tool switches, whether the exported PDF includes the edit, and whether the student needs help. After making changes in response to their feedback, repeat the task with a similar sample.
+#### User A · Chinese input and Office document compatibility
 
-| User | Observations and actual feedback | Improvement made | Retest result |
-| --- | --- | --- | --- |
-| User A | Pending | Pending | Pending |
-| User B | Pending | Pending | Pending |
+- **Feedback.** The Chinese input method did not work reliably when editing DOCX files in the browser, making it difficult to write in Chinese or work on bilingual documents. Some PPTX course slides also failed to upload.
+- **Changes.** Fixed input method editor (IME) handling for composition, candidate confirmation, and text insertion. Confirmed Chinese text now goes into the current cursor position or selection in the DOCX. Updated PPTX validation to accept charts that reference embedded Excel workbooks and validate both the workbook and presentation package. Added automated regression tests for Chinese input and saving in DOCX and for embedded workbook validation in PPTX. [Fixes and tests](https://github.com/MARETU01/godocs/pull/11)
+- **Benefit.** Students can write Chinese and bilingual documents directly in the browser and import slide decks with charts that pass validation.
+
+#### User B · Working with multiple documents and conversion performance
+
+- **Feedback.** Some conversions took long enough to interrupt work on successive files. The original interface showed one document at a time, so the student had to switch pages repeatedly when consulting course materials, taking notes, or preparing a report.
+- **Conversion changes.** Updated the conversion workflow to load the source file while Pandoc initializes and reuse Office PDF previews for the same document revision. After finding a WebKit compatibility issue during this work, restored on-demand startup for the browser's LibreOffice engine when a conversion begins. [Loading and preview improvements](https://github.com/MARETU01/godocs/pull/14) · [WebKit startup change](https://github.com/MARETU01/godocs/pull/15)
+- **Workspace changes.** Used JupyterLab's tabs and split panes as a reference when redesigning the workspace. Students can now drag and pin tabs. The browser remembers the pane layout and keeps edits in progress when switching tabs. [Tabbed workspace and split panes](https://github.com/MARETU01/godocs/pull/17)
+- **Benefit.** Students can read course materials in one pane, edit notes or reports in another, and keep conversion tools open without repeatedly reopening documents to compare them.
