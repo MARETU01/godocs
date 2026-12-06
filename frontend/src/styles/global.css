@@ -325,3 +325,10 @@ label { font-size: .875rem; }
 @media (prefers-reduced-motion: reduce) {
   *, *::before, *::after { animation-duration: .01ms !important; }
 }
+
+/* Competition attribution */
+.competition-attribution { display: grid; gap: 12px; min-width: 0; color: var(--sub); font-size: .85rem; line-height: 1.55; overflow-wrap: anywhere; }
+.competition-attribution strong { display: block; color: var(--ink); font-weight: 650; }
+.competition-attribution p { margin: 0; }
+.launcher-competition { padding-top: 16px; border-top: 1px solid var(--edge); }
+.settings-about { grid-column: 1/-1; gap: 12px; }

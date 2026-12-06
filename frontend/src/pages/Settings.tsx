@@ -2,6 +2,7 @@ import { Activity, ChevronDown, Languages, Palette, SlidersHorizontal } from 'lu
 import { useTranslation } from 'react-i18next'
 import type { Theme } from '../App'
 import { Alert, Loading } from '../components/common'
+import { CompetitionAttribution } from '../components/CompetitionAttribution'
 import { useWorkspace } from '../contexts/workspace'
 import { strategies } from '../features/processing/providers'
 import type { Provider } from '../services/api'
@@ -94,6 +95,11 @@ export default function Settings({theme,setTheme}: {theme:Theme;setTheme:(value:
           </ul>}
         </div>
       </details>
+
+      <section className="panel settings-card settings-about" aria-label={t('settings.about')}>
+        <h2>{t('settings.about')}</h2>
+        <CompetitionAttribution/>
+      </section>
     </div>
   </div>
 }
