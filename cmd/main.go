@@ -35,7 +35,7 @@ func main() {
 	}
 	path := flag.String("config", "config/config.yaml", "path to the GoDocs YAML configuration")
 	probe := flag.Bool("healthcheck", false, "check the configured local HTTP or HTTPS endpoint")
-	open := flag.Bool("open", false, "override open_browser for builds with the embedded frontend")
+	open := flag.Bool("open", false, "override server.open_browser for builds with the embedded frontend")
 	flag.Parse()
 	if *probe {
 		if err := healthcheck(context.Background(), *path); err != nil {

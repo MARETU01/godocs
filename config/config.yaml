@@ -1,24 +1,47 @@
-host: 127.0.0.1
-port: 9816
-data_dir: data
-log_level: info
-max_upload_mib: 64
-workers: 2
-queue_size: 50
-task_timeout_seconds: 180
-result_hours: 48
-keep_versions: 30
-password: ""
-public_origin: ""
-trusted_proxies: ""
-tls_cert: ""
-tls_key: ""
-http3: false
-open_browser: true
-auto_engines: false
-libreoffice: ""
-pandoc: ""
-pdftotext: ""
-pdftoppm: ""
-tesseract: ""
-ocr_languages: eng
+# GoDocs reads this file from the working directory by default.
+# GODOCS_* environment variables override YAML. See docs/CONFIGURATION.md.
+
+server:
+  host: 127.0.0.1
+  port: 9816
+  open_browser: true
+  # Set the full browser origin for an HTTPS reverse proxy, without a path.
+  public_origin: ""
+  tls:
+    # Supply both PEM paths to enable HTTPS. Paths are relative to the working directory.
+    cert_file: ""
+    key_file: ""
+  http3:
+    # Requires TLS and uses the same port over UDP.
+    enabled: false
+
+auth:
+  # Set a strong password for shared deployments.
+  password: ""
+  # List directly connected trusted proxy IP addresses or CIDRs.
+  trusted_proxies: []
+
+storage:
+  data_dir: data
+  max_upload_mib: 64
+  keep_versions: 30
+
+tasks:
+  workers: 2
+  queue_size: 50
+  task_timeout_seconds: 180
+  result_hours: 48
+
+logging:
+  level: info
+
+engines:
+  # Optional server-side CLI tools. Built-in and browser engines work without these.
+  auto_discover: false
+  libreoffice: ""
+  pandoc: ""
+  pdftotext: ""
+  pdftoppm: ""
+  tesseract: ""
+  # Separate server OCR language codes with +, for example eng+chi_sim.
+  ocr_languages: eng

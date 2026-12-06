@@ -10,8 +10,6 @@ import (
 	"strconv"
 	"strings"
 	"time"
-
-	"github.com/goccy/go-yaml"
 )
 
 type Settings struct {
@@ -59,8 +57,8 @@ func Load(path string) (Settings, error) {
 	s := Settings{Host: "127.0.0.1", Port: 9816, DataDir: "data", LogLevel: "info", MaxUploadMiB: 64, Workers: 2, QueueSize: 50, TaskTimeoutSeconds: 180, ResultHours: 48, KeepVersions: 30, OpenBrowser: true, OCRLanguages: "eng"}
 	b, err := os.ReadFile(path)
 	if err == nil {
-		if err := yaml.UnmarshalWithOptions(b, &s, yaml.Strict()); err != nil {
-			return s, errors.New("invalid YAML configuration")
+		if err := decodeYAML(b, &s); err != nil {
+			return s, err
 		}
 	} else if !errors.Is(err, os.ErrNotExist) || path != "config/config.yaml" {
 		return s, err
